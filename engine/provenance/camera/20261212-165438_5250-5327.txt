@@ -1,0 +1,78 @@
+function renderCityEquipment(dt){
+
+  const visible=
+    started &&
+    activeMode.city &&
+    city.walking &&
+    !city.mapOpen &&
+    !paused;
+
+  if(!visible){
+    if(cityEquipment){
+      cityEquipment.active=false;
+    }
+    return;
+  }
+
+  if(!cityEquipment){
+    cityEquipment=buildCityEquipment();
+  }
+
+  const v=cityEquipment;
+
+  if(!v.active){
+    v.last.copy(city.walkPos);
+    v.phase=0;
+    v.bob=0;
+    v.active=true;
+  }
+
+  const distance=v.last.distanceTo(city.walkPos);
+  v.last.copy(city.walkPos);
+
+  v.phase+=Math.min(distance,0.5)*5;
+
+  v.bob=THREE.MathUtils.lerp(
+    v.bob,
+    distance>0.0001
+      ?Math.min(1,distance/Math.max(dt*7,0.001))
+      :0,
+    1-Math.exp(-12*dt)
+  );
+
+  /* Camera-relative equipment placement */
+
+  v.model.position.set(
+    .22+Math.sin(v.phase)*.012*v.bob,
+    -.28+Math.sin(v.phase*2)*.009*v.bob,
+    -.78
+  );
+
+  v.model.rotation.set(
+    -.035,
+    0.075,
+    Math.sin(v.phase)*.014*v.bob
+  );
+
+  if(v.eye.aspect!==camera.aspect){
+    v.eye.aspect=camera.aspect;
+    v.eye.updateProjectionMatrix();
+  }
+
+  /* Preserve existing renderer configuration */
+
+  const oldClear=renderer.autoClear;
+  const oldInfo=renderer.info.autoReset;
+
+  try{
+    renderer.autoClear=false;
+    renderer.info.autoReset=false;
+
+    renderer.clearDepth();
+    renderer.render(v.layer,v.eye);
+
+  }finally{
+    renderer.autoClear=oldClear;
+    renderer.info.autoReset=oldInfo;
+  }
+}

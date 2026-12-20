@@ -1,0 +1,236 @@
+{
+  "baseline": {
+    "commit": "b2b38381fef36da0558c84acc50fbe3ccebc6e28",
+    "sha256": "e7fd18cbf603bd0847a723d3563c4a7366d314bb92b0fae9da7429a77dfae502",
+    "lines": 5379,
+    "bytes": 169449,
+    "basis": "Director-supplied verification, not a fresh checkout"
+  },
+  "older_source": "CP2.8.2 recovery transcript, 3963 newline count; not a reconstructed/hash-matching complete file",
+  "modules": [
+    {
+      "engine": "geometry",
+      "description": "Mathematical chamfered solids, turned profiles and geometry ownership.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 2201,
+          "end": 2245
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 2372,
+          "end": 2378
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "materials",
+      "description": "Cached texture loading, physically based industrial material profiles, and reusable contact shading.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 1758,
+          "end": 1784
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 2182,
+          "end": 2199
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 2348,
+          "end": 2368
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "rendering",
+      "description": "Procedural PMREM studio reflection environment and renderer initialization.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 1453,
+          "end": 1508
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "world",
+      "description": "World/layer registry, static obstacle records and instanced assembly batches.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 1511,
+          "end": 1566
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 1833,
+          "end": 1855
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 2956,
+          "end": 2977
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "collision",
+      "description": "Swept planar AABB, segment distance, circle clearance and bounded motion.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3009,
+          "end": 3035
+        },
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3075,
+          "end": 3091
+        },
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3605,
+          "end": 3609
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 4893,
+          "end": 4923
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "trails",
+      "description": "Energy ribbon rendering with independent appearance, lifetime and solidity.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 2671,
+          "end": 2804
+        },
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3059,
+          "end": 3072
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "vehicles",
+      "description": "Hybrid propulsion, bounded acceleration, braking, 90-degree snap turns and banking.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 1958,
+          "end": 2352
+        },
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 2947,
+          "end": 3006
+        },
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3182,
+          "end": 3196
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 4927,
+          "end": 4945
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "input",
+      "description": "Keyboard/pointer input ownership with release and visibility lifecycle guards.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 2838,
+          "end": 2849
+        },
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 2887,
+          "end": 2944
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 4888,
+          "end": 4898
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "camera",
+      "description": "Walking, chase and shoulder cameras plus camera-relative equipment rendering.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3206,
+          "end": 3246
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 5048,
+          "end": 5070
+        },
+        {
+          "transcript": "Pasted text(20261212-165438).txt",
+          "start": 5250,
+          "end": 5327
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "npc",
+      "description": "Waypoint patrol, actor registry and collision-aware movement.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3543,
+          "end": 3629
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "audio",
+      "description": "Runtime Web Audio motor synthesis, impact sound and lifecycle shutdown.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 2381,
+          "end": 2622
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    },
+    {
+      "engine": "runtime",
+      "description": "Shared frame scheduling, timing and diagnostic statistics.",
+      "source": [
+        {
+          "transcript": "Pasted text(20261210-165616).txt",
+          "start": 3854,
+          "end": 3939
+        }
+      ],
+      "status": "PORTABLE_SOURCE_CANDIDATE"
+    }
+  ]
+}

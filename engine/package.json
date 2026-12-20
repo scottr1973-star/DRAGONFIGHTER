@@ -1,0 +1,14 @@
+{
+  "name": "moonskai-game-engine-suite",
+  "version": "1.3.0-rc.1",
+  "type": "module",
+  "main": "./index.mjs",
+  "description": "Moonskai modular engine candidate: standalone engine logic and explicitly injected renderer adapters",
+  "scripts": {
+    "test": "node tests/smoke.mjs && node tests/optics-powers-dreamscape.mjs && node tests/character-audit.mjs",
+    "test:renderer": "node tests/renderer-adapters.mjs"
+  },
+  "peerDependencies": {
+    "three": "^0.170.0"
+  }
+}

@@ -1,0 +1,5 @@
+function factoryCircleClear(a,b,pos,radius){
+  const dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz;
+  const t=len>0?THREE.MathUtils.clamp(((pos.x-a.x)*dx+(pos.z-a.z)*dz)/len,0,1):0;
+  return Math.hypot(a.x+t*dx-pos.x,a.z+t*dz-pos.z)>radius;
+}

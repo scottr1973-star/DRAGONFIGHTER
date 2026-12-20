@@ -1,0 +1,15 @@
+function updateShipVisual(ent){
+  const mesh=ent.ship;
+  mesh.position.copy(ent.pos).add(new THREE.Vector3(0,0.6,0));
+  mesh.rotation.y=Math.atan2(-ent.dir.x,-ent.dir.z);
+  mesh.rotation.z=ent.bank||0;
+
+  const thrust=THREE.MathUtils.clamp((ent.boost-1)/0.8,0,1);
+  const exhaust=mesh.userData.exhaustMaterial;
+  exhaust.uniforms.uTime.value=performance.now()*0.001;
+  exhaust.uniforms.uBoost.value=thrust;
+  for(const plume of mesh.userData.exhausts){
+    plume.visible=ent.alive;
+    plume.scale.z=0.65+thrust*0.85;
+  }
+}

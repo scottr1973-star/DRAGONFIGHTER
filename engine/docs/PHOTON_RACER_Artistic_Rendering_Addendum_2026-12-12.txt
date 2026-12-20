@@ -1,0 +1,266 @@
+MOONSKAI LABS L.L.C.
+PHOTON RACER / PHOTON CITY / MOONSKAI GAME ENGINE
+MASTER HANDOFF ADDENDUM — ARTISTIC RENDERING AND MATERIAL PERCEPTION
+December 12, 2026 — Eastern Time
+Project Director: Scott Russo
+Status: Director-directed design principle; implementation and qualification pending
+==========================================================================
+
+01. AUTHORITY AND PURPOSE
+
+This addendum supplements, rather than replaces:
+  PHOTON_RACER_Moonskai_Game_Engine_Master_Handoff_2026-12-10.txt
+  PHOTON_RACER_Moonskai_Game_Engine_Addendum_2026-12-11.txt
+
+The accompanying Moonskai Game Engine Architecture and Development Manual
+provides a living explanation of the engine families, game vision and shared
+technology. Retain all three continuity records. Later Director decisions and
+verified source evidence supersede conflicting historical checkpoint statements.
+This document records the latest artistic direction, the current deployed
+source, defects and the next construction objective. It is not a new code release.
+
+02. THE DIRECTOR'S ARTISTIC PRINCIPLE
+
+The Director described the difference between seeing the outline of an object
+and seeing the values that make it look real. An inexperienced artist may see
+a white wall as a white shape bounded by lines. An experienced artist notices
+the many shades of white and gray, the reflected light, subtle gradients,
+shadows and surface transitions that establish its actual appearance.
+
+Two examples establish the principle particularly clearly:
+  * In a painting, a curved white line beside an eye and darker marks beneath
+    it can suggest a reflective eyeglass lens. The complete lens need not be
+    outlined or reproduced in microscopic detail for the viewer to perceive it.
+  * A painted apple can appear glossy when a carefully placed white streak
+    is added, even though the underlying shape and color have not changed.
+
+A bright mark in isolation is not the solution. Its shape, placement, contrast,
+scale and relationship to surrounding values communicate the material. The
+same geometry can look like plastic, brushed steel or painted steel depending
+on those cues. Shadows and dark areas are as important as bright areas.
+
+Governing formulation:
+  Construct the world like engineers; render it like painters.
+  Geometry establishes the object's form. Shading communicates its depth,
+  material and illumination. Physical behavior establishes its functionality.
+
+The Director wants to exploit the way people perceive visual information to
+produce realistic graphics efficiently, rather than treating detailed meshes
+or huge photographic textures as the only route to quality. This extends the
+existing cross-disciplinary engineering mandate to fine art, optics, color,
+composition and perceptual psychology. It does not require a particular shader
+or a departure from established physically based rendering where that works.
+
+03. ARTISTIC RENDERING SYSTEM (ARS — PROPOSED WORKING NAME)
+
+ARS is a proposed shared rendering capability within the Moonskai Game Engine,
+not a separate competing renderer or a qualified engine module. Extend the
+existing Three.js r160 material and lighting mechanisms first. Establish a
+coherent palette and reusable material families before introducing custom
+shader code. Prefer the best measured combination of physical rendering and
+art-directed approximations. Do not treat every technique below as mandatory.
+
+A. Value structure: distinguish illuminated surfaces, halftones, dark sides,
+   occluded recesses and small bright accents. Establish readable forms even
+   with color removed. Avoid both featureless gray and crushed black details.
+B. Edge behavior: use small bevels where silhouette or moving highlights
+   matter; supplement with normal maps or texture detail on smaller features.
+   Edge highlights should react to lighting and viewing direction. Do not
+   outline every edge with an arbitrary white stripe.
+C. Reflection and gloss: use appropriate metalness, roughness and reflection
+   environments; contrast reflective bands with dark adjacent values. Rough
+   surfaces should have broader, softer highlights than polished surfaces.
+   White streaks are a visual cue, not a requirement for static painted glare.
+D. Contact and recess shading: emphasize seams, joints, undercuts, washers,
+   floor contacts and overlaps through geometry, local AO maps, inexpensive
+   contact gradients or lighting where justified. Avoid double-darkening
+   surfaces that already contain baked shadows. Contact effects must not
+   introduce flickering, floating or false physical boundaries.
+E. Surface variation: paint, wear, exposed metal, scratches, grain and dirt
+   belong to the object's material and use history. Avoid random textures that
+   break a room's coherent construction or make every object look rusty.
+F. Lighting design: overhead fixtures, environment reflections, directional
+   accents, bounce/fill and local light should work together. Protect readable
+   silhouettes, color identity and deliberate areas of darkness. Avoid adding
+   an expensive dynamic light for every small illuminated button.
+G. Perceived detail: use actual geometry where silhouettes, joints, parallax,
+   motion or collision require it. Use textures, normal maps, AO, emissive
+   masks and inexpensive shader cues for details that don't need geometry.
+   Use approximations at ordinary gameplay distances only when the result is
+   convincing from the relevant viewing angles and lighting conditions.
+H. Temporal stability: lighting, highlights and texture details should remain
+   stable as the player moves. Avoid z-fighting, aliasing, specular shimmer,
+   mismatched depth, unstable transparency, and texture LOD popping.
+
+04. REUSABLE MATERIAL FAMILIES
+
+Polished/machined metal: concentrated specular highlights, readable dark
+reflections, smooth form transitions, bright rims and recessed fasteners.
+Brushed metal: coherent directional grain, broad reflected bands, restrained
+surface tint, and varying roughness. Use true anisotropy only if supported and
+beneficial; a directional texture is not automatically anisotropic lighting.
+Painted metal: primarily dielectric painted areas, exposed conductive metal
+where paint chips, localized wear, physically sensible roughness variation.
+Use a matching metalness mask when needed instead of treating all paint as metal.
+Glass: clear silhouettes, controlled reflected streaks and rim contrast, with
+actual transmission/openings where seeing through or interaction requires it.
+Rubber: broad restrained highlights, dark values with visible form, tread.
+Fabric/leather: weave, creases, soft highlights, roughness and natural shading.
+Concrete: many values within a nominal gray or white, fine aggregate, subtle
+wear, contact shading and architectural joints without arbitrary outlines.
+Water: plausible reflections, surface movement and highlights; later qualify
+wakes, buoyancy, transparency, and view-dependent surface approximation.
+Skin: smooth tonal transitions with natural color variation and believable
+facial/limb form; avoid painted-on dark outlines and glossy plastic skin.
+
+Each family should expose consistent, documented parameters and compatible
+asset identities. Base-color and emissive color textures normally use sRGB;
+normal, roughness, metalness and AO are data textures and must be interpreted
+in the proper non-color space. Verify alignment, UV scale and actual file
+contents. Avoid invented map channels and fake claims of matching PBR sets.
+
+05. CURRENT GAME CHECKPOINT — VERIFIED DEPLOYMENT EVIDENCE
+
+Source: index.html, browser-first Three.js r160 game/PWA.
+Repository: https://github.com/scottr1973-star/PHOTONRACER
+Pages: https://scottr1973-star.github.io/PHOTONRACER/
+Working tree (Windows Git Bash):
+  ~/OneDrive/Desktop/MOONSKAI LABS FOLDERS AND FILES/ALL APPS/
+  READY WORKING APPS/PHOTON RACER PWA
+
+CP3.D2: 5748ee9; 4680 lines / 149575 bytes; historical predecessor.
+CP3.D3: 4f59c784a3ce280a2e6bc3818c1dfa651a3c02de
+  5267 lines / 162029 bytes
+  SHA-256 235e65de809ac23f58383ba2b014d936aea5f58f6e3ab5b7f3f15226aeac01bd
+
+Director's Git Bash deployment transcript confirms all seven checksums,
+Node v22.18.0 inline-script syntax PASS, exact seven-file commit, successful
+push, matching local/remote commit and no tracked changes reported afterward.
+Six additional images were committed: diamond-tread steel basecolor, normal,
+roughness; steel bar grating; chipped yellow crane paint; rubber grip.
+Reported Git transfer: 6.69 MiB, not the complete asset library.
+
+CP3.D3 installed changes include detailed generators and switchgear retained
+from CP3.D2, metallic platform sides, tread stairs, cabinet displays, pump
+mesh guards, modular rack/cargo geometry, stationary forklift, corrected
+maintenance entrance, 7-unit/s standard pedestrian speed and 14-unit/s
+sprint with movement substeps bounded at 0.18 units, and a separate
+non-firing first-person equipment render pass. Existing pedestrian collision
+checks remain in the supplied source. Actual stair climbing, powered
+forklift controls and functional electrical controls are not implemented
+by these visual changes. Browser screenshots and user testing identify
+remaining visual and input defects; CP3.D3 is deployed, not fully qualified.
+
+06. ACTIVE CORRECTIONS — NEXT PACKAGE (CP3.D4 PROVISIONAL)
+
+The Director has reported the following after CP3.D3 deployment:
+  1. Electrical cabinet fronts lack realism. Cabinets should look like
+     reflective metal or painted industrial steel, potentially chipped.
+     The generator rings establish the desired metallic contrast standard.
+  2. Yellow cargo crates flicker.
+  3. On-foot movement can become stuck continuously walking/running; holding
+     the down arrow temporarily stops it, but movement resumes on release.
+  4. First-person weapon should have a more modern visual design, with real
+     rendered previews. It does not need to shoot in this stage.
+
+Cabinet correction: model actual door/frame hierarchy, recessed seams,
+hinges, handles, louvers, display housings and control detail; choose coherent
+steel and painted finishes. Place bright highlights near darker transitions
+and recesses. Use the existing texture library and generator lessons. Avoid
+making all panels uniformly white or relying on image enhancement. Do not
+pretend decorative displays control the simulated power grid.
+
+Cargo correction: investigate shared/coplanar faces, trim intersections,
+label offsets, adjacent shelf/base surfaces and repeated batch placement.
+Existing cargoUnit uses solid body boxes plus trim and labels; some surfaces
+may coincide. Z-fighting is a plausible diagnosis, not a proven root cause.
+Identify offending surfaces from the current source and repeatable game view.
+Rebuild distinct visible surfaces, use depth-safe decals where appropriate,
+retain wire cutout alpha testing, and preserve established collision extent.
+
+Input correction: the symptom suggests an uncleared forward input or pointer
+ownership, but inspect actual keydown/keyup, pointer capture/cancel, focus,
+blur, visibility, mode changes, map/pause and reset pathways before fixing.
+Maintain keyboard and touch control ownership separately. Stop motion upon
+release; do not merely suppress forward movement with reverse input. Preserve
+7/14 speed intent, bounded collision checks, ship controls and snap turns.
+Test holding/releasing W and arrows, Shift, multitouch, pointer cancellation,
+focus loss, vehicle entry/exit, pause/map and repeated restart.
+
+Equipment: retain isolated camera-relative render pass, no firing in this
+package. Improve actual 3D model form, believable metallic finish and glove
+appearance; tune screen composition for desktop and portrait/landscape mobile.
+Hide on vehicle entry, other modes and appropriate UI states. Do not allow
+new visual geometry to alter world physics or add combat behavior.
+
+07. PREVIEW AND ACCEPTANCE STANDARD
+
+The Director explicitly rejects AI-generated enhancement images as evidence
+of what the game will look like. Concept art may be useful to the visual team,
+but must never be represented as an engine screenshot or working game.
+Use actual constructed geometry, the actual target materials and preferably
+the same Three.js renderer, lighting, camera and runtime. A separate OpenGL
+software preview is permitted as a labeled prototype, not evidence of exact
+in-game appearance or phone performance. Earlier conversation contains such
+prototype images; this addendum does not independently reproduce or benchmark
+them and makes no new triangle-count or graphics-error claim.
+
+Qualification for artistic rendering:
+  * Compare the same camera route, angle, distance, resolution and light.
+  * Include close and ordinary play distances, moving viewpoints and mobile.
+  * Preserve material identity in grayscale/value review and full color.
+  * Test shadow contacts, edge highlight stability, no visible flicker.
+  * Keep labels/controls readable and silhouettes clear in low light.
+  * Test all mode transitions, vehicle and pedestrian collisions, input,
+    equipment visibility, existing trail behavior and sound shutdown.
+  * Measure frame-time median/tails, draw calls, triangles, resource sizes
+    and device-dependent cost. No invented speedups or budget guarantees.
+  * Compare cost/quality against current working baseline, not unrelated art.
+
+08. ASSET-TEAM COORDINATION
+
+Current local inventory (Director's Git Bash report): 1218 image files, about
+1.2 GB under images, including 783 MB incoming Gemini assets. File counts:
+1186 PNG, 25 JPEG, 7 GIF. Filename searches found 25 basecolor, 19 normal,
+22 roughness and 18 metalness matches; no emissive/AO name matches. These
+are not verified unique material sets or GPU-resident resource sizes.
+No GLB/GLTF/OBJ/FBX/STL/DAE/BLEND files were found in that images tree.
+
+The other ChatGPT visual team is producing characters, robots and vehicles,
+including forklift and robot turnarounds, security personnel, a maintenance
+technician master sheet and higher-detail body turnarounds. Continue ZIP
+packaging with original masters, native-resolution individual references,
+A/T poses, consistent orthographic-like angles, separate heads, expressions,
+clothing, equipment, mechanical components and aligned material references.
+Inspect real alpha and edges before texture use; don't infer alpha defects
+from a display background alone. Reference images are not finished rigged
+models. Avoid artificial upscaling presented as new detail. Preserve provenance
+and applicable commercial usage rights; no blanket licensing clearance.
+Game team owns real geometry, rigging, animation, runtime, interaction and
+qualification. Current workstream remains environmental realism plus the
+reported CP3.D3 corrections, not wholesale character integration.
+
+09. ENGINEERING AND RESUMPTION
+
+SD sets scope and acceptance criteria before HD construction; HD works from
+verified actual source; JD adversarially checks literal edits, material
+bindings, geometry, state transitions and regressions; QC can block on
+unqualified behavior. Default Paste-to-Lines, descending inclusive ranges,
+complete syntactic boundaries. Director runs Git Bash inspection and approved
+Git deployment; avoid unrelated mutation or wholesale asset uploads. Check
+current source identity before editing; use already supplied exact source
+when current, rather than requesting redundant inspection. No code changed
+by this addendum and no fresh engine tests were conducted. Do not label its
+proposals PASS as though they were installed.
+
+Preserve the December 10 and 11 directives for three-level factory, city
+expansion, modular engine, adaptive residency, mathematical construction,
+Capture/Game audio division, discovery economy and future Game Builder.
+The latest artistic principle applies across all these engine families.
+
+Tradition is a resource, not a restriction. Innovation is a means, not an
+objective. Superior results are the objective.
+Preserve what works. Challenge conventional limitations. Innovate with
+purpose. Verify everything.
+
+END OF DECEMBER 12 ARTISTIC RENDERING ADDENDUM

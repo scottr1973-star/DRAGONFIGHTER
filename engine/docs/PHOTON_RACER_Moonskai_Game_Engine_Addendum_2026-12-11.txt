@@ -1,0 +1,646 @@
+MOONSKAI LABS L.L.C.
+PHOTON RACER / PHOTON CITY / MOONSKAI GAME ENGINE
+MASTER HANDOFF ADDENDUM — EFFICIENT WORLD, CHARACTER AND VEHICLE ARCHITECTURE
+December 11, 2026 — Eastern Time
+Project Director: Scott Russo
+==========================================================================
+
+READ FIRST — CONTINUITY AND AUTHORITY
+
+This standalone addendum supplements:
+PHOTON_RACER_Moonskai_Game_Engine_Master_Handoff_2026-12-10.txt
+Original manual SHA-256:
+e2de164e0de33f54faac7cc28d97bca5f07a5ce009e3938145fc590a1b52f916
+
+Read the master manual and this addendum together. New Director instructions
+and newer source evidence supersede conflicting older checkpoint or scheduling
+statements. The original manual, including its December 8 historical appendix,
+remains unchanged. Existing gameplay, commercial geography, discovery economy,
+world expansion, independent vehicle ownership, security and future Game Builder
+requirements remain in force unless specifically revised here.
+
+This addendum records the new decisions and exploratory research from December
+10–11, not an installed implementation. Do not interpret proposed engine names,
+package identifiers, resource budgets, conceptual demonstrations or hypothetical
+memory calculations as verified production capabilities. No project source was
+modified in preparing this addendum.
+
+CONTENTS
+01. Updated checkpoint and corrected defect status
+02. Director's engineering and commercial performance mandate
+03. Cross-disciplinary research and technology selection
+04. Shared resources, tiles and modular architectural construction
+05. Environment compiler and architecture-aware visibility
+06. Predictive residency, persistence and adaptive scheduling
+07. Interactive hardware and independent equipment states
+08. Mathematical geometry and realistic character construction
+09. Modular vehicles and propulsion audio
+10. Master Media Library and asset preparation
+11. Inter-team boundaries and provider coordination
+12. Experimental qualification and benchmark design
+13. Construction sequencing and resumption requirements
+14. Evidence, limitations and handoff gates
+
+==========================================================================
+01. UPDATED CHECKPOINT AND CORRECTED DEFECT STATUS
+==========================================================================
+
+CP2.8.1 and the unconfirmed CP2.8.2 state described in the December 10 manual
+are historical. The later CP2.8.3 source lock is supported by the user's actual
+Git Bash transcript, Pasted text(20261210-203225).txt. Its sha256sum -c result
+is index.html: OK for:
+  895a0d870a3d8e81d77b748a36ce982135d1e607f1797b41fe0f00d903daa656
+
+Continuity records report 4036 lines, 128418 bytes and deployment commit
+b898b7667317fe7f441bb2886e40a6162eb42257 (previous 03341ae). The supplied
+source-lock transcript independently confirms the hash, not that remote commit
+or full line/byte count; recheck these from the user's working repository when
+resuming. Do not claim a fresh remote verification here.
+
+Current source: index.html; Three.js r160; same repository and Pages URL as the
+master manual. The source-lock transcript contains current renderer settings,
+world ownership, factory construction, radar, actors, city controller,
+performance instrumentation and asset-path evidence. It is the appropriate
+starting point for exact-source engineering while the hash remains identical.
+
+CP2.8.3 addressed rear-emitter trail logic and relocated department neon rails
+to the ceiling/wall junction. Retain the explicit acceptance criteria from the
+master manual: no invisible barriers, no incorrect self-trapping, preserve
+legitimate collisions, expiry, boost, snap turns, trail controls and modes.
+Full user qualification of the corrective package is not established here.
+
+IMPORTANT DIRECTOR CORRECTION (December 11): after substantially more gameplay,
+the Director found that the human NPC had not disappeared. He was searching
+in the wrong area. Remove the alleged NPC disappearance from the active defect
+repair list. Preserve existing actor code; do not invent a rendering fault,
+force culling off or replace working lifecycle mechanisms. User testing is
+positive evidence, not proof against every possible future visibility defect.
+Radar detection markers remain a useful optional navigation enhancement,
+separate from any defect repair. Actual realistic 3D characters and animation
+remain development priorities; current simplistic characters are placeholders.
+
+NEW DIRECTOR REQUIREMENT: change the ship propulsion sound. Multiple people
+have commented on its current sound. Treat audio quality as a real product
+improvement, not merely a speculative feature. Keep the earlier requirement
+that all game audio ceases when the game is closed; do not regress mobile
+lifecycle behavior. No replacement sound is selected or installed yet.
+
+Steering: someone suggested linear interpolation. Investigate visual/camera
+smoothing and continuous steering if appropriate, but preserve the signature
+Automan-style abrupt 90-degree turn capability in city and arena gameplay.
+Do not silently replace snap turns or introduce input lag. Rendering, trail
+path and collision must remain mutually consistent.
+
+==========================================================================
+02. DIRECTOR'S ENGINEERING AND COMMERCIAL PERFORMANCE MANDATE
+==========================================================================
+
+The Director wants a visually impressive, powerful engine which does not
+require expensive gaming hardware. More capable hardware may deliver higher
+resolution, greater visual detail or higher frame rates, but must not be a
+prerequisite for ordinary gameplay on supported modest machines.
+
+Moonskai Labs has no investor or board-imposed pressure to accept avoidable
+performance compromises. Use that freedom to experiment and improve core
+technology instead of optimizing only after a large world has become slow.
+The commercial opportunity is to demonstrate useful, reproducible advantages
+to developers who already understand the cost of large realistic games.
+Smooth gameplay on ordinary phones and older computers is a desired selling
+point, NOT an established capability at city scale and NOT a guarantee that
+all old hardware or unsupported browsers can run the game.
+
+Proposed initial qualification objectives: sustained 30 FPS on a defined
+modest supported phone, 30–60 FPS on ordinary integrated-graphics laptops,
+60 FPS where sustainable on stronger devices. Hardware tiers must be defined
+by actual devices and measurements. A fast machine may exceed these targets.
+Measure responsiveness, frame-time distribution, memory estimates, loading,
+thermal behavior and battery impact; averages alone are insufficient.
+
+Gameplay rules, world identity, collision correctness, access, puzzles,
+competitive fairness and vehicle capabilities must not be degraded merely
+because a device renders fewer frames. Where simulation fidelity has gameplay
+consequences, do not make it depend on client performance settings. Maintain
+readable hazards and accessible interactions at lower graphical quality.
+
+==========================================================================
+03. CROSS-DISCIPLINARY RESEARCH AND TECHNOLOGY SELECTION
+==========================================================================
+
+The Director explicitly states that we are not bound to any single technique.
+Use the full breadth of relevant technical knowledge, combining disciplines
+where a hybrid is more effective. Innovation is a means to better results,
+not a requirement to discard proven engineering. Do not claim a familiar
+technique is novel simply because it is new to this project.
+
+Investigate mathematics (curves, surfaces, parameterization), anatomy and
+biomechanics (proportions, balance, locomotion), CAD/CAM and industrial design
+(components, pivots, construction constraints), photography and optics (surface
+appearance, illumination), operating systems (scheduling and residency),
+databases (compact definitions, indexes and state differences), streaming and
+telecommunications (adaptive delivery and prediction), classical games (tiles,
+palettes, scrolling, visibility), modern rendering, physics and AI.
+
+Evaluate candidate methods against visual quality, processing cost, memory
+consumption, functional accuracy, production effort and reuse. Include an
+ordinary conventional baseline. Prefer the best measured implementation,
+whether traditional, mathematical, image-based or hybrid. Use open research
+as technical knowledge; verify licenses before incorporating external code,
+models, datasets or other copyrighted components into a commercial product.
+Do not introduce dependencies on FLOW OS merely because its engineering
+principles are conceptually useful to the game engine.
+
+==========================================================================
+04. SHARED RESOURCES, TILES AND MODULAR ARCHITECTURAL CONSTRUCTION
+==========================================================================
+
+The Director recalled how early 8-bit games obtained remarkable graphical
+efficiency by storing reusable tiles and small maps of tile references. This
+is an active research direction: apply the principle of storing visual data
+once and referencing it many times, without adopting an 8-bit visual style.
+
+Use reusable photorealistic textures, material identities, geometry templates,
+component definitions and instance placement records. A building or factory
+should be a modular assembly of resources, not necessarily a unique giant
+mesh and enormous unique image. The existing instanced factory construction
+is a starting point; audit it before introducing new resource abstractions.
+
+Possible levels of reuse: material, surface, structural component, mechanical
+assembly, room, building, road segment, terrain section and region. Preserve
+real-world scale and consistent UV density. Combine shared clean base materials
+with localized cracks, stains, markings, ivy, moss and weathering. Investigate
+compatible-edge/Wang tile arrangements and other variation methods to reduce
+obvious repetition. A simple random assortment of tiles is not guaranteed to
+be seamless. Test joins and lighting consistency before qualification.
+
+DIRECTOR CLARIFICATION: most doors, windows and similar elements will be
+facades; only selected ones need to function. Keep their representations
+explicitly distinct:
+  FACADE: inexpensive textured surface or shell for decorative architecture.
+  STRUCTURAL: lightweight 3D form providing real depth, opening or silhouette.
+  FUNCTIONAL: independent mechanical pieces, collision and interaction logic.
+A resource may support all three roles without duplicating its master image.
+Do not attach update loops or interaction handlers to every decorative door.
+A functional door remains functional at all supported quality levels; cheaper
+rendering must not silently alter whether a player can use it.
+
+Photographic faces may supply fine manufacturing detail. Use geometry where
+silhouette, parallax, view through an opening, movement or collision matters.
+A photograph containing a window's baked interior is not genuine transparent
+glass. Transparent frame openings and independently rendered glass are better
+for accessible buildings. Separate stationary frames from moving door leaves,
+shutters and handles when actual movement requires them.
+
+Candidate optimizations: shared texture/material objects, geometry instancing,
+regional batching, family-specific atlases, compatible texture arrays, static
+mesh merging and runtime texture compression. Avoid a single enormous batch
+that defeats useful visibility culling. Atlases require padding/mipmap handling
+and are not universally appropriate for tiled surfaces. Benchmark each method.
+
+==========================================================================
+05. ENVIRONMENT COMPILER AND ARCHITECTURE-AWARE VISIBILITY
+==========================================================================
+
+Proposed environment compiler: transform editable modular world definitions
+into prepared runtime data before gameplay where practical. A building
+specification can describe dimensions, levels, walls, rooms, entrances,
+materials, doors, windows, equipment and connections. Preparation may generate
+render batches, simplified collision shapes, navigation records, visibility
+connections, interactive object definitions and resource dependencies.
+
+Precompute static work once instead of repeatedly interpreting or rebuilding
+the same information during play. Dynamic changes must remain possible:
+opening a door, moving cargo, restoring power or damaging an object may affect
+only the relevant records and local rendering/collision data. Do not rebuild
+an entire city to reflect one changed control.
+
+Investigate room/cell and portal-based visibility: walls block views; doors,
+windows, corridors and entrances connect potentially visible areas. Use safe,
+conservative culling where visibility is uncertain; incorrect exclusion is a
+visual defect. Outdoor regions may require a different partitioning strategy.
+The same architectural graph can inform navigation, resource preparation and
+audio occlusion, but each subsystem retains its own semantics. A locked glass
+door may transmit light and sound while blocking movement.
+
+Compare individual submissions, very large instanced batches and spatially
+organized batches. Measure both draw overhead and unnecessary vertex/pixel
+work. Use projected object size plus movement and visibility, not distance
+alone, to choose visual detail. Introduce hysteresis to avoid constant changes
+near thresholds. The environment compiler is a research proposal, not an
+existing tool or permission to replace the working factory builder.
+
+==========================================================================
+06. PREDICTIVE RESIDENCY, PERSISTENCE AND ADAPTIVE SCHEDULING
+==========================================================================
+
+World existence is independent of render visibility and active computational
+work. Persistent identities and logical state must survive graphics resource
+eviction. A hidden worker still exists; a door unlocked during an earlier
+visit should remain unlocked after the area is reloaded.
+
+Possible regional states: active, prepared, simplified, dormant and unloaded.
+These are independent dimensions of simulation/render/resource policy rather
+than a compulsory single state machine for every engine subsystem. Different
+systems may need different regions active at the same time.
+
+Anticipate reachable paths using position, speed, heading, acceleration,
+intersections, portals and available snap-turn directions. An elevator's
+selected destination provides explicit advance knowledge of the next level.
+Prepare it during travel when feasible; handle late resources safely without
+falling through floors, invisible collisions or abrupt interaction failures.
+Use budgets and cancellation for wrong predictions. Avoid resident resources
+for the entire city when a limited nearby portion suffices.
+
+Texture lifecycle candidates: cataloged, compressed/cached, decoded in system
+memory, GPU resident, and actively referenced. These stages have distinct
+costs. Retain frequently used shared resources, evict safely under pressure,
+limit repeated decode/upload and do not dispose of a texture still in use.
+PNG disk size does not indicate decoded or GPU texture size. A 1024-square
+RGBA8 texture has 4 MiB of uncompressed base-level pixels; a full mip chain
+adds approximately one third. Texture compression support, companion maps,
+decoded copies and render targets must be included in realistic budgeting.
+Investigate KTX2/Basis runtime variants and appropriate fallback support.
+
+Persist world changes against immutable or versioned templates where useful,
+with stable IDs, schema versions and reconstruction tests. Save new entities
+and removed entities explicitly; don't assume all state is a simple override.
+Do not discard authoritative state to reduce memory. Event-driven changes can
+replace unnecessary repeated polling for static equipment, while movement and
+continuous simulation retain appropriate timing.
+
+Adaptive controller: independently manage GPU rendering resolution, visual
+LOD, textures, animation, effects, CPU simulation scheduling, audio sources and
+streaming. Use measured bottlenecks, stable feedback and minimum quality limits.
+Do not lower NPC intelligence when the GPU is the only bottleneck. Protect
+collision, gameplay timing and competitive fairness across devices. No claim
+of automatic resource management is established until benchmarked.
+
+==========================================================================
+07. INTERACTIVE HARDWARE AND INDEPENDENT EQUIPMENT STATES
+==========================================================================
+
+The Visual Asset Generation Team's December 10 interactive visual coordination
+letter identifies a strong efficiency opportunity approved in discussion:
+replace many full ON/OFF state images with neutral base images and localized
+runtime shading, illumination, emissive masks, displays and movement.
+
+Proposed Interactive Hardware Engine (IHE):
+  Type A — Dynamic Effects: base image with localized illumination/shadows.
+  Type B — Layered Components: stationary base, masks, moving/rotating pieces.
+  Type C — Mechanical State Assets: aligned alternatives or actual moving mesh
+           where large physical movement cannot be simulated by lighting.
+
+Keep electrical power, physical press/movement, selection, operation, security,
+condition and focus independent. A momentary pressed elevator button returns
+to its normal physical position after release while the requested floor remains
+illuminated until arrival. Doors, alarm and actual floor are separate state.
+Multiple indicators can coexist. Configurable colors, intensity, pulse and
+scan animations; don't require a real-time point light for each indicator.
+
+Each panel may have independent interaction regions, component IDs, positions,
+normalized dimensions, pivots, visual masks, effects and associated actions.
+State-driven visuals must reflect actual gameplay state, not a decorative
+animation falsely indicating access or power. Real controls with significant
+movement (breaker, valve, rotary selector, shutter, crane) need suitable
+independent geometry or aligned images. Retain existing state images where
+useful; no forced regeneration solely to conform to the architecture.
+
+Proposed first functional reference: three-level Moonskai Labs service elevator
+and its controls, followed by power/security/machinery systems. Shared building
+connections may allow restoration of power to enable previously inactive
+elevators or facilities. Elevator movement, occupancy, arrival, door interlocks
+and collision must be qualified before production use. Prior chat's interactive
+illustration was a concept demo, not game code.
+
+==========================================================================
+08. MATHEMATICAL GEOMETRY AND REALISTIC CHARACTER CONSTRUCTION
+==========================================================================
+
+DIRECTOR REQUIREMENT: while the image library is being gathered, prioritize
+more realistic vehicles and characters and investigate novel ways to construct
+them efficiently. Characters should be genuine 3D for close interaction and
+viewing from arbitrary directions; flat rotating photographs do not satisfy
+that requirement. Avoid Lego-like figures and unrealistic proportions.
+Distant representations may be simplified if qualified visually and preserve
+identity and behavior.
+
+The Director observed that art is fundamentally shapes and shading, so we
+should investigate mathematical descriptions rather than assuming every
+model requires a separately stored full mesh. The proposed Mathematical
+Geometry Engine (MGE) is an exploratory name, not a locked architecture.
+
+Compare mathematical cross-section/sweep construction, generalized cylinders,
+Bezier curves, splines, superquadrics, parametric surfaces, subdivision,
+conventional meshes, morph targets and signed-distance representations. Use
+suitable methods for each part. A vehicle body may use shaped longitudinal
+cross-sections; arms and legs can use anatomical profiles; hands, faces and
+joint deformation may benefit from shared carefully authored templates.
+Mathematical geometry is not automatically realistic or computationally cheap.
+Avoid expensive per-pixel or per-frame implicit surface reconstruction without
+measurement. Prefer generating/cacheing reusable geometry during asset
+preparation or controlled loading; compare with compressed conventional meshes.
+
+Potential layered representation:
+  1. Mathematical form: proportions, dimensions, curves and deformation.
+  2. Physical structure: topology, skeleton, joints, mounts and collisions.
+  3. Surface appearance: photo-derived textures, shading, material detail.
+  4. Motion: animations, skeletal and procedural deformation.
+  5. Identity: individual body, face, clothing, equipment, behavior and state.
+A shared topology can permit controlled shape variation and animation reuse.
+However, independent garment geometry must fit; avoid intersecting bodies,
+distorted seams and poor deformation. Use licensed or original anatomical
+references, neutral poses and consistent front/rear/side images where practical.
+Multi-view pictures alone are not a rigged 3D model; occluded geometry and
+surface details still require reconstruction, constraints and verification.
+
+Realism requires believable motion as well as images: natural idle breathing,
+walking, running, weight transfer, foot planting, looking, reaching, climbing,
+sitting and vehicle entry/exit. Combine shared skeletal clips with selective
+procedural adjustments/IK when beneficial. More sophisticated close-range
+facial expression and dialogue timing may be added later. Investigate
+precomputed shared animation data, GPU instanced skinning or vertex-animation
+textures for compatible groups, rather than assuming one CPU skeleton update
+per distant character is always necessary. Individual animation phases and
+state remain independent. Validate WebGL support and compare CPU/GPU costs.
+
+Initial characters: factory technician, maintenance worker, scientist,
+security officer, civilian, scavenger, maintenance robot and security robot.
+Begin with one realistic factory worker as a reference implementation, then
+expand compatible families. Require 360-degree views and natural motion,
+not just concept artwork. Actual rigged model files and source integration
+are not supplied by this addendum. Triangle counts proposed previously are
+experimental starting points, not release requirements or measured budgets.
+
+==========================================================================
+09. MODULAR VEHICLES AND PROPULSION AUDIO
+==========================================================================
+
+Build reusable vehicle construction rather than a new independent engine for
+every vehicle. Combine chassis, body panels, cockpit, propulsion, suspension,
+steering, wheels or thrusters, lighting, cargo and equipment via standardized
+attachment points. Curved mathematical surfaces, ordinary meshes and textures
+may coexist. Generate multiple detail levels from shared definitions when
+quality and cost warrant it. Preserve the physical silhouette, consistent
+forward/rear axes, accurate collision and emitter positions. Rendering LOD
+must not alter vehicle handling or ownership.
+
+Initial vehicle families: improved Photon anti-gravity racing craft, factory
+maintenance vehicle, forklift, security patrol craft, civilian automobile,
+cargo truck, motorcycle and maritime patrol boat. Begin with a convincing
+improved racing craft and a useful industrial vehicle; use actual rendered
+previews before replacing known working ships. Maintain cyan/magenta team
+identities, HUD, cameras, trail semantics and original gameplay modes.
+
+Vehicle audio: replace irritating prototype sawtooth-like motor tone with a
+pleasant, convincing propulsion profile. Explore layered idle hover, movement,
+acceleration, boost, directional thruster, deceleration and shutdown sounds.
+Audition real available audio candidates and procedural alternatives; measure
+loop continuity, transitions, loudness and CPU/memory cost. Do not claim the
+existing recorded/synthesized assets sound good without listening or testing.
+Preserve all lifecycle shutdown safeguards, browser user-gesture requirements
+and successful normal gameplay audio. No implementation completed here.
+
+NPC voice and animal sound collection is not a blocker. Director can record
+human yells/reactions, use appropriately licensed nature recordings and capture
+AI-read dialogue scripts. Retain voice provenance and applicable commercial
+rights. Do not assume public online audio or screen-recorded output is freely
+redistributable. Use pauses between spoken lines and the Capture production
+workflow to prepare individual clips later. Do not interrupt game development
+to chase a huge audio library before the world needs it.
+
+==========================================================================
+10. MASTER MEDIA LIBRARY AND ASSET PREPARATION
+==========================================================================
+
+Director wants to retain all potentially useful images for other games, even
+if not immediately required by Photon Racer. He also identified transparent
+windows/frames as useful foreground layers in Moonskai Capture with chroma key
+and replacement backgrounds. Treat the long-term collection as a shared
+Moonskai Master Media Library, not a game-specific folder of disposable art.
+Preserve original masters; make game-specific runtime derivatives and keep
+source identities stable. Only load the assets an application actually uses.
+Verify existing Capture alpha compositing before proposing any new feature.
+
+Gemini/Nano Banana is generating promising individual images but is not
+providing ZIP packages in the Director's current workflow. Director saves
+individual files manually; a staging folder such as images/gemini_incoming/
+was suggested, not confirmed created. Do not require manual categorization of
+hundreds of files. Build a reusable preparation tool later if justified:
+inspection, exact hash deduplication, reviewed similarity detection, categories,
+filenames, alpha and tile tests, native dimensions, runtime derivatives,
+manifest and archive generation. Never automatically delete a near-duplicate
+which may be a valuable material variant. Maintain mapping from masters to
+all derivatives. Do not overwrite originals or change runtime asset paths
+without verified migration.
+
+Visual criteria: genuine transparency for isolated overlays and openings,
+straight-on appropriate perspective for facade/texture assets, no unwanted
+background or color fringes, physically plausible detail, realistic scale,
+clean/maintained and aged variants, meaningful individual files. Inspect
+transparent pixels against multiple backgrounds. Use alpha cutouts where
+appropriate rather than expensive blended transparency for opaque details;
+retain blended materials where genuinely necessary. Crop transparent margins
+only with correct origin and placement metadata. Repeating materials need
+edge and repeated-pattern tests; do not call a texture seamless without
+qualification. Companion PBR maps must be aligned and physically appropriate;
+base-color candidates remain useful without complete maps.
+
+Gemini samples include architectural arches/doors/windows, electrical cabinet,
+corrosion decals, fan, fire connection, gas-cylinder rack and concrete surface.
+Prior visual reviews regard them as promising master candidates, not fully
+qualified runtime assets. Some edge contamination and a diamond-plate seam
+mismatch were reported; remeasure actual files before asserting exact findings.
+Quality acceptance is separate from licensing and runtime integration.
+
+Maintain per-asset provider/model, generation date/source, original path and
+hash, applicable terms, modifications, intended usage, commercial game-use
+status and standalone redistribution status. Google's non-ownership language
+is not a blanket third-party rights clearance or a guarantee of exclusive
+copyright. Prior discussion found no general prohibition on game integration
+under reviewed terms, but the specific account agreement and standalone asset
+redistribution remain unconfirmed. Do not market raw asset packs as cleared
+until rights are established. Review applicable terms for every provider,
+including ChatGPT and Gemini, before commercial release. No legal clearance
+is asserted by this addendum.
+
+==========================================================================
+11. INTER-TEAM BOUNDARIES AND PROVIDER COORDINATION
+==========================================================================
+
+Visual Asset Generation Team confirmed its December 10 inventory: 97 industrial
+texture files representing 34 material identities, 143 corporate/signage/
+poster/environmental graphics, 10 further candidates awaiting packaging,
+10 completed archives; 250 individual image files reported in total.
+These are other-team reported counts, not independently reconciled or additive
+unique totals. Their Collection 06 releases use:
+  Photon_City_Visual_Team_Collection_06_Batch_XX.zip
+
+Visual team owns ongoing landscapes, natural terrain, facades, architectural
+exteriors, glass, vegetation, natural reclamation, weathering/debris, urban
+and waterfront imagery, fictional storefronts and reference assets. Current
+Moonskai corporate imagery is sufficient; new branded content only as needed.
+Game team owns industrial/mechanical resources, structural construction,
+real 3D characters and vehicles, interaction systems, all game source/runtime
+and performance qualification. Coordinate overlapping categories when necessary;
+no needless duplication or interruption. Gemini is an additional image source,
+not an independently authorized game implementation team. Its requested archive
+identity was Photon_City_Gemini_Visual_Collection_01_Batch_XX.zip if supported;
+manual image saving is acceptable when packaging is unavailable.
+
+Moonskai Labs is the Director's real technology company, legitimately advanced
+and positively portrayed in the fictional world. It did not cause the political
+and societal apocalypse. The factory is part of its industrial complex; its
+technology may contribute to rebuilding. Use the original supplied logo,
+not an invented substitute. Preserve department colors: Production cyan,
+Assembly magenta, Power Systems emerald, Shipping amber.
+
+Moonskai Capture retains responsibility for production recording, audio-only
+capture, extraction from video, audio editing, existing slicer, batch preparation,
+processing and export. The Director confirmed the slicer already exists; do not
+build another. Capture's new audio-only workflow should avoid unnecessary video
+encoding/storage from the beginning (browser capture APIs may still require a
+video-bearing permission stream). Audio/video separate synchronized assets,
+combined A/V and video-only modes remain relevant. Further slicing/naming
+extensions require actual current implementation audit and must follow Capture's
+current workstream. Game team owns playback, positional audio, occlusion,
+propulsion synthesis, NPC voice selection, music/radio and resource lifecycle.
+Interchange proposal PCM WAV masters, mono positional/stereo music and ambience,
+44.1/48 kHz, supported compressed copies and metadata manifests. Not a final
+inter-team standard. Do not duplicate general-purpose audio production tools.
+
+==========================================================================
+12. EXPERIMENTAL QUALIFICATION AND BENCHMARK DESIGN
+==========================================================================
+
+Use the existing factory as a real-world engine testbed and add a repeatable
+benchmark mode only when it can be integrated without affecting normal gameplay.
+Start from measured current behavior. Compare alternatives under the same
+camera, route, visible workload, resolution, device, browser and gameplay
+conditions; record deviations and thermal/warmup effects. Test representative
+low-end devices as well as stronger hardware. Collect sustained results,
+not merely a single frame counter screenshot.
+
+Suggested comparison groups:
+  A. Current material and geometry construction vs shared/region-batched forms.
+  B. Conventional tiled textures vs compatible-edge variants and overlays.
+  C. Individual textures vs selective atlases/arrays/compressed derivatives.
+  D. Distance-only visibility vs room/portal and spatial visibility.
+  E. Eager resources vs predictive bounded residency with eviction/reentry.
+  F. Conventional mesh vs parameter-built cached mesh for comparable vehicles.
+  G. Conventional character mesh/animation vs hybrid anatomical form and
+     compatible shared animation methods at equal visual/gameplay quality.
+  H. Static/dynamic hardware representations and localized emissive effects.
+
+Record frame-time median and tail percentiles, loading stalls, draw calls,
+triangles, estimated resource bytes, decode/upload costs, CPU/GPU timing where
+supported, latency and sustained mobile thermal behavior. Clearly identify
+estimated texture memory vs measured allocations; WebGL/browser telemetry does
+not necessarily expose reliable total GPU memory. Compare visual differences
+at actual projected screen sizes, close-ups and arbitrary angles. Track model
+source bytes separately from generated runtime mesh/texture bytes. Lower source
+size does not guarantee less runtime memory or faster frames.
+
+Functional acceptance: no missing entities, wrong persistent state, false
+access, invisible collisions, incorrect energy trails, broken controls,
+misleading visual indicators, camera clipping, audio leaks or context-loss
+recovery regression. Evaluate body deformation, foot sliding and believable
+motion for characters; hull silhouettes, mechanical pivots, controls, collision
+and emitter alignment for vehicles. Test repeated entrances, turns and reentry.
+Do not report numerical speedups or claims of outperforming other engines
+without measured comparable results.
+
+==========================================================================
+13. CONSTRUCTION SEQUENCING AND RESUMPTION REQUIREMENTS
+==========================================================================
+
+Announce the transition from research/asset gathering to actual engineering.
+Use coherent packages where compatible; no giant speculative rewrite.
+The Director is gathering images. Keep the game usable at each release.
+
+Near-term priorities (adapt to current source and user readiness):
+  1. Confirm live index.html identity and asset inventory via user-run Git Bash.
+     Reuse the locked current source evidence if unchanged. Do not request
+     repetitive full-source greps merely to restate already-known information.
+  2. Establish repeatable performance baseline; inspect actual material cache,
+     instanced factory batches, world ownership and audio implementation.
+  3. Improve ship propulsion sound using a measured/auditioned candidate and
+     preserve lifecycle behavior. Integrate confirmed compatible assets.
+  4. Develop realistic worker and vehicle reference candidates plus reusable
+     mathematical/conventional hybrid geometry tools. Actual 3D render and
+     animation qualification required before replacement of working models.
+  5. Expand factory with photorealistic materials, overhead ducts and pipes,
+     ventilation fans and gantry crane. Preserve existing rails, clearances,
+     signage, collision and sector map. Use regional batching as justified.
+  6. Develop shared interactive component system and floor-aware service
+     elevator, administration level and lower utilities. Test floor transitions,
+     power and equipment behavior. Prepare selected destination predictively.
+  7. Expand industrial park, streets, waterfront and marine gameplay, then
+     larger city districts using qualified modular environment tools.
+
+CP2.9.A–J, E01–E12, MER-01–12 and MGE-01–10 discussed in chat are provisional
+planning identities. Do not treat them as installed versions or separate
+compulsory overlapping engine projects. Consolidate shared resource registry,
+material pipeline, tile construction, spatial batches, environment compiler,
+residency, scheduler, character/vehicle geometry and animation, interactive
+hardware and benchmarks into one coherent modular architecture. Keep actual
+package naming tied to verified work and preserve existing identities.
+
+Commercial vision remains unchanged: Photon Racer is a practical proving ground
+for a modular game engine and future builder supporting multiple games, with
+photorealistic interactive worlds accessible on modest hardware. Evidence of
+superior efficiency is the commercial goal, not novelty or claims alone.
+
+==========================================================================
+14. EVIDENCE, LIMITATIONS AND HANDOFF GATES
+==========================================================================
+
+Original December 10 manual inspected for checkpoint, protocol, asset strategy,
+research and sequencing. Preserved unchanged. Later source-lock evidence:
+  Pasted text(20261210-203225).txt — source hash OK, CP2.8.4A targeted inspection.
+No access to live user's Windows working tree in this preparation step.
+
+Container archive directory inspection for this addendum confirms the presence
+of both Photon_Racer_Audio_Collection_01.zip (62 WAV/MP3/OGG path entries,
+8 under 13_music) and Collection_02.zip (55, 6 music). Combined 117 file entries
+and 14 music entries, not a new audio listening test or unique-content count.
+The photorealistic 05A Pilot and 05 Batch 02–05 archives contain respectively
+4, 36, 10, 7 and 4 non-preview image entries by filename inspection. Combined_50
+contains 50 entries from earlier batches; do not add that archive again to the
+61 reported separate-batch image entries. Archive directory inspection is not
+CRC validation, complete visual QC, deduplication or proof of user installation.
+Other-team counts remain reported. Current installed image/audio inventories
+are pending the Director's file collection and live source inventory.
+
+User-provided example PNGs from December 11 are available in this session;
+reference examples include image(20261211-150801).png through 151018.png
+(architectural cutouts), 153546 through 153653 (Gemini samples), and later
+175952, 180003, 180025 and 180344 (industrial props/concrete). Exact individual
+filenames carry UTC timestamps. Reopen actual assets before technical claims.
+No new image or audio archive was produced as part of this addendum.
+
+SD: Documented latest Director requirements, protected baseline and comparative
+research direction. Architecture experiments remain candidates.
+HD: Addendum construction only. No engine, game, character or vehicle source
+implementation undertaken in this task.
+JD: Distinguish user directives, proposed techniques, reported deployment,
+actual source-lock evidence and unqualified claims. Preserve the NPC correction,
+license caveats, working modes and source authority. No live-source review gate
+claimed for unbuilt components.
+QC: Document file identity and original-manual preservation checked. Runtime
+benchmarking, actual 3D model quality, asset integration, audio audition and
+browser qualification remain pending. Do not mark engineering gates PASS for
+future work merely because this research has been documented.
+
+FINAL DIRECTION
+Use every relevant discipline and combine techniques when evidence supports
+it. The Director explicitly does not require a single traditional or novel
+method. Build, compare, measure and keep what actually works. Create the tools
+that enable reusable realistic environments, characters and vehicles, not only
+one-off assets. The game should remain enjoyable throughout construction.
+
+Tradition is a resource, not a restriction. Innovation is a means, not an
+objective. Superior results are the objective.
+
+Preserve what works. Challenge conventional limitations. Innovate with purpose.
+Verify everything.
+
+END OF DECEMBER 11 ADDENDUM

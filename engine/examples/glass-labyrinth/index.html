@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Glass Labyrinth — Moonskai Game Engine Playable Prototype</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0a1426; color: #f8fafc; user-select: none; -webkit-user-select: none;
+      touch-action: none;
+    }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+    .glass-panel {
+      background: rgba(12, 22, 42, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(165, 243, 252, 0.25);
+      box-shadow: 0 8px 32px rgba(2, 6, 23, 0.45);
+    }
+    .glass-btn {
+      background: rgba(15, 29, 56, 0.72);
+      border: 1px solid rgba(165, 243, 252, 0.35);
+      transition: all 0.16s ease;
+    }
+    .glass-btn:hover { background: rgba(34, 211, 238, 0.22); border-color: rgba(165, 243, 252, 0.7); }
+    .glass-btn.active { background: rgba(34, 211, 238, 0.32); border-color: #67e8f9; color: #ecfeff; }
+    .touch-pad {
+      width: 112px; height: 112px; border-radius: 9999px;
+      background: rgba(15, 29, 56, 0.45);
+      border: 2px solid rgba(165, 243, 252, 0.35);
+      position: relative; touch-action: none;
+    }
+    .touch-knob {
+      width: 44px; height: 44px; border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, #a5f3fc, #0891b2);
+      border: 2px solid rgba(255,255,255,0.8);
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top HUD Bar -->
+  <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div>
+        <div class="text-xs font-semibold tracking-wider uppercase text-cyan-300">Glass Labyrinth</div>
+        <div id="zone-label" class="text-sm font-bold text-white">Grand Atrium Hub</div>
+      </div>
+      <div class="h-7 w-px bg-cyan-200/20"></div>
+      <div class="flex items-center gap-3 text-xs sm:text-sm font-semibold">
+        <span class="flex items-center gap-1 text-cyan-200" title="Radiant Shard Crystals">
+          <span class="inline-block w-2.5 h-2.5 rotate-45 bg-cyan-300 shadow-[0_0_8px_#22d3ee]"></span>
+          <span id="shard-count">0</span>/<span id="shard-total">15</span>
+        </span>
+        <span class="flex items-center gap-1 text-amber-300" title="Solar Prism Keys">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#fbbf24]"></span>
+          <span id="key-count">0</span>/3
+        </span>
+        <span id="gravity-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] bg-violet-500/25 border border-violet-300/40 text-violet-200">
+          Gravity: Floor
+        </span>
+      </div>
+    </div>
+
+    <!-- Moonskai Studio Lighting & Engine Controls -->
+    <div class="glass-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto text-xs">
+      <button id="preset-sunlit" class="glass-btn active px-2.5 py-1 rounded-xl font-medium" type="button">Sunlit</button>
+      <button id="preset-sunset" class="glass-btn px-2.5 py-1 rounded-xl font-medium" type="button">Sunset</button>
+      <button id="preset-moonlit" class="glass-btn px-2.5 py-1 rounded-xl font-medium" type="button">Moonlit</button>
+      <div class="h-5 w-px bg-cyan-200/20 mx-0.5"></div>
+      <button id="btn-cam" class="glass-btn px-2.5 py-1 rounded-xl font-medium" type="button" title="Toggle 3rd / 1st Person (V)">3rd Person</button>
+      <button id="btn-mute" class="glass-btn px-2.5 py-1 rounded-xl font-medium" type="button" title="Toggle Audio">Sound On</button>
+      <button id="btn-help" class="glass-btn px-2.5 py-1 rounded-xl font-medium" type="button" title="Controls & Engine Info">?</button>
+      <span id="fps-readout" class="hidden md:inline-block pl-1.5 text-[11px] text-cyan-200/80 font-mono">60 FPS</span>
+    </div>
+  </div>
+
+  <!-- Wing Quick-Warp Bar (Bottom-Top-Center helper for fast testing) -->
+  <div class="fixed top-20 sm:top-16 left-3 z-20 flex flex-wrap gap-1.5 pointer-events-auto">
+    <button id="warp-hub" class="glass-btn rounded-xl px-2.5 py-1 text-[11px] font-medium text-cyan-100" type="button">Atrium Hub</button>
+    <button id="warp-prism" class="glass-btn rounded-xl px-2.5 py-1 text-[11px] font-medium text-amber-200" type="button">Prism Chamber</button>
+    <button id="warp-chime" class="glass-btn rounded-xl px-2.5 py-1 text-[11px] font-medium text-pink-200" type="button">Chime Hall</button>
+    <button id="warp-gravity" class="glass-btn rounded-xl px-2.5 py-1 text-[11px] font-medium text-violet-200" type="button">Gravity Gallery</button>
+  </div>
+
+  <!-- Context Action Prompt & Dialogue Toast -->
+  <div id="prompt-pill" class="fixed bottom-28 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 hidden glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold text-cyan-100 pointer-events-none">
+    Press <span class="text-amber-300">E</span> or tap <span class="text-amber-300">Interact</span>
+  </div>
+
+  <div id="dialogue-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 hidden w-[92vw] max-w-lg glass-panel rounded-2xl p-4 pointer-events-auto">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <div id="dlg-speaker" class="text-xs font-bold uppercase tracking-wider text-cyan-300">Pip the Prism Sprite</div>
+        <div id="dlg-text" class="mt-1 text-sm text-slate-100 leading-relaxed"></div>
+      </div>
+      <button id="dlg-close" class="glass-btn rounded-lg px-2 py-1 text-xs text-slate-200 shrink-0" type="button">OK</button>
+    </div>
+  </div>
+
+  <!-- On-Screen Touch / Quick Action Controls -->
+  <div class="fixed bottom-4 left-4 z-20 flex items-end gap-3 pointer-events-auto">
+    <div id="touch-stick" class="touch-pad" aria-label="Move Joystick">
+      <div id="touch-knob" class="touch-knob"></div>
+    </div>
+  </div>
+  <div class="fixed bottom-4 right-4 z-20 flex flex-col items-end gap-2 pointer-events-auto">
+    <div class="flex gap-2">
+      <button id="btn-pip" class="glass-btn rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-cyan-200" type="button">Pip Hint (Q)</button>
+      <button id="btn-interact" class="glass-btn rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-amber-200" type="button">Interact (E)</button>
+    </div>
+    <button id="btn-jump" class="glass-btn rounded-2xl px-6 py-3 text-xs font-bold text-white shadow-lg" type="button">Jump / Double-Hop (Space)</button>
+  </div>
+
+  <!-- Controls / Welcome Modal -->
+  <div id="help-modal" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-6 text-slate-100">
+      <div class="text-xs font-bold uppercase tracking-widest text-cyan-300">Moonskai Game Engine v0.2 · Glass Edition</div>
+      <h1 class="text-2xl font-bold mt-1 text-white">Glass Labyrinth — Playable Vertical Slice</h1>
+      <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+        Play as <strong class="text-cyan-200">Glim the Prism-Fox Gecko</strong> with <strong class="text-amber-200">Pip</strong> hovering at your shoulder. Explore the Grand Atrium Hub and solve all three interactive wings to reforge the Grand Compass Star—with zero violence and full wall/ceiling gravity walking.
+      </p>
+      <div class="grid grid-cols-2 gap-2 mt-4 text-xs bg-slate-900/50 rounded-2xl p-3 border border-cyan-200/15">
+        <div><span class="text-cyan-300 font-semibold">WASD / Stick:</span> Move</div>
+        <div><span class="text-cyan-300 font-semibold">Space:</span> Jump / Double-Hop</div>
+        <div><span class="text-cyan-300 font-semibold">E / Interact:</span> Lenses, Chimes, NPCs</div>
+        <div><span class="text-cyan-300 font-semibold">Q / Pip Hint:</span> Sparkling Guide Trail</div>
+        <div><span class="text-cyan-300 font-semibold">Drag Mouse:</span> Orbit Camera</div>
+        <div><span class="text-cyan-300 font-semibold">V / Top Bar:</span> Camera & Lighting</div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="btn-start-game" class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-cyan-400 hover:bg-cyan-300 text-slate-950 transition shadow-lg shadow-cyan-500/30" type="button">
+          Enter the Glass Labyrinth
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. MOONSKAI STUDIO PROCEDURAL TEXTURE & SHADER ENGINE (Pre-Blender PBR)
+    // =========================================================================
+    function createGlassTileTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#dff6ff');
+      grad.addColorStop(0.5, '#b8e7f8');
+      grad.addColorStop(1, '#d4e8ff');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+
+      // Subtle diagonal refraction streaks
+      g.strokeStyle = 'rgba(255,255,255,0.45)';
+      g.lineWidth = 14;
+      for (let i = -512; i < 1024; i += 96) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 512, 512); g.stroke();
+      }
+      // Brushed brass mullion grid
+      g.strokeStyle = '#c8a355';
+      g.lineWidth = 10;
+      g.strokeRect(5, 5, 502, 502);
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(256, 0); g.lineTo(256, 512);
+      g.moveTo(0, 256); g.lineTo(512, 256);
+      g.stroke();
+      // Inner bevel highlight
+      g.strokeStyle = 'rgba(255,255,255,0.75)';
+      g.lineWidth = 2;
+      g.strokeRect(14, 14, 232, 232);
+      g.strokeRect(266, 14, 232, 232);
+      g.strokeRect(14, 266, 232, 232);
+      g.strokeRect(266, 266, 232, 232);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createMarbleCompassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#f1f5f9';
+      g.fillRect(0, 0, 512, 512);
+      // Soft marble veins
+      g.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      g.lineWidth = 3;
+      for (let k = 0; k < 24; k++) {
+        g.beginPath();
+        let x = (k * 47) % 512, y = 0;
+        g.moveTo(x, y);
+        for (let s = 0; s < 8; s++) {
+          x += Math.sin(k + s * 0.9) * 32;
+          y += 64;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+      // Gold geometric inlay
+      g.strokeStyle = '#d4af37';
+      g.lineWidth = 6;
+      g.beginPath(); g.arc(256, 256, 220, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(256, 256, 150, 0, Math.PI * 2); g.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        g.beginPath();
+        g.moveTo(256, 256);
+        g.lineTo(256 + Math.cos(a) * 220, 256 + Math.sin(a) * 220);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createStainedGlassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const colors = ['#22d3ee', '#a855f7', '#fbbf24', '#38bdf8', '#f472b6', '#34d399'];
+      g.fillStyle = '#0f172a';
+      g.fillRect(0, 0, 512, 512);
+      const cx = 256, cy = 256;
+      for (let ring = 4; ring >= 1; ring--) {
+        const r = ring * 60;
+        const slices = 12;
+        for (let i = 0; i < slices; i++) {
+          const a0 = (i / slices) * Math.PI * 2;
+          const a1 = ((i + 1) / slices) * Math.PI * 2;
+          g.fillStyle = colors[(i + ring * 2) % colors.length];
+          g.beginPath();
+          g.moveTo(cx, cy);
+          g.arc(cx, cy, r, a0, a1);
+          g.closePath();
+          g.fill();
+          g.strokeStyle = '#d4af37';
+          g.lineWidth = 4;
+          g.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // =========================================================================
+    // 2. SYNTHESIZED CRYSTALLINE WEB AUDIO ENGINE (Zero external audio files)
+    // =========================================================================
+    class GlassAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.ambientStarted = false;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        if (this.ctx && !this.ambientStarted) this.startAmbient();
+      }
+      startAmbient() {
+        this.ambientStarted = true;
+        const freqs = [261.63, 329.63, 392.0, 523.25];
+        this.ambGain = this.ctx.createGain();
+        this.ambGain.gain.value = this.muted ? 0 : 0.035;
+        this.ambGain.connect(this.ctx.destination);
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = f;
+          g.gain.value = 0.25 / (idx + 1);
+          osc.connect(g).connect(this.ambGain);
+          osc.start();
+        });
+      }
+      setMuted(m) {
+        this.muted = m;
+        if (this.ambGain && this.ctx) {
+          this.ambGain.gain.setTargetAtTime(m ? 0 : 0.035, this.ctx.currentTime, 0.1);
+        }
+      }
+      bell(freq, dur = 0.85, vol = 0.22, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const over = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now);
+        over.type = 'triangle'; over.frequency.setValueAtTime(freq * 2.0, now);
+        const og = this.ctx.createGain(); og.gain.value = 0.25;
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(g); over.connect(og).connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now); over.start(now);
+        osc.stop(now + dur + 0.05); over.stop(now + dur + 0.05);
+      }
+      shardPickup() {
+        [1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => this.bell(f, 0.55, 0.16, i * 0.055));
+      }
+      keyFanfare() {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => this.bell(f, 1.3, 0.18, i * 0.09));
+      }
+      hop() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.18);
+        g.gain.setValueAtTime(0.12, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(g).connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.22);
+      }
+      gravityFlip() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.28);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.45);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(g).connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.5);
+        this.bell(880, 0.6, 0.16, 0.22);
+      }
+    }
+    const audio = new GlassAudio();
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, MOONSKAI STUDIO LIGHTING & PRESETS
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x88c8ec);
+    scene.fog = new THREE.FogExp2(0xa7d8f0, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 220);
+
+    const hemiLight = new THREE.HemisphereLight(0xdff6ff, 0x3b4d71, 1.05);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.35);
+    sunLight.position.set(28, 48, 22);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 140;
+    const dShadow = 52;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.PointLight(0x38bdf8, 1.1, 70);
+    fillLight.position.set(0, 14, 0);
+    scene.add(fillLight);
+
+    const PRESETS = {
+      sunlit: { bg: 0x86c8ee, fog: 0xa7d8f0, hemiSky: 0xe0f7ff, hemiGnd: 0x3b4d71, sun: 0xfff6e5, sunInt: 1.35, fill: 0x38bdf8, exp: 1.15 },
+      sunset: { bg: 0xd97b66, fog: 0xe69f80, hemiSky: 0xffd5b8, hemiGnd: 0x3d234a, sun: 0xffb36b, sunInt: 1.45, fill: 0xf472b6, exp: 1.12 },
+      moonlit: { bg: 0x0b1630, fog: 0x102042, hemiSky: 0x7dd3fc, hemiGnd: 0x1e1b4b, sun: 0x93c5fd, sunInt: 0.95, fill: 0x818cf8, exp: 1.25 }
+    };
+    function applyPreset(name) {
+      const p = PRESETS[name];
+      if (!p) return;
+      scene.background.setHex(p.bg);
+      scene.fog.color.setHex(p.fog);
+      hemiLight.color.setHex(p.hemiSky);
+      hemiLight.groundColor.setHex(p.hemiGnd);
+      sunLight.color.setHex(p.sun);
+      sunLight.intensity = p.sunInt;
+      fillLight.color.setHex(p.fill);
+      renderer.toneMappingExposure = p.exp;
+      ['sunlit', 'sunset', 'moonlit'].forEach((k) => {
+        document.getElementById('preset-' + k).classList.toggle('active', k === name);
+      });
+    }
+
+    // Shared Studio PBR Materials
+    const glassTileTex = createGlassTileTexture();
+    const marbleTex = createMarbleCompassTexture();
+    const stainedTex = createStainedGlassTexture();
+
+    const matGlassFloor = new THREE.MeshPhysicalMaterial({
+      map: glassTileTex, color: 0xe0f7ff, roughness: 0.14, metalness: 0.12,
+      transparent: true, opacity: 0.88, clearcoat: 1.0, clearcoatRoughness: 0.08
+    });
+    const matMarble = new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.25, metalness: 0.08 });
+    const matBrass = new THREE.MeshStandardMaterial({ color: 0xd8b158, roughness: 0.24, metalness: 0.88 });
+    const matStained = new THREE.MeshStandardMaterial({
+      map: stainedTex, emissiveMap: stainedTex, emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide
+    });
+    const matCrystalCyan = new THREE.MeshStandardMaterial({
+      color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.75, roughness: 0.1, metalness: 0.2
+    });
+    const matKeyGold = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.85, roughness: 0.12, metalness: 0.55
+    });
+    const matGravityViolet = new THREE.MeshStandardMaterial({
+      color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.35
+    });
+
+    // =========================================================================
+    // 4. WORLD BUILDER — GRAND ATRIUM HUB + 3 INTERACTIVE PLAYABLE WINGS
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const walkableSurfaces = []; // { mesh, normal: THREE.Vector3 }
+    function addWalkable(mesh, normal) {
+      mesh.receiveShadow = true;
+      worldGroup.add(mesh);
+      walkableSurfaces.push({ mesh, normal: normal.clone().normalize() });
+      return mesh;
+    }
+
+    function buildGlassArch(x, y, z, rotY, colorHex) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      const pilGeo = new THREE.CylinderGeometry(0.35, 0.42, 7.2, 8);
+      const pL = new THREE.Mesh(pilGeo, matBrass); pL.position.set(-3.2, 3.6, 0); pL.castShadow = true;
+      const pR = new THREE.Mesh(pilGeo, matBrass); pR.position.set(3.2, 3.6, 0); pR.castShadow = true;
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.32, 10, 28, Math.PI), matBrass);
+      arch.position.set(0, 7.2, 0);
+      const glow = new THREE.Mesh(
+        new THREE.TorusGeometry(2.85, 0.1, 8, 28, Math.PI),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      glow.position.set(0, 7.2, 0);
+      g.add(pL, pR, arch, glow);
+      worldGroup.add(g);
+    }
+
+    // --- A. GRAND ATRIUM HUB (Center) ---
+    const hubFloor = new THREE.Mesh(new THREE.CylinderGeometry(14, 14.5, 0.8, 32), matMarble);
+    hubFloor.position.set(0, -0.4, 0);
+    addWalkable(hubFloor, new THREE.Vector3(0, 1, 0));
+
+    // Cathedral dome ribs + stained-glass skylight oculus
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 16, 8), matBrass);
+      col.position.set(Math.cos(a) * 13.2, 8, Math.sin(a) * 13.2);
+      col.castShadow = true;
+      worldGroup.add(col);
+    }
+    const domeRing = new THREE.Mesh(new THREE.TorusGeometry(13.2, 0.35, 12, 48), matBrass);
+    domeRing.rotation.x = Math.PI / 2; domeRing.position.y = 16;
+    worldGroup.add(domeRing);
+
+    const roseWindow = new THREE.Mesh(new THREE.CircleGeometry(7.5, 32), matStained);
+    roseWindow.rotation.x = Math.PI / 2; roseWindow.position.y = 18.5;
+    worldGroup.add(roseWindow);
+
+    // Rotating Astrolabe Rings overhead
+    const astroRing1 = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.12, 10, 48), matBrass);
+    astroRing1.position.y = 11.5;
+    const astroRing2 = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.1, 10, 48), matBrass);
+    astroRing2.position.y = 11.5;
+    worldGroup.add(astroRing1, astroRing2);
+
+    // Central Grand Compass Pedestal (lights up 3 key gems as you earn them!)
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 1.1, 8), matBrass);
+    pedestal.position.set(0, 0.55, 0);
+    worldGroup.add(pedestal);
+    const compassStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), matCrystalCyan);
+    compassStar.position.set(0, 2.2, 0);
+    worldGroup.add(compassStar);
+
+    // 3 Portal Arches out of the Hub
+    buildGlassArch(13.2, 0, 0, Math.PI / 2, 0xfbbf24);   // East -> Prism Chamber
+    buildGlassArch(-13.2, 0, 0, Math.PI / 2, 0xf472b6);  // West -> Acoustic Chime Hall
+    buildGlassArch(0, 0, -13.2, 0, 0xa855f7);            // North -> Gravity Gallery
+
+    // --- B. EAST WING: PRISM LIGHT-BEAM CHAMBER ---
+    const eastBridge = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 5), matGlassFloor);
+    eastBridge.position.set(17.5, -0.25, 0);
+    addWalkable(eastBridge, new THREE.Vector3(0, 1, 0));
+
+    const prismFloor = new THREE.Mesh(new THREE.BoxGeometry(20, 0.6, 18), matGlassFloor);
+    prismFloor.position.set(31, -0.3, 0);
+    addWalkable(prismFloor, new THREE.Vector3(0, 1, 0));
+
+    // Prism Emitter + 2 Rotatable Lenses + Receiver
+    const emitterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 2.2, 8), matBrass);
+    emitterMesh.position.set(24, 1.1, -6);
+    worldGroup.add(emitterMesh);
+    const emitterOrb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    emitterOrb.position.set(24, 2.35, -6);
+    worldGroup.add(emitterOrb);
+
+    const receiverMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 2.2, 8), matBrass);
+    receiverMesh.position.set(38, 1.1, 6);
+    worldGroup.add(receiverMesh);
+    const receiverGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({
+      color: 0x94a3b8, emissive: 0x1e293b, roughness: 0.15
+    }));
+    receiverGem.position.set(38, 2.5, 6);
+    worldGroup.add(receiverGem);
+
+    const lenses = [
+      { pos: new THREE.Vector3(24, 2.35, 6), dirIdx: 2, targetIdx: 0 }, // Needs +X (dirIdx 0 -> points to (38, 6))
+      { pos: new THREE.Vector3(31, 2.35, 6), dirIdx: 3, targetIdx: 0 }  // Relay lens also needs +X (dirIdx 0)
+    ];
+    const DIRS_4 = [
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(-1, 0, 0),
+      new THREE.Vector3(0, 0, -1)
+    ];
+    lenses.forEach((l) => {
+      const grp = new THREE.Group();
+      grp.position.set(l.pos.x, 0, l.pos.z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 1.8, 8), matBrass);
+      base.position.y = 0.9;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.1, 10, 24), matBrass);
+      ring.position.y = 2.35;
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 16), matCrystalCyan);
+      glass.rotation.x = Math.PI / 2; glass.position.y = 2.35;
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      arrow.rotation.z = -Math.PI / 2; arrow.position.set(0.95, 2.35, 0);
+      const head = new THREE.Group();
+      head.add(ring, glass, arrow);
+      head.rotation.y = -l.dirIdx * (Math.PI / 2);
+      grp.add(base, head);
+      worldGroup.add(grp);
+      l.head = head;
+    });
+
+    // Live Prism Laser Beam Meshes
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88 });
+    const beamSegments = [];
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1, 8), beamMat);
+      m.visible = false;
+      worldGroup.add(m);
+      beamSegments.push(m);
+    }
+    let prismSolved = false;
+    function setBeam(segMesh, pA, pB, colorHex) {
+      const diff = new THREE.Vector3().subVectors(pB, pA);
+      const len = diff.length();
+      segMesh.visible = true;
+      segMesh.scale.set(1, len, 1);
+      segMesh.position.copy(pA).addScaledVector(diff, 0.5);
+      segMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
+      segMesh.material.color.setHex(colorHex);
+    }
+
+    // --- C. WEST WING: ACOUSTIC CHIME HALL ---
+    const westBridge = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 5), matGlassFloor);
+    westBridge.position.set(-17.5, -0.25, 0);
+    addWalkable(westBridge, new THREE.Vector3(0, 1, 0));
+
+    const chimeFloor = new THREE.Mesh(new THREE.BoxGeometry(18, 0.6, 18), matGlassFloor);
+    chimeFloor.position.set(-30, -0.3, 0);
+    addWalkable(chimeFloor, new THREE.Vector3(0, 1, 0));
+
+    // Secret bridge + Key island unlocked when melody solved
+    const chimeRewardBridge = new THREE.Mesh(new THREE.BoxGeometry(10, 0.45, 4.5), new THREE.MeshPhysicalMaterial({
+      color: 0xf472b6, emissive: 0xbe185d, emissiveIntensity: 0.45, transparent: true, opacity: 0.2
+    }));
+    chimeRewardBridge.position.set(-44, -0.22, 0);
+    worldGroup.add(chimeRewardBridge);
+
+    const chimeIsland = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.8, 0.6, 16), matMarble);
+    chimeIsland.position.set(-53, -0.3, 0);
+    addWalkable(chimeIsland, new THREE.Vector3(0, 1, 0));
+
+    const CHIME_NOTES = [
+      { id: 0, label: 'C5', freq: 523.25, color: 0x38bdf8, pos: new THREE.Vector3(-25, 0, -5) },
+      { id: 1, label: 'E5', freq: 659.25, color: 0x34d399, pos: new THREE.Vector3(-34, 0, -5) },
+      { id: 2, label: 'G5', freq: 783.99, color: 0xfbbf24, pos: new THREE.Vector3(-34, 0, 5) },
+      { id: 3, label: 'C6', freq: 1046.5, color: 0xf472b6, pos: new THREE.Vector3(-25, 0, 5) }
+    ];
+    CHIME_NOTES.forEach((cn) => {
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.55, 3.6, 8),
+        new THREE.MeshStandardMaterial({ color: cn.color, emissive: cn.color, emissiveIntensity: 0.45, roughness: 0.12 })
+      );
+      col.position.set(cn.pos.x, 1.8, cn.pos.z);
+      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), matBrass);
+      cap.position.set(cn.pos.x, 4.0, cn.pos.z);
+      worldGroup.add(col, cap);
+      cn.mesh = col;
+    });
+    let chimeProgress = 0;
+    let chimeSolved = false;
+
+    // --- D. NORTH WING: ESCHER GRAVITY-WALK GALLERY (Floor -> Wall -> Ceiling!) ---
+    const northBridge = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.5, 8), matGlassFloor);
+    northBridge.position.set(0, -0.25, -17.5);
+    addWalkable(northBridge, new THREE.Vector3(0, 1, 0));
+
+    // Gravity Tunnel Box (Floor y=0, Left Wall x=-7, Ceiling y=11, Right Wall x=7)
+    const gravFloor = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 26), matGlassFloor);
+    gravFloor.position.set(0, -0.3, -34);
+    addWalkable(gravFloor, new THREE.Vector3(0, 1, 0));
+
+    const gravLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 11.4, 26), matGlassFloor);
+    gravLeftWall.position.set(-7.3, 5.4, -34);
+    addWalkable(gravLeftWall, new THREE.Vector3(1, 0, 0));
+
+    const gravCeiling = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.6, 26), matGlassFloor);
+    gravCeiling.position.set(0, 11.1, -34);
+    addWalkable(gravCeiling, new THREE.Vector3(0, -1, 0));
+
+    const gravRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 11.4, 26), matGlassFloor);
+    gravRightWall.position.set(7.3, 5.4, -34);
+    addWalkable(gravRightWall, new THREE.Vector3(-1, 0, 0));
+
+    // Gravity Flip Pads (Violet glowing rings that flip Glim's Up-Vector!)
+    const gravityPads = [
+      { pos: new THREE.Vector3(-4.8, 0.12, -28), targetUp: new THREE.Vector3(1, 0, 0), snapPos: new THREE.Vector3(-6.7, 2.2, -28), label: 'Left Wall' },
+      { pos: new THREE.Vector3(-6.9, 8.8, -34), targetUp: new THREE.Vector3(0, -1, 0), snapPos: new THREE.Vector3(-4.2, 10.4, -34), label: 'Upside-Down Ceiling' },
+      { pos: new THREE.Vector3(4.8, 10.65, -39), targetUp: new THREE.Vector3(-1, 0, 0), snapPos: new THREE.Vector3(6.7, 8.5, -39), label: 'Right Wall' },
+      { pos: new THREE.Vector3(6.9, 2.0, -28), targetUp: new THREE.Vector3(0, 1, 0), snapPos: new THREE.Vector3(4.6, 0.5, -28), label: 'Floor' }
+    ];
+    gravityPads.forEach((gp) => {
+      const pad = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.14, 10, 24), matGravityViolet);
+      pad.position.copy(gp.pos);
+      if (Math.abs(gp.pos.x) > 6.0) {
+        pad.rotation.y = Math.PI / 2;
+      } else {
+        pad.rotation.x = Math.PI / 2;
+      }
+      worldGroup.add(pad);
+      gp.mesh = pad;
+    });
+
+    // =========================================================================
+    // 5. COLLECTIBLES (15 Radiant Shards + 3 Solar Prism Keys)
+    // =========================================================================
+    const collectibles = [];
+    function spawnCollectible(type, x, y, z, id, locked = false) {
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      if (type === 'shard') {
+        const c1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), matCrystalCyan);
+        c1.scale.set(0.75, 1.45, 0.75);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 6, 16), matBrass);
+        ring.rotation.x = Math.PI / 2; ring.position.y = -0.35;
+        grp.add(c1, ring);
+      } else {
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), matKeyGold);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.08, 10, 24), matBrass);
+        grp.add(gem, halo);
+      }
+      grp.visible = !locked;
+      worldGroup.add(grp);
+      const item = { id, type, mesh: grp, basePos: new THREE.Vector3(x, y, z), collected: false, locked };
+      collectibles.push(item);
+      return item;
+    }
+
+    // Hub Shards (5)
+    [[5, 1.1, 6], [-5, 1.1, 6], [8, 1.1, -6], [-8, 1.1, -6], [0, 1.1, 10]].forEach((p, i) => spawnCollectible('shard', p[0], p[1], p[2], 'hub_' + i));
+    // Prism Chamber Shards (3) + Key #1 (unlocks on solving beam)
+    [[24, 1.1, 0], [31, 1.1, -4], [36, 1.1, 0]].forEach((p, i) => spawnCollectible('shard', p[0], p[1], p[2], 'prism_' + i));
+    const keyPrism = spawnCollectible('key', 38, 3.8, 6, 'key_prism', true);
+
+    // Chime Hall Shards (3) + Key #2 (on island across rainbow bridge)
+    [[-25, 1.1, 0], [-30, 1.1, -6], [-30, 1.1, 6]].forEach((p, i) => spawnCollectible('shard', p[0], p[1], p[2], 'chime_' + i));
+    const keyChime = spawnCollectible('key', -53, 1.5, 0, 'key_chime', false);
+
+    // Gravity Gallery Shards (4: Floor, Left Wall, Ceiling, Right Wall!) + Key #3 (Upside-down Ceiling!)
+    spawnCollectible('shard', 0, 1.1, -24, 'grav_floor');
+    spawnCollectible('shard', -5.8, 5.2, -31, 'grav_wall_l');
+    spawnCollectible('shard', 0, 9.7, -36, 'grav_ceil');
+    spawnCollectible('shard', 5.8, 5.2, -34, 'grav_wall_r');
+    const keyGravity = spawnCollectible('key', 0, 9.5, -42, 'key_gravity', false);
+
+    // =========================================================================
+    // 6. PLAYABLE HERO GLIM + PIP COMPANION + WHIMSICAL NPCs
+    // =========================================================================
+    function buildGlimCharacter() {
+      const root = new THREE.Group();
+      const matBody = new THREE.MeshStandardMaterial({ color: 0x1d9ea8, roughness: 0.35, metalness: 0.2 });
+      const matVest = new THREE.MeshStandardMaterial({ color: 0x1e6b52, roughness: 0.5 });
+      const matEarGlow = new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.85, roughness: 0.1 });
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.56, 12), matVest);
+      torso.position.y = 0.62; torso.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), matBody);
+      head.position.y = 1.08; head.scale.set(1.05, 0.92, 1.0); head.castShadow = true;
+
+      // Iconic glowing crystal fox-gecko ears
+      const earGeo = new THREE.ConeGeometry(0.11, 0.42, 5);
+      const earL = new THREE.Mesh(earGeo, matEarGlow); earL.position.set(-0.2, 1.38, 0); earL.rotation.z = 0.32;
+      const earR = new THREE.Mesh(earGeo, matEarGlow); earR.position.set(0.2, 1.38, 0); earR.rotation.z = -0.32;
+
+      // Golden eyes
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat); eyeL.position.set(-0.1, 1.1, 0.24);
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat); eyeR.position.set(0.1, 1.1, 0.24);
+
+      // Legs + Crystal-tipped Tail
+      const legGeo = new THREE.CylinderGeometry(0.075, 0.065, 0.38, 8);
+      const legL = new THREE.Mesh(legGeo, matBody); legL.position.set(-0.12, 0.19, 0);
+      const legR = new THREE.Mesh(legGeo, matBody); legR.position.set(0.12, 0.19, 0);
+
+      const tail = new THREE.Group();
+      tail.position.set(0, 0.45, -0.2);
+      const tailStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.55, 8), matBody);
+      tailStem.rotation.x = -1.1; tailStem.position.set(0, 0.08, -0.22);
+      const tailGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), matEarGlow);
+      tailGem.position.set(0, 0.22, -0.46);
+      tail.add(tailStem, tailGem);
+
+      root.add(torso, head, earL, earR, eyeL, eyeR, legL, legR, tail);
+      return { root, legL, legR, tail };
+    }
+
+    const glim = buildGlimCharacter();
+    scene.add(glim.root);
+
+    // Pip the Prism Sprite (floating clockwork owl companion)
+    const pipGroup = new THREE.Group();
+    const pipBody = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), matBrass);
+    const pipWingL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.16), matCrystalCyan);
+    pipWingL.position.set(-0.24, 0.04, 0);
+    const pipWingR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.16), matCrystalCyan);
+    pipWingR.position.set(0.24, 0.04, 0);
+    const pipHalo = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 16), new THREE.MeshBasicMaterial({ color: 0xa5f3fc }));
+    pipHalo.rotation.x = Math.PI / 2; pipHalo.position.y = 0.26;
+    pipGroup.add(pipBody, pipWingL, pipWingR, pipHalo);
+    scene.add(pipGroup);
+
+    // NPCs in the world
+    const npcs = [];
+    function spawnNPC(name, colorHex, x, y, z, lines) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.15, 10), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35 }));
+      body.position.y = 0.58; body.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 }));
+      head.position.y = 1.38; head.castShadow = true;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 6, 18), matBrass);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.08;
+      g.add(body, head, ring);
+      worldGroup.add(g);
+      npcs.push({ name, mesh: g, pos: new THREE.Vector3(x, y, z), lines, lineIdx: 0 });
+    }
+    spawnNPC('Orion the Glasskeeper', 0x1e3a8a, -3.8, 0, -4.2, [
+      'Welcome to the Grand Atrium, Glim! Gather all 3 Solar Prism Keys from the East, West, and North wings to reforge the Grand Compass Star.',
+      'Remember—nothing in Glass Labyrinth can hurt you. Step onto violet Gravity Pads in the North Gallery to walk straight up the walls!'
+    ]);
+    spawnNPC('Balthazar the Clockwork Frog', 0x0d9488, 4.2, 0, -4.2, [
+      'Ribbit! Mind the ticking! My belly gears say the East Prism Chamber just needs its two brass lenses aimed straight into the receiver!',
+      'Press Q anytime to have Pip draw a sparkling hint trail toward the nearest uncollected crystal or key.'
+    ]);
+    spawnNPC('Vexel the Kaleidoscope Cat', 0x6d28d9, 0, 0, -21.5, [
+      'Walking on the floor? How dreadfully ordinary! Step on the violet Gravity Pad to your left and walk across the ceiling for my Solar Prism Key!',
+      'Gravity is merely a polite suggestion in the Glass Labyrinth, darling!'
+    ]);
+    spawnNPC('Clink the Chime Golem', 0xec4899, -22, 0, -3.5, [
+      'Ding-dong! Tap the four glowing crystal columns in rising musical order: Blue (C5), Green (E5), Gold (G5), then Pink (C6) to build the rainbow bridge!',
+      'You can press E or click Interact right next to each crystal bell column!'
+    ]);
+
+    // Pip Hint Trail Line
+    const hintGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const hintLine = new THREE.Line(hintGeo, new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.9 }));
+    hintLine.visible = false;
+    scene.add(hintLine);
+    let hintTimer = 0;
+
+    // Floating Starlight Motes
+    const moteCount = 160;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      motePos[i * 3] = (Math.random() - 0.5) * 95;
+      motePos[i * 3 + 1] = Math.random() * 20 + 0.5;
+      motePos[i * 3 + 2] = (Math.random() - 0.5) * 85;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.22, transparent: true, opacity: 0.75 }));
+    scene.add(motes);
+
+    // =========================================================================
+    // 7. PLAYER PHYSICS + MOONSKAI GRAVITY-WALK ENGINE (Floor / Wall / Ceiling)
+    // =========================================================================
+    const player = {
+      pos: new THREE.Vector3(0, 0.05, 6),
+      velUp: 0,
+      up: new THREE.Vector3(0, 1, 0),
+      targetUp: new THREE.Vector3(0, 1, 0),
+      quat: new THREE.Quaternion(),
+      yaw: Math.PI, // facing -Z into Atrium
+      pitch: 0.25,
+      grounded: true,
+      hopsLeft: 2,
+      lastSafePos: new THREE.Vector3(0, 0.05, 6),
+      lastSafeUp: new THREE.Vector3(0, 1, 0),
+      gravityCooldown: 0,
+      firstPerson: false,
+      shards: 0,
+      keys: 0
+    };
+
+    const keysHeld = {};
+    const joyVec = { x: 0, y: 0 };
+    const raycaster = new THREE.Raycaster();
+    let dialogueOpen = false;
+    let gameStarted = false;
+
+    function showDialogue(speaker, text) {
+      dialogueOpen = true;
+      document.getElementById('dlg-speaker').textContent = speaker;
+      document.getElementById('dlg-text').textContent = text;
+      document.getElementById('dialogue-box').classList.remove('hidden');
+    }
+    function closeDialogue() {
+      dialogueOpen = false;
+      document.getElementById('dialogue-box').classList.add('hidden');
+    }
+
+    function updatePrismBeams() {
+      const pEmit = new THREE.Vector3(24, 2.35, -6);
+      const l0 = lenses[0];
+      const l1 = lenses[1];
+      const pRecv = new THREE.Vector3(38, 2.35, 6);
+
+      // Segment 0: Emitter -> Lens 0
+      setBeam(beamSegments[0], pEmit, l0.pos, 0xfde047);
+
+      // Segment 1: From Lens 0 in its facing direction
+      const d0 = DIRS_4[l0.dirIdx];
+      if (l0.dirIdx === 0) {
+        setBeam(beamSegments[1], l0.pos, l1.pos, 0x38bdf8);
+        // Segment 2: From Lens 1
+        const d1 = DIRS_4[l1.dirIdx];
+        if (l1.dirIdx === 0) {
+          setBeam(beamSegments[2], l1.pos, pRecv, 0x34d399);
+          if (!prismSolved) {
+            prismSolved = true;
+            receiverGem.material.color.setHex(0x34d399);
+            receiverGem.material.emissive.setHex(0x10b981);
+            receiverGem.material.emissiveIntensity = 1.0;
+            keyPrism.locked = false;
+            keyPrism.mesh.visible = true;
+            audio.keyFanfare();
+            showDialogue('Pip the Prism Sprite', 'Woohoo! The sunbeam locked right into the crystal receiver! Grab the golden Solar Prism Key floating above it!');
+          }
+        } else {
+          setBeam(beamSegments[2], l1.pos, l1.pos.clone().addScaledVector(d1, 8), 0x38bdf8);
+        }
+      } else {
+        setBeam(beamSegments[1], l0.pos, l0.pos.clone().addScaledVector(d0, 8), 0xfde047);
+        beamSegments[2].visible = false;
+      }
+    }
+    updatePrismBeams();
+
+    function handleInteract() {
+      audio.unlock();
+      if (dialogueOpen) { closeDialogue(); return; }
+
+      // 1. Check nearby NPCs
+      for (const npc of npcs) {
+        if (player.pos.distanceTo(npc.pos) < 3.4) {
+          showDialogue(npc.name, npc.lines[npc.lineIdx % npc.lines.length]);
+          npc.lineIdx++;
+          audio.bell(740, 0.35, 0.14);
+          return;
+        }
+      }
+      // 2. Check Prism Lenses
+      for (const l of lenses) {
+        if (player.pos.distanceTo(new THREE.Vector3(l.pos.x, player.pos.y, l.pos.z)) < 3.4) {
+          l.dirIdx = (l.dirIdx + 1) % 4;
+          l.head.rotation.y = -l.dirIdx * (Math.PI / 2);
+          audio.bell(880 + l.dirIdx * 110, 0.4, 0.16);
+          updatePrismBeams();
+          return;
+        }
+      }
+      // 3. Check Acoustic Chime Columns
+      for (const cn of CHIME_NOTES) {
+        if (player.pos.distanceTo(new THREE.Vector3(cn.pos.x, player.pos.y, cn.pos.z)) < 3.5) {
+          audio.bell(cn.freq, 1.1, 0.25);
+          cn.mesh.scale.set(1.22, 1.05, 1.22);
+          setTimeout(() => cn.mesh.scale.set(1, 1, 1), 220);
+          if (!chimeSolved) {
+            if (cn.id === chimeProgress) {
+              chimeProgress++;
+              if (chimeProgress === 4) {
+                chimeSolved = true;
+                chimeRewardBridge.material.opacity = 0.92;
+                chimeRewardBridge.material.emissiveIntensity = 0.85;
+                addWalkable(chimeRewardBridge, new THREE.Vector3(0, 1, 0));
+                audio.keyFanfare();
+                showDialogue('Clink the Chime Golem', 'Ding-dong! Perfect melody! The rainbow glass bridge just materialized—hop across to grab the Solar Prism Key!');
+              }
+            } else {
+              chimeProgress = cn.id === 0 ? 1 : 0;
+              showDialogue('Clink the Chime Golem', 'Ooh, close! Try playing the rising melody in order: Blue (C5) → Green (E5) → Gold (G5) → Pink (C6)!');
+            }
+          }
+          return;
+        }
+      }
+    }
+
+    function triggerJump() {
+      audio.unlock();
+      if (player.hopsLeft > 0) {
+        player.velUp = 8.4;
+        player.grounded = false;
+        player.hopsLeft--;
+        audio.hop();
+      }
+    }
+
+    function triggerPipHint() {
+      audio.unlock();
+      let best = null, bestD = Infinity;
+      for (const c of collectibles) {
+        if (c.collected || c.locked) continue;
+        const d = player.pos.distanceTo(c.mesh.position);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      if (best) {
+        hintLine.visible = true;
+        hintTimer = 4.5;
+        hintLine.userData.target = best.mesh.position;
+        audio.bell(1318.5, 0.5, 0.16);
+      } else {
+        showDialogue('Pip the Prism Sprite', 'Every single Radiant Shard and Solar Prism Key is yours! The Grand Atrium is shining at full brilliance!');
+      }
+    }
+
+    function warpTo(x, y, z, yawRad) {
+      audio.unlock();
+      player.pos.set(x, y, z);
+      player.velUp = 0;
+      player.up.set(0, 1, 0);
+      player.targetUp.set(0, 1, 0);
+      player.yaw = yawRad;
+      player.lastSafePos.set(x, y, z);
+      player.lastSafeUp.set(0, 1, 0);
+      document.getElementById('gravity-badge').textContent = 'Gravity: Floor';
+      audio.bell(659.25, 0.45, 0.14);
+    }
+
+    // =========================================================================
+    // 8. INPUT HANDLERS (Keyboard, Mouse Drag Orbit, Touch Joystick & Buttons)
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      keysHeld[e.code] = true;
+      if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
+      if (e.code === 'KeyE') handleInteract();
+      if (e.code === 'KeyQ') triggerPipHint();
+      if (e.code === 'KeyV') toggleCameraMode();
+    });
+    window.addEventListener('keyup', (e) => { keysHeld[e.code] = false; });
+
+    let dragging = false, lastMX = 0, lastMY = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      audio.unlock();
+      dragging = true; lastMX = e.clientX; lastMY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastMX;
+      const dy = e.clientY - lastMY;
+      lastMX = e.clientX; lastMY = e.clientY;
+      player.yaw -= dx * 0.006;
+      player.pitch = THREE.MathUtils.clamp(player.pitch + dy * 0.005, -0.35, 1.05);
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+
+    // Virtual Touch Joystick
+    const stick = document.getElementById('touch-stick');
+    const knob = document.getElementById('touch-knob');
+    let stickActive = false;
+    function updateStick(clientX, clientY) {
+      const rect = stick.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = (clientX - cx) / 42;
+      let dy = (clientY - cy) / 42;
+      const len = Math.hypot(dx, dy);
+      if (len > 1) { dx /= len; dy /= len; }
+      joyVec.x = dx; joyVec.y = dy;
+      knob.style.transform = `translate(calc(-50% + ${dx * 34}px), calc(-50% + ${dy * 34}px))`;
+    }
+    stick.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); audio.unlock(); stickActive = true;
+      stick.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY);
+    });
+    stick.addEventListener('pointermove', (e) => { if (stickActive) { e.stopPropagation(); updateStick(e.clientX, e.clientY); } });
+    stick.addEventListener('pointerup', (e) => {
+      e.stopPropagation(); stickActive = false; joyVec.x = 0; joyVec.y = 0;
+      knob.style.transform = 'translate(-50%, -50%)';
+    });
+
+    function toggleCameraMode() {
+      player.firstPerson = !player.firstPerson;
+      document.getElementById('btn-cam').textContent = player.firstPerson ? '1st Person' : '3rd Person';
+      glim.root.visible = !player.firstPerson;
+    }
+
+    document.getElementById('preset-sunlit').addEventListener('click', () => applyPreset('sunlit'));
+    document.getElementById('preset-sunset').addEventListener('click', () => applyPreset('sunset'));
+    document.getElementById('preset-moonlit').addEventListener('click', () => applyPreset('moonlit'));
+    document.getElementById('btn-cam').addEventListener('click', toggleCameraMode);
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      audio.unlock();
+      audio.setMuted(!audio.muted);
+      document.getElementById('btn-mute').textContent = audio.muted ? 'Muted' : 'Sound On';
+    });
+    document.getElementById('btn-help').addEventListener('click', () => document.getElementById('help-modal').classList.remove('hidden'));
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      audio.unlock(); gameStarted = true;
+      document.getElementById('help-modal').classList.add('hidden');
+      audio.bell(523.25, 0.7, 0.16);
+      audio.bell(783.99, 0.9, 0.16, 0.1);
+    });
+    document.getElementById('dlg-close').addEventListener('click', closeDialogue);
+    document.getElementById('btn-jump').addEventListener('click', triggerJump);
+    document.getElementById('btn-interact').addEventListener('click', handleInteract);
+    document.getElementById('btn-pip').addEventListener('click', triggerPipHint);
+
+    document.getElementById('warp-hub').addEventListener('click', () => warpTo(0, 0.05, 6, Math.PI));
+    document.getElementById('warp-prism').addEventListener('click', () => warpTo(22, 0.05, 0, -Math.PI / 2));
+    document.getElementById('warp-chime').addEventListener('click', () => warpTo(-22, 0.05, 0, Math.PI / 2));
+    document.getElementById('warp-gravity').addEventListener('click', () => warpTo(0, 0.05, -23, Math.PI));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 9. MAIN ANIMATION & SIMULATION LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    let fpsFrames = 0, fpsAccum = 0;
+
+    function computeBasis(upVec) {
+      const ref = Math.abs(upVec.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+      const right0 = new THREE.Vector3().crossVectors(ref, upVec).normalize();
+      const fwd0 = new THREE.Vector3().crossVectors(upVec, right0).normalize();
+      const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
+      const forward = new THREE.Vector3().addScaledVector(fwd0, cosY).addScaledVector(right0, sinY).normalize();
+      const right = new THREE.Vector3().crossVectors(forward, upVec).normalize();
+      return { forward, right };
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const elapsed = now * 0.001;
+
+      fpsFrames++; fpsAccum += dt;
+      if (fpsAccum >= 0.5) {
+        document.getElementById('fps-readout').textContent = Math.round(fpsFrames / fpsAccum) + ' FPS';
+        fpsFrames = 0; fpsAccum = 0;
+      }
+
+      // Animate world details
+      astroRing1.rotation.x = elapsed * 0.25; astroRing1.rotation.y = elapsed * 0.18;
+      astroRing2.rotation.z = -elapsed * 0.32; astroRing2.rotation.x = elapsed * 0.14;
+      compassStar.rotation.y = elapsed * 0.9;
+      compassStar.position.y = 2.2 + Math.sin(elapsed * 2.2) * 0.16;
+
+      // Smooth Gravity Up-Vector slerp
+      player.up.lerp(player.targetUp, Math.min(1, dt * 8.0)).normalize();
+      if (player.gravityCooldown > 0) player.gravityCooldown -= dt;
+
+      // Movement Input
+      let inFwd = 0, inRight = 0;
+      if (keysHeld.KeyW || keysHeld.ArrowUp) inFwd += 1;
+      if (keysHeld.KeyS || keysHeld.ArrowDown) inFwd -= 1;
+      if (keysHeld.KeyD || keysHeld.ArrowRight) inRight += 1;
+      if (keysHeld.KeyA || keysHeld.ArrowLeft) inRight -= 1;
+      inFwd -= joyVec.y;
+      inRight += joyVec.x;
+
+      const { forward, right } = computeBasis(player.up);
+      const moveDir = new THREE.Vector3().addScaledVector(forward, inFwd).addScaledVector(right, inRight);
+      const moving = moveDir.lengthSq() > 0.01;
+      if (moving) {
+        moveDir.normalize();
+        const speed = (keysHeld.ShiftLeft || keysHeld.ShiftRight) ? 10.5 : 7.2;
+        player.pos.addScaledVector(moveDir, speed * dt);
+      }
+
+      // Gravity along -player.up
+      player.velUp -= 22.0 * dt;
+      player.pos.addScaledVector(player.up, player.velUp * dt);
+
+      // Raycast ground check along -player.up
+      const rayOrigin = player.pos.clone().addScaledVector(player.up, 0.9);
+      const rayDir = player.up.clone().negate();
+      raycaster.set(rayOrigin, rayDir);
+      raycaster.far = 1.6;
+      const hits = raycaster.intersectObjects(walkableSurfaces.map((w) => w.mesh), false);
+      if (hits.length > 0 && player.velUp <= 0.5) {
+        const h = hits[0];
+        if (h.distance <= 1.05) {
+          player.pos.copy(h.point).addScaledVector(player.up, 0.04);
+          player.velUp = 0;
+          player.grounded = true;
+          player.hopsLeft = 2;
+          player.lastSafePos.copy(player.pos);
+          player.lastSafeUp.copy(player.targetUp);
+        }
+      } else {
+        player.grounded = false;
+      }
+
+      // Non-violent Pip Ribbon Rescue if drifting off bounds
+      if (player.pos.y < -9 || player.pos.y > 24 || Math.abs(player.pos.x) > 65 || Math.abs(player.pos.z) > 58) {
+        player.pos.copy(player.lastSafePos).addScaledVector(player.lastSafeUp, 0.5);
+        player.targetUp.copy(player.lastSafeUp);
+        player.up.copy(player.lastSafeUp);
+        player.velUp = 0;
+        audio.bell(987.77, 0.5, 0.16);
+      }
+
+      // Gravity Flip Pad Triggers
+      if (player.gravityCooldown <= 0) {
+        for (const gp of gravityPads) {
+          if (player.pos.distanceTo(gp.pos) < 1.65 && player.targetUp.distanceTo(gp.targetUp) > 0.2) {
+            player.targetUp.copy(gp.targetUp);
+            player.pos.copy(gp.snapPos);
+            player.velUp = 0;
+            player.gravityCooldown = 1.0;
+            document.getElementById('gravity-badge').textContent = 'Gravity: ' + gp.label;
+            audio.gravityFlip();
+            break;
+          }
+        }
+      }
+
+      // Orient Glim smoothly onto active gravity surface
+      const lookFwd = moving ? moveDir : forward;
+      const basisRight = new THREE.Vector3().crossVectors(lookFwd, player.up).normalize();
+      const orthoFwd = new THREE.Vector3().crossVectors(player.up, basisRight).normalize();
+      const rotMat = new THREE.Matrix4().makeBasis(basisRight, player.up, orthoFwd);
+      const targetQ = new THREE.Quaternion().setFromRotationMatrix(rotMat);
+      glim.root.quaternion.slerp(targetQ, Math.min(1, dt * 12));
+      glim.root.position.copy(player.pos);
+
+      // Animate Glim's legs & tail
+      const stride = moving ? Math.sin(elapsed * 13) * 0.55 : 0;
+      glim.legL.rotation.x = stride;
+      glim.legR.rotation.x = -stride;
+      glim.tail.rotation.y = Math.sin(elapsed * 4.5) * 0.28;
+
+      // Animate Pip orbiting Glim's shoulder
+      const pipTarget = player.pos.clone()
+        .addScaledVector(player.up, 1.55 + Math.sin(elapsed * 3.5) * 0.14)
+        .addScaledVector(right, 0.75)
+        .addScaledVector(forward, -0.35);
+      pipGroup.position.lerp(pipTarget, Math.min(1, dt * 7));
+      pipGroup.quaternion.copy(glim.root.quaternion);
+      pipWingL.rotation.z = Math.sin(elapsed * 18) * 0.5;
+      pipWingR.rotation.z = -Math.sin(elapsed * 18) * 0.5;
+
+      // Collectibles bob, spin & pickup check
+      for (const c of collectibles) {
+        if (c.collected || c.locked) continue;
+        c.mesh.rotation.y = elapsed * 1.4;
+        c.mesh.position.y = c.basePos.y + Math.sin(elapsed * 2.6 + c.basePos.x) * 0.14;
+        if (player.pos.distanceTo(c.mesh.position) < 1.55) {
+          c.collected = true;
+          c.mesh.visible = false;
+          if (c.type === 'shard') {
+            player.shards++;
+            document.getElementById('shard-count').textContent = String(player.shards);
+            audio.shardPickup();
+          } else {
+            player.keys++;
+            document.getElementById('key-count').textContent = String(player.keys);
+            audio.keyFanfare();
+            if (player.keys >= 3) {
+              compassStar.material = matKeyGold;
+              showDialogue('Grand Compass Awakened!', 'You restored all 3 Solar Prism Keys to the Grand Atrium! The entire Glass Labyrinth is now harmonized in rainbow light!');
+            } else {
+              showDialogue('Solar Prism Key Collected!', `You now hold ${player.keys} of 3 Solar Prism Keys. Explore the remaining wings or press Q for Pip's hint trail!`);
+            }
+          }
+        }
+      }
+
+      // Context prompt pill check
+      let nearInteractable = false;
+      for (const npc of npcs) if (player.pos.distanceTo(npc.pos) < 3.4) nearInteractable = true;
+      for (const l of lenses) if (player.pos.distanceTo(new THREE.Vector3(l.pos.x, player.pos.y, l.pos.z)) < 3.4) nearInteractable = true;
+      for (const cn of CHIME_NOTES) if (player.pos.distanceTo(new THREE.Vector3(cn.pos.x, player.pos.y, cn.pos.z)) < 3.5) nearInteractable = true;
+      document.getElementById('prompt-pill').classList.toggle('hidden', !nearInteractable || dialogueOpen);
+
+      // Update Zone Label
+      let zone = 'Grand Atrium Hub';
+      if (player.pos.x > 16) zone = 'Prism Light-Beam Chamber';
+      else if (player.pos.x < -16) zone = 'Acoustic Chime Hall';
+      else if (player.pos.z < -16) zone = 'Escher Gravity-Walk Gallery';
+      document.getElementById('zone-label').textContent = zone;
+
+      // Pip Hint Beam update
+      if (hintTimer > 0 && hintLine.userData.target) {
+        hintTimer -= dt;
+        const pts = hintLine.geometry.attributes.position.array;
+        pts[0] = pipGroup.position.x; pts[1] = pipGroup.position.y; pts[2] = pipGroup.position.z;
+        pts[3] = hintLine.userData.target.x; pts[4] = hintLine.userData.target.y; pts[5] = hintLine.userData.target.z;
+        hintLine.geometry.attributes.position.needsUpdate = true;
+        if (hintTimer <= 0) hintLine.visible = false;
+      }
+
+      // Camera Follow (Gravity-Aware 3rd-Person or 1st-Person!)
+      if (player.firstPerson) {
+        const eyePos = player.pos.clone().addScaledVector(player.up, 1.15);
+        camera.position.lerp(eyePos, Math.min(1, dt * 16));
+        camera.up.copy(player.up);
+        camera.lookAt(eyePos.clone().addScaledVector(forward, 8).addScaledVector(player.up, -Math.sin(player.pitch) * 4));
+      } else {
+        const camDist = 6.4;
+        const camOffset = new THREE.Vector3()
+          .addScaledVector(forward, -camDist * Math.cos(player.pitch))
+          .addScaledVector(player.up, 2.2 + camDist * Math.sin(player.pitch));
+        const desiredCam = player.pos.clone().add(camOffset);
+        camera.position.lerp(desiredCam, Math.min(1, dt * 8));
+        camera.up.lerp(player.up, Math.min(1, dt * 8)).normalize();
+        const lookAtPt = player.pos.clone().addScaledVector(player.up, 1.15);
+        camera.lookAt(lookAtPt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      requestAnimationFrame(animate);
+    };
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+const held=key=>keys.has(key)||[...city.walkPointers.values()].includes(key);
+  if(city.walking){
+    if(!city.mapOpen){
+      city.yaw+=(Number(held('ArrowLeft'))-Number(held('ArrowRight')))*1.7*dt;
+      const forward=new THREE.Vector3(Math.sin(city.yaw),0,Math.cos(city.yaw));
+      const right=new THREE.Vector3(-forward.z,0,forward.x);
+      const move=forward.multiplyScalar(Number(held('KeyW')||held('ArrowUp'))-Number(held('KeyS')||held('ArrowDown')))
+        .addScaledVector(right,Number(held('KeyD'))-Number(held('KeyA')));
+      if(move.lengthSq()>0){
+        move.normalize().multiplyScalar(
+          (held('ShiftLeft')||held('ShiftRight')?14:7)*dt

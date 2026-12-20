@@ -1,0 +1,726 @@
+MOONSKAI LABS L.L.C.
+MOONSKAI GAME ENGINE
+ARCHITECTURE AND DEVELOPMENT MANUAL
+Version 1.0 — Foundational living manual — December 12, 2026 (ET)
+Project Director: Scott Russo
+Reference implementation: Photon Racer / Photon City
+==========================================================================
+
+PURPOSE AND READING GUIDE
+
+This manual explains what we are building, why it is being built this way,
+how the engine families fit together, and how the concept can grow into
+multiple games and a commercial game-construction application. It is a
+technical and product architecture reference for future engineering, asset,
+AI and quality-control teams, not a tutorial for an already released SDK.
+
+Read alongside the December 10 Master Handoff, December 11 Master Handoff
+Addendum and December 12 Artistic Rendering Addendum. These retain detailed
+historical decisions, defect evidence and continuity. The manual consolidates
+architecture, not every old patch or source line. New Director instructions
+and current source evidence control. Module labels below are descriptive
+working boundaries, not frozen APIs or independently completed products.
+
+CONTENTS
+  01. Mission, products and engineering principles
+  02. Current implementation and evidence
+  03. Shared engine architecture and contracts
+  04. Artistic rendering and material engine
+  05. Mathematical geometry and asset construction
+  06. World construction and environment compilation
+  07. Resource residency and execution scheduling
+  08. Physics, collision and movement
+  09. Vehicle, propulsion and marine engines
+  10. Character, animation and first-person equipment
+  11. NPC intelligence and simulation
+  12. Interactive hardware and energy systems
+  13. Runtime audio and media coordination
+  14. Input, camera, HUD and user experience
+  15. Persistence, networking and security
+  16. Photon City world and game rules
+  17. Commerce, discovery and community growth
+  18. Master Media Library and asset contracts
+  19. Commercial Game Builder and AI assistance
+  20. Performance, artistic and functional qualification
+  21. Development sequence and team boundaries
+  22. Living manual maintenance and evidence
+
+==========================================================================
+01. MISSION, PRODUCTS AND ENGINEERING PRINCIPLES
+==========================================================================
+
+The goal is to develop an efficient, powerful, visually convincing game engine
+capable of supporting rich interactive worlds on ordinary supported computers
+and mobile devices. More capable hardware may improve detail and resolution,
+but expensive gaming hardware should not be a prerequisite for basic play.
+This is a design objective, not a claim of achieved performance on every device.
+
+Three connected products:
+  PHOTON RACER: the original racing/energy-barrier game and active engineering
+  laboratory. Preserve Classic Arena, Dynamics Test Arena and working gameplay.
+  PHOTON CITY: the expanding open-world flagship combining driving, walking,
+  industrial exploration, characters, interaction, discovery and future FPS,
+  maritime, survival and other gameplay.
+  MOONSKAI GAME BUILDER (working title): future commercial authoring application
+  using the same qualified engine modules, assets and gameplay services to
+  construct original games of different genres, optionally with AI assistance.
+
+Do not develop three redundant engines. Establish capabilities inside the
+working game, qualify their behavior, then expose reusable contracts where
+useful. Preserve single-document game packaging until a justified migration.
+Keep the core independent of any particular game narrative, vehicle type or
+business model. The future Builder should use the game engine, not copy it.
+
+The Director's fundamental engineering philosophy:
+  Tradition is a resource, not a restriction. Innovation is a means, not an
+  objective. Superior results are the objective.
+  Preserve what works. Challenge conventional limitations. Innovate with
+  purpose. Verify everything.
+
+Combine mathematics, CAD/CAM, anatomy, fine art, photography, optics, classical
+computer games, modern graphics, signal processing, operating-system resource
+management, databases, AI and other applicable disciplines. Choose methods by
+visual quality, responsiveness, functional correctness, processing cost, memory,
+construction effort and reuse. Include a conventional comparison baseline.
+Never claim a technique is novel or superior merely because we proposed it.
+
+Artistic principle: construct the world like engineers, render it like painters.
+Use the contrast of light and dark, form, reflections and subtle tonal values
+to convey realism instead of depending exclusively on outlines, texture count
+or geometric complexity. This is a permanent cross-engine design direction.
+
+==========================================================================
+02. CURRENT IMPLEMENTATION AND EVIDENCE
+==========================================================================
+
+Status vocabulary used throughout this manual:
+  DEPLOYED: confirmed source committed and uploaded, not necessarily qualified.
+  FOUNDATION: existing partial implementation used as a starting point.
+  PROTOTYPE: isolated candidate, not equivalent to game integration.
+  PLANNED: design requirement or proposed architecture, not installed.
+  QUALIFIED: specific acceptance criteria passed with recorded real evidence.
+
+Latest confirmed repository deployment CP3.D3:
+  4f59c784a3ce280a2e6bc3818c1dfa651a3c02de
+  index.html: 5267 lines, 162029 bytes
+  SHA-256: 235e65de809ac23f58383ba2b014d936aea5f58f6e3ab5b7f3f15226aeac01bd
+  Three.js r160; browser/PWA, GitHub Pages distribution
+  https://github.com/scottr1973-star/PHOTONRACER
+  https://scottr1973-star.github.io/PHOTONRACER/
+
+Verified from Director-supplied Git Bash transcript: source/material locks,
+inline JS syntax, seven-file commit, push and matching local/remote hashes.
+No new remote query was performed for this manual. Do not apply old line
+ranges after this checkpoint. Check actual current source before changes.
+
+Existing foundations: renderer and environment reflections; world/mode
+registry; common frame scheduler and performance diagnostics; material cache
+and shared instanced factory geometry; camera, radar and touch controls;
+classic/hybrid hover driving and energy trails; basic sound; factory partitions,
+physical wayfinding, equipment geometry, basic NPC/rover actors; walker/ship
+transition and bounded pedestrian motion; 7/14 speed settings; isolated
+non-firing first-person equipment model. Some earlier behavior has positive
+user tests, but this is not a certification of all features.
+
+CP3.D3 active defects: stuck pedestrian movement after release; flickering
+cargo crates; cabinets need more realistic metal/paint, highlights, recesses
+and faces. Modernize the visual equipment model. These are current user
+reports, not proven causes. Detailed generators and factory layout are
+accepted directions. First-person combat, true multilevel traversal, fully
+rigged realistic people, persistent city streaming, networking, commerce
+and Game Builder are not delivered capabilities. Stationary forklift and
+cabinet display are visual props, not functional machines. The earlier
+reported missing human NPC was corrected by the Director: it was in another
+area. Do not revive that as an active defect without new evidence.
+
+==========================================================================
+03. SHARED ENGINE ARCHITECTURE AND CONTRACTS
+==========================================================================
+
+Logical design (not yet a frozen API or complete modular code structure):
+
+  GAME / AUTHORING PRODUCT
+  Photon Racer rules | Photon City rules | future Builder-authored games
+                              |
+  GAMEPLAY SERVICES: interaction | NPCs | inventory | discovery | missions
+                              |
+  SIMULATION: world entities | movement | collision | vehicles | energy
+                              |
+  PRESENTATION: renderer | geometry | animation | audio | camera | UI
+                              |
+  SHARED PLATFORM: assets | scheduling | persistence | diagnostics
+                              |
+  BROWSER AND HARDWARE: existing WebGL/Three.js, input, storage, audio
+
+The diagram represents responsibilities, not a compulsory call hierarchy.
+Systems interact through explicit state, events, queries and resource
+ownership. The renderer observes authoritative simulation state; visual
+effects are not the authority for collision, access, health or ownership.
+Physics may query spatial data prepared by the world module. UI sends
+validated requests rather than silently changing multiple unrelated states.
+
+Recommended design records (schemas must be specified and qualified later):
+  Asset: stable ID, revision, kind, original/derivative links, source rights,
+         resource dependencies, size, dimensions, expected color space.
+  Material: ID, family, color/normal/roughness/metalness/AO/emissive bindings,
+            UV policy, surface parameters, shader/quality compatibility.
+  Prefab: ID/version, component references, local transforms, physical bounds,
+          pivots, attachment points, animation and interaction definitions.
+  Entity: instance ID, prefab reference, transform, region/floor, owner,
+          runtime state and persistent modifications.
+  Region: structural layout, portals, navigation, collision, spawn/placement,
+          resource dependencies and persistent identity.
+  Event: identity, time, source, target, type, validated payload.
+
+Separate immutable shared definitions from mutable per-instance state. Define
+units and axis conventions explicitly at each asset boundary; current gameplay
+uses X/Z horizontal and Y vertical. Check local forward direction, pivots,
+scale, UV orientation, handedness and bounds rather than assuming imported
+assets share the same convention. State must remain consistent across visual
+LOD, unloading, save/reload, control transfer and future network replication.
+
+==========================================================================
+04. ARTISTIC RENDERING AND MATERIAL ENGINE
+==========================================================================
+
+Status: existing Three.js rendering and instanced materials; proposed shared
+Artistic Rendering System (ARS) and material library refinement.
+
+The renderer converts geometry and material state into the visible world.
+It should understand the difference between surface shape and appearance,
+using artistically controlled physically plausible cues. White streaks can
+make an apple appear glossy; a curved white mark beside the eye can suggest
+a reflecting lens. The task is to reproduce the perceptual effect with
+stable, appropriate light, darkness, shape and surface behavior.
+
+Candidate reusable material families: polished steel, machined aluminum,
+brushed steel, chipped paint, glass, rubber, concrete, fabric, leather, skin,
+water and emissive displays. Each family should have a controllable value
+range, specular/roughness behavior, edge response, wear and local shading.
+Use actual geometry or normal maps for bevels; local AO for recesses; correct
+color/data map handling; environment reflection for glossy surfaces; masks
+for paint versus exposed metal. Avoid static white outlines everywhere.
+Highlights should move naturally when the player or light moves. Use local
+baked detail only where it remains believable. Avoid double-baked shadows.
+
+A suggested surface workflow: choose material identity -> verify reference
+and map alignment -> assign geometry and UV scale -> set physical material
+parameters -> evaluate light and dark structure -> add necessary localized
+wear/detail -> test real renderer and camera -> benchmark -> publish reusable
+material definition. Start with the generators and cabinets as the standard
+industrial example. Apply to future vehicles, robots, architecture and skin.
+
+Rendering optimization: shared materials, selective instancing/batching,
+spatial bounds, LOD, texture derivatives, controlled light counts, inexpensive
+contact shading, mipmaps and appropriate alpha testing. Use true transparency
+for glass as required. Normal maps do not change physical collision or actual
+silhouettes. Prevent depth fighting, aliasing, shimmering, clipping and shadow
+artifacts. Avoid expensive global effects until comparable tests justify them.
+
+==========================================================================
+05. MATHEMATICAL GEOMETRY AND ASSET CONSTRUCTION
+==========================================================================
+
+Status: procedural factory geometry and basic vehicle/equipment construction
+exist; Mathematical Geometry Engine (MGE) is an exploratory architecture.
+
+Store reusable form definitions rather than assuming every object requires a
+unique manually authored full mesh. Candidate approaches include cross-section
+lofts, sweeps, lathes, splines, extrusions, curved surfaces, anatomical templates,
+conventional authored meshes and hybrid components. A generator can reuse a
+lathed housing and rings; a vehicle can use longitudinal cross-sections and
+mounted wheels; a robot can use rigid articulated components. Faces and hands
+may benefit from carefully authored topology. Select the representation by
+observed quality and runtime cost, not a requirement for pure mathematics.
+
+Distinguish form, physical structure, surface appearance, motion and identity.
+Generate geometry during preparation/loading or cache construction results;
+do not recompute unchanged shape mathematics every frame. Use deterministic
+parameters and versioned definitions when regeneration is required. Validate
+winding, normals, UVs, topology, bounds, pivots and collision simplification.
+Compare actual memory of generated meshes versus stored compressed meshes.
+
+Assets can be facades, structural 3D forms or functional independently moving
+components. Many doors/windows are facades; selected doors must operate. A
+texture of a doorway is not an opening. A photograph can convey fine detail
+but cannot replace geometry needed for silhouettes, arbitrary viewpoints or
+mechanical interaction. Require real rendered previews and original masters.
+
+==========================================================================
+06. WORLD CONSTRUCTION AND ENVIRONMENT COMPILATION
+==========================================================================
+
+Status: factory builder, world registry and instanced static geometry exist;
+full environment compiler, portal graph and multilevel system are planned.
+
+Use the efficiency lesson of early tile-based games without adopting their
+visual style: store resources once and instantiate them through compact maps
+and reusable templates. Buildings consist of structure, rooms, entrances,
+materials, furnishings, mechanical equipment, navigation and logical state.
+Reuse structural geometry with different appropriate materials, props and
+rules, including a future separate arena using the lower factory layout.
+
+Proposed environment compiler turns editable definitions into runtime batches,
+colliders, navigation records, portal/visibility connections and dependencies.
+Prepare unchanged structures once. Door, machine, cargo and power changes
+should update affected state and local resources rather than rebuild a city.
+Interior/exterior world connectivity, actual floor identity and elevation are
+first-class. Existing X/Z-only collision cannot simply stack multiple floors.
+Design elevation-aware collision, map, navigation, vehicle and trail identity.
+
+Use conservative room/portal visibility where useful; outdoor partitioning may
+need different strategies. A door can affect collision, visibility and audio
+in different ways. Decorative doors may be nonfunctional. Functional doors
+must remain usable independent of graphics quality or resource eviction.
+
+==========================================================================
+07. RESOURCE RESIDENCY AND EXECUTION SCHEDULING
+==========================================================================
+
+Status: shared resource/material mechanisms and frame scheduler foundations;
+Adaptive World Engine, predictive residency and comprehensive scheduling
+remain planned. The world exists logically even when it is not visible.
+
+Use stable entity identities and independently manage graphics, physics,
+AI, audio and persistent data. Proposed resource states: active, prepared,
+simplified, dormant and unloaded, chosen by subsystem need. A hidden NPC
+still exists; an unlocked door remains unlocked after reentry; a parked
+vehicle retains its floor and location. Shared texture ownership prevents
+premature disposal and redundant upload.
+
+Predict next reachable areas from topology, doors, road junctions, movement,
+velocity, abrupt 90-degree turns and chosen elevator destinations. Budget
+preparation, cancel obsolete predictions, use hysteresis, preserve critical
+collision before making a new region traversable. Never drop a player through
+unprepared geometry or erase state to save memory. Loading failures require a
+safe visible transition or retry behavior.
+
+Disk PNG size differs from CPU/GPU decoded allocation. A 1024x1024 RGBA8
+texture occupies 4 MiB of base-level texels, about 5.33 MiB with full mipmaps,
+excluding CPU copies and implementation overhead. Investigate compressed
+runtime derivatives, compatible atlases, reference-counting, eviction,
+resource pools and worker-based preparation; compare the cost of each.
+Optimize startup, transition stalls, peak memory, bandwidth, frame time and
+battery/thermal behavior. Do not load the entire 1.2 GB master image library.
+
+Adaptive quality should target the measured bottleneck: render resolution,
+LOD, texture resources, effects, animation or CPU work independently. Do not
+alter gameplay rights, collision truth or competition fairness based on a
+client's graphical quality. WebGPU, WASM and additional libraries are
+research options, not automatic replacements for working Three.js.
+
+==========================================================================
+08. PHYSICS, COLLISION AND MOVEMENT
+==========================================================================
+
+Status: basic swept/static obstacle, ship, pedestrian, actor and trail
+collision plus current driving foundation. General physics engine is planned.
+
+Keep physical behavior separate from visual detail. Objects require appropriate
+bounds and shapes; colliders must agree with accessible geometry. Preserve
+valid collisions when fixing invisible barriers. Use bounded stepping or
+swept queries where needed to prevent missed collisions at higher speeds.
+Evaluate spatial indexing as the world grows. Support stable time integration,
+independent rendering frequency, moving platforms and multiple elevations.
+Do not pretend a visible stairway can be climbed until height and contact
+movement are implemented. No collision change merely to hide bad rendering.
+
+Player input, desired motion and actual accepted motion are distinct. Input
+release must clear its ownership; collision rejection must stop the blocked
+component of movement according to the controller design. Test keyboard,
+touch, canceled pointers, focus loss, map/pause, restart and control transfer.
+The CP3.D3 stuck-walking defect is a release blocker for the next correction.
+
+==========================================================================
+09. VEHICLE, PROPULSION AND MARINE ENGINES
+==========================================================================
+
+Status: hover ship controls, hybrid driving, trails and cameras exist;
+stationary forklift is deployed as a prop. General vehicle families planned.
+
+Vehicle identity is independent of its current driver. Reusable chassis,
+body panels, wheels, thrusters, cockpit, seats, mounts, lights, cargo and
+controls may share components. Each vehicle family owns appropriate handling:
+hover, wheeled traction, motorcycle balance, tracked movement, water buoyancy
+and propulsion. Shared services include entry/exit, occupant, control rights,
+ownership, inventory, damage when implemented, HUD and audio events.
+
+Preserve signature abrupt Automan-style right-angle turns in city and arena.
+Continuous steering and camera/visual interpolation may coexist but must not
+remove snap turns, create input lag or change logical trail paths. Energy
+emission must originate from the rear, with visual, radar and collision paths
+consistent. Permanent and fading trail types retain distinct appearance,
+lifetime and collision. Later weapon-specific penetration is a separate
+rules proposal. Expired/non-solid trails cannot cause invisible collisions.
+
+Marine capability: workboats, patrol boats, cargo vessels and other craft
+link industrial waterfronts, harbors and distant destinations. Investigate
+water rendering, wakes, current, buoyancy, sound and navigation as a reusable
+module. Prepare destination regions predictively, maintain independent craft
+identity and state. Marine engine not yet installed. The current forklift
+visual does not establish driveability or lifting functionality.
+
+==========================================================================
+10. CHARACTER, ANIMATION AND FIRST-PERSON EQUIPMENT
+==========================================================================
+
+Status: basic on-foot controller, placeholder actors, simple camera-relative
+held model; realistic character geometry and rigging planned.
+
+Develop genuine 3D bodies with believable proportions and silhouettes, shared
+anatomical topology where suitable, skeletons, independently replaceable
+clothing, hair, armor and equipment. Character reference sheets establish
+visual identity, not automatic rigged models. Use neutral A/T poses, consistent
+multiple angles, facial references, component sheets and rights metadata.
+Verify real fit, garment deformation, body clipping and natural motion.
+
+Animation services: idle, walking, running, foot planting, turning, reaching,
+sitting, entry/exit, interaction and later facial expressions/lip synchronization.
+Reuse compatible skeletal clips with procedural adjustment where measured.
+Evaluate distant animation LOD and shared data without altering the logical
+identity, position or behavior of characters. Robots may use rigid component
+joints, humans deformable meshes; do not force one skeletal architecture on all.
+
+The existing first-person equipment render pass is a foundation for a reusable
+held-item presenter. It must track accepted motion, screen aspect, viewpoint,
+mode and input lifecycle. A separate pass keeps equipment visible near world
+geometry; visual wall approach behavior may still need tuning. The current
+weapon is a non-firing placeholder. Next work improves appearance only; actual
+combat, hits, damage and balance are future fictional game systems. Other
+held items include scanners, radios, flashlights and maintenance tools.
+
+==========================================================================
+11. NPC INTELLIGENCE AND SIMULATION
+==========================================================================
+
+Status: limited factory actor/route foundation. Comprehensive NPC engine
+and AI integration planned.
+
+NPC identity, current goals, location, occupation, relationships, permissions,
+vehicle occupancy and state persist independent of visible representation.
+Use navigation data, local movement constraints and purposeful behaviors. As
+scale grows, separate near high-detail activity from distant schedule/event
+simulation. Off-screen changes must remain consistent when the player returns.
+
+Characters can be workers, engineers, security, civilians, scavengers, traders
+and robots. AI-assisted dialogue and decision systems are future capabilities.
+Prefer bounded, testable game-state actions and clear authority; generated
+text must not independently grant access, purchases or gameplay powers.
+Use deterministic or logged events where persistence and competition require
+reproducibility. Preserve frame responsiveness and do not require a large
+model inference call for every NPC every frame. Local models, procedural
+behavior and more capable models can coexist if evidence supports them.
+
+==========================================================================
+12. INTERACTIVE HARDWARE AND ENERGY SYSTEMS
+==========================================================================
+
+Status: visual controls and decorative machinery exist; interactive hardware
+engine (IHE), equipment state and power distribution planned.
+
+Store hardware base representation and independent component states rather
+than a full image for each combination of buttons. Three candidate levels:
+A: localized dynamic effect, emissive indicator or display; B: layered or
+rotating component; C: full independent geometry for major movement. Use
+realized behavior to drive visuals. A button's pressed position, requested
+floor illumination, elevator location and door interlock are distinct states.
+
+Define controls, local transforms, pivot, interaction region, authorized
+request and state effects. Start with service elevator and power systems,
+then functional doors, security terminals, valves, cranes and industrial
+machinery. Ensure visible cues reflect actual state. Energy engine eventually
+connects generators, power distribution, equipment and lighting; physical
+energy barriers and propulsion also require appropriate rule contracts. Do
+not equate a decorative green indicator with a working electrical system.
+
+==========================================================================
+13. RUNTIME AUDIO AND MEDIA COORDINATION
+==========================================================================
+
+Status: game sound and propulsion synthesis foundation; advanced audio engine
+and selected replacement motor audio not yet qualified.
+
+Game team owns playback, mixing, positional sound, occlusion, runtime synthesis,
+voice selection, adaptive music/radio, effects and source/resource lifecycle.
+Sound should follow actual events and distances. Propulsion sound should be
+pleasant and convincing, with idle, movement, boost and transitions. All game
+audio must cease on close/exit, including mobile. Test browser lifecycle,
+pause/resume, repeated game entry, user-gesture audio and context state.
+
+Moonskai Capture owns production recording, extraction, audio-only workflows,
+editing, slicing, batch processing and export. Its existing slicer is not to
+be duplicated in the game engine. Licensed/scripted NPC dialogue may be
+recorded, split, reviewed and exported through Capture when appropriate.
+Proposed exchange: PCM WAV masters, mono positional or stereo ambience/music,
+44.1/48 kHz, tested compressed copies, stable IDs and metadata for loops,
+voice/dialogue and rights. Final interchange specification is not yet agreed.
+Do not assume public audio recordings or generated assets are cleared for
+commercial use. Prior handoff reported 117 audio archive entries including
+14 music entries, not a new unique-content count or listening test.
+
+==========================================================================
+14. INPUT, CAMERA, HUD AND USER EXPERIENCE
+==========================================================================
+
+Status: desktop/touch controls, camera modes, radar and map foundations.
+
+Provide responsive input independent of render rate and clear mode ownership.
+Movement, steering, boost, look, interaction and map actions must route to the
+correct controller. Define press/hold/release/cancel behavior for all input
+sources, handle loss of focus and reset. Keep standard movement and sprint
+clearly usable; no unintended persistent input. Camera-relative equipment and
+vehicle camera must never conflict. Preserve first-person and third-person
+vehicle perspectives and on-foot exploration as applicable.
+
+Support premium modern UI: crisp, readable instruments, restrained accents,
+compact useful layouts, realistic control feedback. Each vehicle may have a
+suitable HUD while sharing central radar. Walker map on demand, future floor
+selector and navigation labels. Consider accessible color contrast, control
+sizes and non-color cues. No unnecessary decorative UI over the game world.
+
+==========================================================================
+15. PERSISTENCE, NETWORKING AND SECURITY
+==========================================================================
+
+Status: planned generalized persistence, authoritative networking and security.
+
+Store stable identity, template versions and changed state; persist removals,
+new entities, ownership, vehicle locations, doors, NPCs, discoveries and
+entitlements. Validate schemas, migration and reconstruction. Avoid unlimited
+client storage or trusting unverified client values. Game presentation must
+not create authoritative purchases, discoveries or inventory.
+
+Future online multiplayer requires a deliberately designed authoritative
+validation service, replication and recovery, conflict handling, security and
+abuse resistance. High-value transactions, access and competitive outcomes
+cannot depend on obfuscated public PWA JavaScript as the trust boundary.
+Separate private credentials and server logic from public client assets.
+Do not claim payment security, anti-cheat, financial compliance, or a
+cryptographic economy exists. Research and legal/commercial review precede
+implementation where real value or regulated activity is involved.
+
+==========================================================================
+16. PHOTON CITY WORLD AND GAME RULES
+==========================================================================
+
+The factory is the opening of a much larger explorable world, not merely a
+showroom. Build and qualify core technology here before city-scale expansion.
+The ground floor has four departments with consistent identities:
+  Q1 Production — cyan; machinery and planned overhead gantry crane.
+  Q2 Assembly — magenta; assembly/precision work and inspection.
+  Q3 Power Systems — emerald; generators, switchgear, pumps and pipes.
+  Q4 Shipping — amber; loading bays, racks, cargo and forklifts.
+Current layout and ceiling are accepted directions; continue real industrial
+materials, wayfinding, coherent equipment and clear traffic lanes.
+
+Planned level +1: pedestrian-only administration, offices and observation.
+Level 0: manufacturing. Level -1: utilities, boilers, maintenance and service
+routes. Connect via service elevator with correct floor-aware movement,
+interlocks and resource preparation. Create a separate arena variation using
+reusable layout, alternate props/materials and independent rules.
+
+Exit into a waterfront industrial park with roads, warehouses, docks, ships
+and onward maritime destinations. Later districts include multilevel roads,
+parking garages, ramps, elevated routes and Lower Wacker Drive-inspired
+Emerald City underground streets. Architectural and environmental diversity
+must make the world believable, not a random collage. Preserve original
+brand/logo and narrative: Moonskai Labs creates technology; political conflict
+created the apocalypse. Moonskai Labs is not the villain and its technology
+may help rebuild the fictional world.
+
+Shared rules should support racing, exploration, FPS, survival, repair,
+trade, salvage, discovery, intellectual challenges and mini-games as qualified.
+Player/NPC independent vehicles and local infrastructure create a living
+world; do not make all activity a compulsory linear mission chain. The game
+should remain enjoyable at every construction release.
+
+==========================================================================
+17. COMMERCE, DISCOVERY AND COMMUNITY GROWTH
+==========================================================================
+
+Status: Director's product vision, not implemented commercial systems.
+
+Provide a substantial free starting world. Monetize permanent access to
+additional geographic regions rather than paying for combat advantages.
+Possible natural access points include ports, tolls, checkpoints and other
+territory transitions. Branching territory prerequisites must be transparent,
+including the full cost of access. Access/ownership is independent of render
+quality. Design pricing, rights, refund and security rules before release.
+
+Discovery economy concept: original scarce discoveries, puzzles, exploration,
+rewards and potentially competitive first-valid-solver events. Earlier
+handoffs retain the proposed currency/cryptographic value network and prize
+ideas; these are research proposals, not verified financial products. Define
+fair validation, duplicate prevention, reproducibility, privacy, fraud controls,
+legal requirements and transparent terms before involving real monetary value.
+No promises of appreciation, payouts or market success. Build fun, original
+world content and community participation first. Product revenue, game
+entitlements and any future reward economy are separate systems.
+
+==========================================================================
+18. MASTER MEDIA LIBRARY AND ASSET CONTRACTS
+==========================================================================
+
+Preserve high-resolution masters and generate verified runtime derivatives.
+Inventory at December 12: 1218 local images, about 1.2 GB, including 783 MB
+incoming Gemini. Counts are local filename evidence, not total memory use,
+unique asset count or commercial license clearance. Other ChatGPT team is
+building robot/character/vehicle references and organized ZIP archives.
+
+Organize by stable asset ID, master reference, individual views, components,
+materials, runtime variants and manifest. Each asset records source/provider,
+provenance, native dimensions, alpha, hash, usage rights, modifications and
+relationships. For 3D components also specify scale, axes, UVs, pivots,
+attachment points, geometry/collision bounds, animation/LOD dependencies.
+Audit tile seams, alpha on multiple backgrounds, color fringes, map alignment,
+color space, placement, and actual imagery. PNG references are not meshes.
+A/T poses and component sheets support reconstruction and animation reuse.
+Avoid enlarging low-resolution crops presented as genuinely new detail.
+
+Only deploy resources referenced by the current game. CP3.D3 added six specific
+textures alongside index.html, rather than uploading the whole library.
+Consider reviewed deduplication, automatic classification and runtime variants
+as a future preparation tool. Do not delete valuable variants or overwrite
+masters merely to streamline a directory. Verify commercial game integration
+and standalone redistribution permissions separately.
+
+==========================================================================
+19. COMMERCIAL GAME BUILDER AND AI ASSISTANCE
+==========================================================================
+
+Status: future separate application, not yet built.
+
+Provide a modular game-construction environment with scene tree, live 3D
+viewport, inspector, asset/prefab library, reusable controller modules, rules,
+behavior editing, test runs and diagnostics. Developers can assemble engines
+and game-specific content without reimplementing renderer, movement, world,
+resource and interaction infrastructure for every title. Target FPS, racing,
+open-world exploration, simulation and other compatible genres.
+
+AI-assisted construction should work with validated component IDs and versioned
+structured definitions. Example: request an industrial complex containing two
+floors, a functional elevator, robots, loading docks and emergency lighting.
+AI proposes a scene assembly, verifies prerequisites and resource budgets,
+shows real preview/diff and permits user approval/undo. It should not invent
+unavailable engine features or regenerate an entire engine for each game.
+Detect missing assets, invalid paths, inaccessible rooms and unsupported
+behavior. Use qualified modules, inspectable outputs and project persistence.
+Export runnable browser games/PWAs and editable project definitions when
+qualified; exact formats, deployment, distribution rights and pricing TBD.
+
+Build features in Photon Racer first. Generalize after repeated evidence that
+an abstraction is valuable. Maintain compatible versioned contracts and tests.
+The Builder is a separate commercial opportunity from paid Photon City regions.
+
+==========================================================================
+20. PERFORMANCE, ARTISTIC AND FUNCTIONAL QUALIFICATION
+==========================================================================
+
+Success means convincing real gameplay, not maximum triangle count, largest
+texture archive or attractive AI concept art. Use actual game rendering or
+explicitly labeled genuine 3D prototypes. If a renderer fails, disclose it;
+never substitute a generated image and call it an engine result. A software
+OpenGL preview is not proof of WebGL or mobile performance.
+
+Compare same scene content, camera, route, resolution, browser/device and
+warmup/thermal conditions. Capture frame-time median, p95/p99, responsiveness,
+draw calls, triangles, resource estimates/measurements, CPU/GPU timings when
+available, loading stalls, bandwidth and sustained mobile behavior. Candidate
+performance objectives from earlier handoff: sustained 30 FPS on defined
+modest supported phone, 30–60 on suitable integrated-graphics laptops, 60 where
+sustainable. Not achieved guarantees. Define devices and measurable budgets.
+
+Visual acceptance: credible metal/glass/paint/rubber/cloth differentiation,
+readable dark/light values, dynamic highlights, coherent materials, no
+flicker, no floating shadows, no unacceptable repetition, good silhouettes
+and natural animation at relevant viewing distances. Functional acceptance:
+correct collision, no stale inputs, preserved vehicle/camera/HUD, map/pause,
+trail path/lifetime, state transitions, audio shutdown, resource disposal and
+persistent state. Test adversarial cases and repeated transitions. Record
+actual tests, failures, limitations and next required evidence.
+
+==========================================================================
+21. DEVELOPMENT SEQUENCE AND TEAM BOUNDARIES
+==========================================================================
+
+The current workstream is factory realism and CP3.D3 defect correction.
+Prioritize the Director's latest requirements over earlier speculative order:
+  Phase A: inspect current source and reproduce stuck movement and crate flicker;
+           correct them while applying artistic metal/paint rendering to cabinets
+           and other industrial equipment; improve the non-firing equipment
+           model with actual rendered previews. Qualify desktop/mobile.
+  Phase B: extend realistic shared materials and prop families; complete factory
+           functional layouts, crane/wayfinding; replace propulsion audio with
+           auditioned and qualified candidate without audio lifecycle regressions.
+  Phase C: realistic character/robot/vehicle reference implementation using
+           suitable mathematical/conventional geometry, rigging and animations.
+           Continue asset collection in parallel. Reuse proven controllers.
+  Phase D: interactive hardware and floor-aware elevator, administration and
+           utilities; persistence, region preparation and performance tests.
+  Phase E: industrial park, streets, waterfront, maritime and city districts;
+           expand adaptive residency, NPCs and navigation as needed.
+  Phase F: generalize qualified engine modules, developer contracts and Builder;
+           expand game rules, networking and commerce only with appropriate
+           security, evidence and product requirements.
+This sequencing is a proposed consolidation, not a commitment to rigid dates.
+Compatible packages may proceed together; do not derail current work or rewrite
+working systems merely to align naming. Announce material workstream changes.
+
+Team responsibilities: Director controls design and authorization; Photon Racer
+engineering owns source, geometry, renderer, runtime, collision, state, audio
+playback and integration; visual team owns references, texture/asset collection
+and ZIP preparation; Capture owns audio production/editing/slicing/export.
+Coordinate shared contracts, avoid duplicating engines and tools. Do not confuse
+Moonskai's separate FLOW OS work with a dependency of this browser game.
+
+Mandatory sequential engineering gates:
+  SD: evaluate source authority, requirements, architecture, method, acceptance.
+  HD: construct against verified current source and approved scope.
+  JD: independently scrutinize exact literal deliverable, regressions, source
+      boundaries, geometry/material relationships, input and state. Can block.
+  QC: check installation, source identity, real runtime behavior, browser
+      devices, visual quality and performance evidence. Can block.
+These are substantive sequential review roles; do not claim independent external
+agents or tests that did not run. Paste-to-Lines default: inclusive descending
+ranges, complete syntax boundaries. Director runs Git Bash; use it read-only
+for inspection unless mutation authorized, and stage only intended deployment
+files. Provide code in chat unless specifically requested as a file. Preserve
+working baseline and exact known hashes; no unrequested source replacements.
+
+==========================================================================
+22. LIVING MANUAL MAINTENANCE AND EVIDENCE
+==========================================================================
+
+Keep this manual stable as the engine's architectural reference. When a new
+capability is developed, document its purpose, scope, ownership, inputs,
+outputs, state, dependencies, resource lifecycle, supported devices, failure
+behavior, examples, qualification and outstanding limitations. Add proposed
+features under PLANNED; change their status only with evidence. Maintain an
+append-only dated decision log or handoff addenda; increment manual version
+when interfaces or governing principles change. Never overwrite historical
+source identities with guessed current line numbers.
+
+Evidence used for this initial manual:
+  * December 10 Master Handoff: current portion covering engineering protocol,
+    world, engine families, resource management, commercialization and roadmap.
+  * December 11 Master Handoff Addendum: detailed architecture, asset and team
+    coordination, performance goals, research proposals and corrected NPC report.
+  * December 12 conversation: CP3.D2/CP3.D3 Git Bash source and deployment
+    results, local inventory, new character references, user-reported browser
+    defects and the Director's fine-art/material perception examples.
+  * December 12 Artistic Rendering Addendum: companion current design directive.
+
+Limitations: this is an architecture/manual writing task. No source was changed,
+no live Windows tree was inspected during preparation, no new benchmark or
+runtime test was performed, and no proposed public API has been qualified.
+The manual preserves prior product and commercial goals while distinguishing
+foundations from unbuilt plans. It does not replace detailed prior handoffs or
+constitute new authorization to implement every proposal.
+
+Final direction: the engine should grow through reusable, measured improvements
+inside a real game. The game is the proving ground; the engine is the reusable
+technology; the Builder will make that technology available to other creators.
+Use the understanding of an engineer and the eye of an artist. Preserve what
+works, create what is needed, test it honestly and keep improving.
+
+END — MOONSKAI GAME ENGINE ARCHITECTURE AND DEVELOPMENT MANUAL V1.0

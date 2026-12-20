@@ -1,0 +1,1652 @@
+MOONSKAI LABS L.L.C.
+PHOTON RACER / PHOTON CITY / MOONSKAI GAME ENGINE
+MASTER DEVELOPMENT, PRODUCT AND RESEARCH HANDOFF MANUAL
+December 10, 2026 — Eastern Time
+Project Director: Scott Russo
+Continuity checkpoint: CP2.8.1 deployed; CP2.8.2 candidate issued, installation unconfirmed
+==========================================================================
+
+READ FIRST — AUTHORITY AND RESUMPTION
+
+This is a continuation of an active engineering project. Read the entire
+current portion of this manual, then the historical appendix as needed.
+The Director's latest instructions supersede older plans. The appendix
+preserves the December 8 manual verbatim for history; its old checkpoint,
+line numbers and pending CP2.7 work are NOT the active baseline.
+
+This handoff captures both actual software progress and the much larger
+vision developed in the December 9–10 conversation. Do not confuse an idea,
+architectural proposal, issued source candidate, installed source, deployed
+source, or qualified behavior. No source code was changed by creation of
+this manual. No new deployment, payment system, audio library, multiplayer
+network or financial system has been constructed during this handoff.
+
+The immediate task is to resume engineering, not restart the game or spend
+another session merely restating its roadmap. Scott wants larger coherent
+construction packages, continued working gameplay, genuine sequential
+engineering checks, and evidence-driven innovation. The game is already
+fun; we are making it better. Preserve responsiveness and crisp rendering.
+
+CONTENTS — CURRENT AUTHORITY
+01. Engineering protocol and project identity
+02. Current checkpoint, evidence and qualification
+03. CP2.8.2 candidate and installation audit
+04. Immediate defect corrections and acceptance criteria
+05. Three-level factory and interactive infrastructure
+06. Waterfront, transport, open-world direction
+07. Shared modular game engine and commercial Game Builder
+08. Memory, performance and cross-disciplinary research
+09. Image, model and audio asset strategy
+10. Freemium geography and real-money checkpoint purchases
+11. Discovery economy, currency and cryptographic value network
+12. Puzzles, competitive discoveries and prize allocation
+13. Multiplayer, trust, abuse resistance and commercial safeguards
+14. Sequencing, qualification and next-session actions
+15. Evidence index and continuity status
+Appendix A. Original December 8 handoff (historical, superseded checkpoint)
+
+==========================================================================
+01. ENGINEERING PROTOCOL AND PROJECT IDENTITY
+==========================================================================
+
+Use SD -> HD -> JD -> QC sequentially for every engineering task. These
+are substantive gates, not post-hoc rubber stamps. SD independently fixes
+scope, constraints, architecture, acceptance criteria before construction.
+HD implements against verified source. JD adversarially audits the exact
+literal deliverable, syntax, boundaries, geometry, state transitions and
+regressions, and can block release. QC checks installed identity and real
+behavior, and can also block. State what was actually tested and what is
+pending; never report invented checks, tool execution, videos or PASS counts.
+
+Use Paste-to-Lines by default: exact filename and inclusive source line
+ranges; REPLACE / ABOVE / BELOW / DELETE; descending numerical order;
+complete syntactic boundaries. New paste code only. Never invent current
+line numbers or reuse a stale source baseline. Scott runs Git Bash himself.
+Git Bash is read-only for inspection/verification unless mutation is explicitly
+authorized. When Scott provides complete current source, inspect it rather
+than asking for redundant discovery. Current live source evidence controls.
+Browser qualification is required; do not introduce npm or a server solely
+for convenience. Provide code in chat, no downloadable code unless requested.
+This manual is a specifically requested downloadable continuity artifact.
+Announce workstream transitions. Use larger coherent packages where safe.
+Preserve known-working components and user-facing workflows. Document any
+assumptions, unresolved risks, decisions and blockers in the final response.
+
+Application: single-document HTML/CSS/JavaScript PWA, Three.js 0.160 in
+known source. Actual working file is index.html, not a numbered copy.
+Git Bash project location:
+~/OneDrive/Desktop/MOONSKAI LABS FOLDERS AND FILES/ALL APPS/READY WORKING APPS/PHOTON RACER PWA
+Git branch: main
+Repository: https://github.com/scottr1973-star/PHOTONRACER
+Hosted game: https://scottr1973-star.github.io/PHOTONRACER/
+
+Git practices: export GIT_PAGER=cat to prevent pager stalls; use set -e,
+set +H and set -o pipefail in controlled packages. Keep backup copies,
+ZIP archives and unrelated root artwork local. Stage only intended files.
+No force pushes. CP2.7 reconciliation used an explicitly scoped ours merge
+preserving local working tree and remote history, after remote-only index
+edits were identified; do not repeat this automatically. Verify local/remote
+heads before a new upload. Do not claim hosting propagation just from push.
+Texture rendering was previously restricted when opening a local file URI;
+actual hosted browser testing is required. Use Ctrl+F5 when testing a fresh
+Pages deployment and verify actual version if caches are suspected.
+
+The Director's principles:
+Tradition is a resource, not a restriction. Innovation is a means, not an
+objective. Superior results are the objective.
+Preserve what works. Challenge conventional limitations. Innovate with
+purpose. Verify everything.
+
+==========================================================================
+02. CURRENT CHECKPOINT, EVIDENCE AND QUALIFICATION
+==========================================================================
+
+LATEST VERIFIED INSTALLED/DEPLOYED BASELINE (CP2.8.1):
+  index.html — wc -lc: 3768 114946
+  SHA-256: 8eb02ec5ae6f3cac5c40304f5b8aa3c82bb3bf82c3deea2e8e440821415e0246
+  commit: 03341ae (HEAD -> main, origin/main)
+  message: Photon Racer CP2.8.1 factory exploration and walker foundation
+  Previous commit: 437b0fc (CP2.7 reconciled environmental release)
+  CP2.8.1 diff: 445 insertions, 88 deletions, index.html only.
+  User terminal confirmed hash and git diff --check prior to upload;
+  successful push 437b0fc..03341ae and local/remote equality afterward.
+  CP2.8.2 inspection again confirmed the same 3768/114946/hash/commit.
+  These are newline count and byte count; do not infer an exact later
+  candidate identity or invent a new SHA-256.
+
+CP2.7 prior baseline: 3411 lines / 90521 bytes;
+  7ba24e3ede216593ca47d7419a699547d83d3c549932c0044775139c291d8d95
+  437b0fc. 697 image files, about 48 MiB on disk at the prior inventory.
+  The image library is already deployed. The hosted textures worked on the
+  user's phone. CP2.7 is no longer the active installation task.
+
+Mode identities in CP2.8.1:
+  Classic Arena: original two-vehicle trap-and-evade competition.
+  Dynamics Test Arena: hybrid steering plus industrial obstacles/textures.
+  Photon City — Industrial Complex: exploration in a shared world.
+Classic and Dynamics can eventually become mini-games accessed within the
+larger city; retain launcher access and original mechanics until integrated.
+
+Core heritage: cyan player and magenta opponent, sculpted anti-gravity
+vehicles (not the old sideways cone), professional instrument HUD, first/
+third-person cameras, Web Audio motor synthesis, lifecycle shutdown when
+app closes/hides, permanent and fading energy trails. Do not regress the
+previous phone motor-audio defect. Preserve exact 90-degree snap turns
+(Automan/Autocar inspiration) alongside continuous steering in the city.
+The user explicitly qualified the earlier CP2.1–2.3 sixteen-check package.
+
+CP2.8.1 environment: 240 x 240 planar world, four 120 x 120 sectors:
+  Q1 PRODUCTION     cyan     center (-60,-60)
+  Q2 ASSEMBLY       magenta  center ( 60,-60)
+  Q3 POWER SYSTEMS  green    center (-60, 60)
+  Q4 SHIPPING       amber    center ( 60, 60)
+Coordinates use x,z ground plane, y vertical. Current world bounds half=120.
+North at negative z; closed future exterior gate at x=52..68,z=-119.3.
+Internal walls at x=0,z=0, passage ranges -68..-52 and 52..68 on each axis.
+Low-height lintels overhead, roof at y=11.8, floor tiles 12x12, 20x20.
+Deterministic mixed standard/cracked/wet asphalt (weighted 76/20/4) with
+quarter-turn orientation. Four equipment footprints per sector. One small
+pedestrian-only office/maintenance room in Q1 with 1.6-unit doorway facing
+south at x≈-94,z=-86. Player initial position (-60,-60); parked second ship
+(-60,-72). Second ship is not yet independently accessible or an active AI.
+Radar vehicle view centered on current sector, switches local colors and
+coordinates. Walker personal map opens on demand and shows full factory.
+Walking and vehicle travel occur in the same scene. Parked ship persists
+while player walks and can be reentered. No world reload during transition.
+
+CP2.8.1 controls:
+  W/S or throttle slider: increase/decrease requested speed; zero = hover.
+  A/D or arrows: continuous steering (mode dependent); Q/E: snap turns.
+  Shift/BOOST: progressive boost; V/VIEW: vehicle camera switch.
+  F or EXIT/ENTER SHIP: stop before exit; approach parked vehicle to reenter.
+  G or TRAIL OFF/ON: deploy or suppress energy barriers in city mode.
+  T or TRAIL PERM/TEMP: choose permanent/fading mode separately.
+  Walker W/A/S/D: motion; drag view: look; Shift/RUN: sprint; M/MAP: map.
+  Pause/resume, restart, fullscreen retained. Map pauses walker input but
+  not the world simulation. Existing city controller is planar, not real
+  three-dimensional multi-floor physics yet.
+  City nominal speed 26 units/s, boost 1..1.8, acceleration 16/decel 32;
+  throttle ramps 0.7/s. Walker speed 3.5, sprint 7; eye height 1.65.
+  Static collision pad walker 0.35, ship 2.05; exit offset 3.2, entry range 5.
+  Numbers are current implementation parameters, not final design limits.
+
+QUALIFICATION STATUS:
+  User reported mobile gameplay and supplied screen recording and map
+  screenshot. Earlier assistant described successful sector travel, driving,
+  hover, exit, walking, reentry, and map appearance. Treat detailed video
+  timestamps or pass counts as reported observations, not independently
+  reproduced tests in this handoff. User explicitly confirmed trail on/off
+  after being told to enable it: "ok i see it and it works". User later
+  explicitly reported own-trail trapping and incorrect forward emission;
+  the existence of working deployment does NOT qualify trail collision.
+  Map screenshot confirms full four-sector display and walker HUD, with
+  active-sector color applied across grid; closing/zoom/pan/waypoints not
+  fully qualified. No measured mobile FPS or memory baseline yet.
+  CP2.8.1 installed and deployed; practical exploration works by user
+  evidence. CP2.8.2 installation and complete regression testing pending.
+
+==========================================================================
+03. CP2.8.2 CANDIDATE AND INSTALLATION AUDIT
+==========================================================================
+
+The last construction response issued a four-operation Paste-to-Lines
+candidate for environmental detail and ambient NPCs. It has NOT been shown
+installed. The latest inspection precedes that package, not after it.
+Do not blindly apply the edits twice. Request or accept new source evidence
+and establish whether Scott applied them before proposing additional edits.
+
+Original CP2.8.1 ranges used by candidate (historical until reverified):
+  REPLACE 3577–3635: resetCity/updateCity, actor reset and collision/update.
+  REPLACE 3492–3513: cityAccessShip with actor-aware entry/exit clearance.
+  ABOVE 3437: ambient actor registry, procedural worker and security rover,
+    circle clearance and patrol controller.
+  REPLACE 1796–1849: factory wall supports, equipment, ceiling, physical
+    signage, lights, lanes and actor construction.
+The actual literal code is in the previous session's CP2.8.2 response;
+this manual is not a substitute for that patch. If unavailable, reconstruct
+from verified installed code rather than guessing at it.
+
+Candidate intended contents:
+  - Four department-specific procedural machinery types on existing
+    footprints: production fabrication, assembly stations, green reactors,
+    shipping cargo; textured geometry rather than pictures on cubes.
+  - Roof panels (400, downward-facing), beams, ceiling pipes and vents,
+    64 luminous fixtures plus one HemisphereLight, existing 4 sector lights.
+    These fixtures are not 64 separate dynamic lights. Preserve mobile speed.
+  - Physical department signs facing both sides of internal passages;
+    north exit, pedestrian maintenance entry, high voltage and faction sign.
+  - Wall supports, lane markings; existing passage widths and closed gate.
+  - Maintenance technician at (-43,-46), simple procedural 3D mesh, radius
+    0.48, not final realistic animated human; security rover starts (-48,-60),
+    radius 1.35, route (-48,-60),(-48,-20),(-15,-20),(-15,-98),(-48,-98)
+    and back to start; speed 2.6 units/s, initial wait 0.8 s, node wait 0.85 s,
+    obstruction retry 0.3 s. Oscillating scanner, no combat/recognition/theft
+    or dynamic pathfinding. Stops for player, parked ships, walker, other
+    actor, static obstacle and live energy trail. No wheel animation yet.
+  - Ambient actor registry is a first step, not a full entity/NPC engine.
+
+Prior assistant claimed syntax/geometry/asset tests and 208 footprints.
+The actual tool test results are not attached here. Do not rely on those
+claims as independently reproduced or exact final-patch validation. Audit
+literal installed code. Important potential audit points: correct cylinder
+axis scaling, overhangs outside obstacle footprints, room door/header
+clearance, sign readability and orientation, route swept clearance, no
+actor deadlock at reset, no lifecycle leaks, no extra globals, no changes
+to competitive modes. Do not make speculative replacements without evidence.
+
+New candidate asset paths (present in supplied inventory):
+  images/01_materials/brushed_armor_panel.png
+  images/01_materials/industrial_vent_panel.png
+  images/01_materials/hazard_diamond_plate.png
+  images/01_materials/corrugated_steel_rust.png
+  images/04_signage/hazards/high_voltage.png
+  images/04_signage/factions/establishment_emblem.png
+The asset inventory has extensive industrial, pipe, reactor, cargo, sign,
+light and character references; references are not automatically 3D models.
+
+After installation: inspect wc -lc, sha256sum, grep identities and exact
+changed regions, git diff --stat / --check, only index.html tracked change.
+Check source syntax and actual browser runtime. Audit exact candidate, then
+host if authorized, and test mobile/desktop. Do not invent new line numbers.
+Validate all four passages, machinery, ceiling, readable signs, NPC patrol
+and scanner, obstruction behavior, map, trails, vehicle entry/exit, Classic
+and Dynamics regression and real performance. Do not defer the new trail
+bug simply because earlier CP2.8.1 trail activation worked.
+
+==========================================================================
+04. IMMEDIATE DEFECT CORRECTIONS AND ACCEPTANCE CRITERIA
+==========================================================================
+
+DIRECT USER REPORT: energy beams start slightly in front of the vehicle
+rather than coming from its back, and in some spaces it gets trapped by its
+own beam regardless of turn direction. This is a real defect report.
+DIRECT USER REQUIREMENT: colored neon rail in each room must be at the
+ceiling/wall junction, not halfway down the wall.
+
+Next corrective package (provisional CP2.8.3):
+  A. Determine actual ship model axes, rear hull position, scale, visual
+     emitter, physics envelope, trail drop/flush anchors, pending segments,
+     collision exclusions and turn timing in CURRENT installed source.
+  B. Use a vehicle-specific rear emitter transform in world coordinates.
+     Rendered beam, logical collision geometry, radar and lifetime state
+     must derive from the same authoritative path. Do not merely translate
+     a mesh while leaving invisible colliders at the old positions.
+  C. Handle continuous steering and abrupt 90-degree turns, zero-speed
+     rotation, boost, activation/deactivation, pending segment and flush
+     boundaries, vehicle entry/exit, trail age and expiry. Consider emitter
+     sweep at corners versus logical path anchoring; avoid cutting a beam
+     across the hull during a stationary turn. A narrow self-emission
+     exemption may be warranted only if verified; old own trails and other
+     vehicles' trails must remain genuine obstacles. No blanket immunity.
+  D. Preserve permanent dark cyan/magenta and temporary lighter colors,
+     original fade and expiry (8 s lifetime, last 3 s fade in known code),
+     city deploy toggle independent of type, and snap-turn gameplay.
+  E. Reposition colored rails to actual wall/ceiling seam, including both
+     faces of internal walls and perimeter. Current wall height 10, roof
+     underside about 11.55, so inspect the real junction and reconcile
+     the gap; simply changing 3.8 to an arbitrary y may float the rail.
+     Integrate actual trim/ceiling changes and preserve sector colors.
+
+Acceptance: test straight travel, curves, 90° turns from arbitrary headings,
+stationary turning, narrow corridors, collision near obstacles, turning away
+from fresh trails, old-trail collisions, temporary expiry, on/off and mode
+changes, restart, walker transition, no invisible beam, radar agreement,
+mobile touch controls and both competitive modes. A ship should not become
+trapped by incorrectly emitted recent segments, but legitimate closed-loop
+traps must remain possible. Separate intentional barriers from defects.
+
+==========================================================================
+05. THREE-LEVEL FACTORY AND INTERACTIVE INFRASTRUCTURE
+==========================================================================
+
+Director wants actual rooms, detailed machinery, textured ceiling, physical
+wayfinding signs, a gantry crane attached to ceiling, upper level via service
+elevator, pedestrian-only offices, and lower maintenance/boiler sublevel.
+Factory is the opening of Photon City, not merely a test arena. Preserve
+internal solid partitions with constrained routes rather than big open hall.
+
+LEVEL +1 — ADMINISTRATION:
+  Office rooms, desks, terminals, conference/security rooms, corridors,
+  observation windows overlooking manufacturing, service access. Design
+  pedestrian-only areas with actual movement/collision limits; do not just
+  put a text sign on an opening a ship can pass through.
+LEVEL 0 — MANUFACTURING:
+  Existing four departments and radar color identity. Production equipment,
+  assembly stations, power systems, shipping cargo. Overhead gantry crane
+  in a suitable department (exact placement to determine against geometry).
+  Crane can have bridge travel, trolley travel and lifting hook, future
+  interactive lifting/cargo/repair. Avoid blocking vehicles/camera.
+LEVEL -1 — UTILITIES / MAINTENANCE:
+  Boilers, pumps, valves, steam, gauges, generators, transformers, grated
+  floors, fans, pipework, emergency lighting, workshop and service tunnels.
+  Green/amber industrial mood, narrow on-foot routes plus possible service
+  vehicle corridors. Later underground connections to other buildings.
+  Make power and infrastructure functional over time: switching generator
+  state could affect lights, lifts, machinery and security elsewhere.
+
+Service elevator: shared level connection, eventually moving platform,
+interlocked doors, floor selector, occupancy and arrival, safe transitions,
+NPC/vehicle support where sized for it. Predictively prepare selected floor
+during travel. Maintain distinct floor IDs and elevation-aware transforms,
+collision, map, NPC navigation, ownership and trails. The current x,z-only
+logic cannot just stack colliders; a dedicated multi-level spatial model is
+needed. Persist parked vehicles/NPCs on original floors. Do not allow
+cross-floor collision from equal x,z alone. Avoid falling through floors,
+clipping cameras, accidental unload of occupants, invalid elevator state.
+
+Map: keep centered vehicle radar, walker personal map on demand. Future
+map improvements include colored grids per sector, clear doors/passages,
+floor selector, department labels, zoom/pan, waypoints, owned/available/
+hostile vehicle and NPC symbols; display level and current location.
+
+Reuse lower factory layout as a separate arena with different textures,
+props, lights, rules and opponents so it feels like a different environment.
+Shared structural layout + material/prop/theme data + gameplay rules; not a
+second copy of the entire engine. Preserve separate save/round state.
+
+==========================================================================
+06. WATERFRONT, TRANSPORT AND OPEN-WORLD DIRECTION
+==========================================================================
+
+Latest Director vision: when leaving the factory, emerge into a waterfront
+industrial park with docks and driveable boats to other locations. The
+industrial complex is a free starting-world anchor, not an isolated map.
+
+Exterior candidate: warehouses, shipyards, container yards, railway,
+loading cranes, road networks, docks, harbor, maintenance areas, local
+neighborhoods. Boats lead to other ports, islands, offshore research
+facilities and future settlements. Bridges, underground tunnels and roads
+also connect regions. Preserve an explorable interior/exterior relationship.
+
+Photon City is futuristic, post-apocalyptic, with working infrastructure,
+old/rusted and advanced technology side by side. Inspiration includes GTA-like
+freedom (not copying), Automan/Autocar signature snap turns, Chicago Lower
+Wacker Drive–inspired green-lit Emerald City subterranean streets, parking
+garages, ramps, elevated roads and interconnected multilevel city spaces.
+Original factions, autonomous NPCs, civilians, merchants, scavengers,
+security, rogue groups and emergent events. Not compulsory missions only.
+Classic and Dynamics may be playable mini-games in the world. Preserve
+launcher modes until safe integration. Future racing, FPS, exploration,
+survival, trade, repair, salvage, combat and intellectual challenges coexist.
+
+Vehicle diversity is explicit: not all vehicles are ships. Cars, trucks,
+motorcycles, semis, armored vehicles, forklifts, industrial equipment,
+boats, jetskis, hovercraft, cargo ships, tugboats, patrol boats, potentially
+submarines and other propulsion types. Share ownership, occupant/control
+identity, entry/exit, damage, inventory, security and navigation; separate
+vehicle-specific handling and physics (traction, lean, momentum, buoyancy,
+hover, wake). Player and NPCs may eventually acquire or steal vehicles;
+vehicle is not synonymous with player. Different HUD skins per vehicle,
+center radar always present in vehicle, walking map on demand. Keep stop-
+to-hover as a speed range, not a separate toggle, for anti-gravity ships.
+
+Water module: convincing procedural surface, depth, waves, currents,
+reflection, wakes/foam, buoyancy, swimming and underwater exploration,
+spatial water audio. Investigate inexpensive approximations before costly
+fluid simulations. Qualify on mobile and desktop. Marine engine and assets
+should be reusable for future games. Water travel supports predictable
+resource preparation for destination; world transitions should preserve
+state. All exterior and water features are presently ROADMAP, not built.
+
+==========================================================================
+07. SHARED MODULAR GAME ENGINE AND COMMERCIAL GAME BUILDER
+==========================================================================
+
+This is a major strategic expansion of the project. Scott wants a web game
+engine so good that other developers will pay for it to build their games.
+The Director has shown the responsive, crisp game to other AI systems and
+reported enthusiastic reactions. That is motivation, not independent proof
+of market superiority. Establish comparative performance and developer
+experience through real tests. Ambition: an exceptional browser-first engine
+that enables impressive games on ordinary hardware, with high visual quality,
+responsive controls, modular assembly and optional AI-assisted development.
+
+Photon Racer/Photon City is the proving ground and flagship game, not a
+throwaway demo. Build and qualify capabilities inside it, then expose stable
+reusable interfaces. Do not stop progress to write a second engine from
+scratch. Maintain single-document packaging until deliberately migrated;
+modular source can later be bundled into suitable deployable outputs.
+Use established solutions where evidence supports them; research open-source
+techniques and licenses, do not assume any third-party code is suitable for
+redistribution or ownership. Keep current Three.js working until a measured
+alternative warrants adoption. Investigate new and unconventional techniques
+through cross-pollination, not novelty for its own sake.
+
+Proposed modular engine catalog (boundaries to refine):
+  Renderer: geometry, meshes, materials, lighting, shaders, LOD, visibility.
+  World: scene/sector graph, terrain, building templates, floors, portals,
+    resource residency, streaming, state reconstruction, editing.
+  Physics: spatial queries, broad/narrow-phase collisions, motion, traction,
+    gravity, buoyancy, constraints, moving platforms, damage consequences.
+  Vehicles: interchangeable propulsion, handling, visuals, HUD and control.
+  Characters: first/third person movement, animation, interaction, health.
+  NPC intelligence: identities, behavior, navigation, factions, schedules,
+    goal-directed activity, scalable simulation, autonomous decisions.
+  Combat: weapons, projectiles, hits, damage, armor, destructible objects.
+  Energy: barriers, reactors, power distribution, propulsion, effects.
+  Audio: sound events, spatial mixer, environmental acoustics, synthesis.
+  Interaction: doors, cranes, elevators, terminals, pickups, inventory.
+  UI: HUD skins, maps, menus, controls, accessibility, diagnostic overlays.
+  Persistence: identity/state deltas, snapshots, migrations, save/load.
+  Networking: authoritative online play, replication, validation, recovery.
+  Rules: arena racing, FPS, exploration, survival, missions and mini-games.
+  Asset manager: shared textures, geometry, audio, prefab templates, manifests.
+  Commerce: territory graph, entitlements, checkout, protected distribution.
+  Discovery: generated puzzles, clues, events, rewards and validation.
+  Economy/value: wallets, scarce issuance, transactions, integrity proofs.
+These are target module responsibilities, not a claim of implemented modules.
+Current existing foundations are renderer, world/mode registry, camera,
+shared frame scheduler, two-vehicle driving/collision, trails, basic audio,
+city walker, radar and procedural environmental construction.
+
+MOONSKAI GAME BUILDER (working name, not a final brand decision):
+  Separate commercial application/toolset using qualified shared modules.
+  Scene tree, live 3D viewport, property inspector, asset library, prefab
+  editor, engine/module selection, behaviors, game rules and live play/test.
+  Drag/drop or parameterized scene assembly, editable projects and reusable
+  asset kits; configurable vehicle/character controllers and HUDs.
+  Target use cases: FPS, racing, open-world exploration, survival, simulation
+  and other genres. Game-specific code separated from engine infrastructure.
+  AI-assisted natural-language scene construction using known component IDs,
+  structured schemas, validated parameters, preview/diff, undo and approval.
+  AI should assemble proven components, not regenerate a fragile engine for
+  each request. Include project validation, solvability checks, collision
+  checks, performance budgets and asset-license validation where applicable.
+  Example instruction: create an abandoned industrial complex with two floors,
+  functional elevator, three robots, loading dock, underground garage,
+  deteriorated machinery and emergency lighting. Builder assembles modules.
+  Export runnable browser game/PWA and project data; exact formats, packaging,
+  licensing/pricing and cloud/on-device AI remain research decisions.
+
+Product distinction: Photon City sells experiences to gamers; Game Builder
+sells development technology to creators. Shared engineering creates value
+for both. A cult following is an ambition, not guaranteed; cultivate genuine
+player enjoyment, original atmosphere, community suggestions, discoveries,
+competitions, shared videos and steady releases. No artificial promises.
+
+==========================================================================
+08. MEMORY, PERFORMANCE AND CROSS-DISCIPLINARY RESEARCH
+==========================================================================
+
+Director explicitly wants to maximize memory use and explore approaches that
+may not have been considered before, including building areas just before
+access. The goal is a commercially compelling engine that measurably improves
+on alternatives under comparable conditions, not merely a large feature list.
+Provisional research label: Moonskai Adaptive World Engine.
+
+A. WORLD RESIDENCY AND PREDICTIVE CONSTRUCTION
+  The world exists logically even if not rendered. Proposed residency states:
+    ACTIVE: detailed geometry, textures, collision, high-rate local simulation.
+    PREPARED: essential assets/metadata ready for imminent transition.
+    SIMPLIFIED: lower detail or reduced-rate simulation for relevant distance.
+    DORMANT: compact persistent state, schedules/events and references.
+    UNLOADED: reproducible template/seed and state deltas in storage.
+  Partition by spatial cells, floors and connection/visibility graph. Use
+  portals, doorways, wall occlusion, corridors, roads and elevator targets.
+  Do not rely solely on radial distance or current heading. Player can make
+  sudden right-angle turns and accelerate rapidly; consider reachable regions,
+  velocity, maximum speed, turn capabilities, connection graph, construction
+  latency, bandwidth and available budgets. Prepare multiple alternatives
+  when appropriate; cancel obsolete work; use hysteresis to avoid thrashing.
+  Elevator movement, doors and boat travel can provide natural preparation
+  windows, but never conceal resource stalls by falsely claiming no loading.
+  Prioritize collision/critical resources before exposing traversable areas.
+  A floor transition must remain safe if loading fails or device is slow.
+  Test 3-level factory first; repeat transitions, fast reversals, blocked
+  doors, teleport/reset, concurrent NPCs, offline/slow network, memory pressure.
+
+B. GENERATE FROM INSTRUCTIONS, PERSIST MODIFICATIONS
+  Shared geometry/templates + parameterized dimensions/materials/props +
+  deterministic seed/version produce repeatable world structures. Store
+  only needed persistent modifications from initial state (door opened,
+  machine damaged, NPC moved, vehicle acquired, item collected). Stable IDs,
+  seed version and migration matter; loading must not respawn claimed assets,
+  erase purchases, change world unexpectedly or lose parked vehicles.
+  Consider data-oriented compact records, typed arrays/struct-of-arrays,
+  shared immutable resources, deduplication, reusable object pools,
+  spatial partitioning and stable serialized state. Do not introduce
+  excessive complexity without measured savings.
+
+C. INDEPENDENT RESOURCE LIFECYCLES
+  Graphics, physics, audio, AI and persistent data need not share residency.
+  A hidden NPC may retain position, collision or audible sound without full
+  mesh. Distant machines can supply electricity logically without rendering.
+  A visible distant building may require geometry but no interior physics.
+  Provide dependency tracking, explicit ownership, reference counts/cache
+  eviction, resource disposal, async task cancellation and restoration.
+  Resource managers must account for peak memory during loading, not just
+  steady state. Avoid use-after-dispose and duplicate loads. Reuse assets
+  across floors/regions; drop unneeded GPU resources and decoded CPU copies.
+  Shared resource disposal must not free textures still used elsewhere.
+  Keep persistence and simulation semantics separate from rendering detail.
+
+D. ASSET REPRESENTATION AND MEMORY
+  PNG download size != decoded texture size != total GPU/CPU allocation.
+  RGBA8 texture payload ≈ width*height*4 bytes; complete mipmaps ≈4/3 base.
+  Example 100 x 1024² RGBA8 with mipmaps ≈533.3 MiB GPU texel payload;
+  nominal 8bpp compression ≈133.3 MiB; 4bpp ≈66.7 MiB, ignoring alignment,
+  small mip block overhead, CPU copies, implementation and hardware limits.
+  Investigate KTX2/Basis Universal and device-supported compressed formats,
+  texture atlases/arrays where appropriate, mip/LOD policies, selective
+  decoding/transcoding, geometry compression and progressive loading.
+  Keep source art at useful quality; produce platform variants, not
+  destructive changes to original assets. Verify Three.js version/API,
+  decoder licensing, cache behavior, upload stalls, visual fidelity and
+  mobile compatibility before committing. The 697-image asset library is
+  not necessarily all resident at once; measure, do not assume.
+  Existing InstancedMesh batches share geometry/material across floor tiles
+  and structures. Extend intelligently: per-sector bounds rather than
+  giant batches that defeat culling, LOD, reuse, merged static geometry
+  where suitable, material variants and shader efficiency. Measure draw
+  calls and triangle counts; fewer objects alone does not guarantee speed.
+
+E. SIMULATION AND EXECUTION
+  Broad-phase spatial indexing for walls, trails, NPCs and vehicles;
+  local collision queries rather than every trail segment each frame.
+  Investigate compact trails, batched ribbon rendering, expiry queues,
+  collision consistency and efficient radar. Current trail segment scans
+  and many meshes may scale poorly. Do not sacrifice snap-turn correctness.
+  Fixed timestep or bounded simulation with interpolation where justified;
+  separate render rate, near/far AI tick rates and expensive queries.
+  Investigate worker-based asset decode/procedural construction/pathfinding,
+  transferable buffers, optional OffscreenCanvas/WebGPU/WASM where supported
+  and measured. Browser support and device capability must be verified;
+  maintain a functional fallback. No assumption that workers or GPU offload
+  automatically improve latency. Avoid garbage allocation per frame where
+  profiling shows it matters. Measure memory fragmentation/GC and load spikes.
+
+F. CROSS-POLLINATION AND TESTING
+  Draw on operating-system paging/caching, database indexing and journals,
+  logistics/prefetch scheduling, signal processing, information theory,
+  robotics route planning, procedural modeling and perceptual psychology.
+  Brainstorm and test hypotheses, including unconventional combinations.
+  Do not present common techniques as unique inventions or claim novelty
+  without prior-art research. Distinguish scientific idea from implementation.
+  Compare equivalent scene content, resolution, controls and hardware.
+  Metrics: startup/transition time, peak/steady memory estimates and counts,
+  texture bytes, GPU resources, draw calls, frame time distribution (p50/p95/
+  p99), dropped frames, main-thread stalls, input latency, simulation costs,
+  loading spikes, network payload, battery/thermal behavior where measurable,
+  visual fidelity, correctness and developer effort. Browser memory APIs
+  are limited and not uniform; label measured vs estimated values. Run
+  repeatable phone and desktop workloads, keep known hardware/browser/version,
+  compare before/after, no invented benchmarks. Use existing diagnostics as
+  starting point. Aim at demonstrable superiority in chosen workloads, not
+  unsupported claims of beating all engines in every category.
+
+==========================================================================
+09. IMAGE, MODEL AND AUDIO ASSET STRATEGY
+==========================================================================
+
+Continue existing modular image asset inventory (697 installed files at
+verified checkpoint). Directories 01_materials, 02_facades, 03_decals,
+04_signage, 05_road_markings, 06_props, 07_character_references,
+08_modular_parts, 09_vehicle_references, 10_environment, 11_effects.
+Images may be reference artwork, tiling textures, decals, or flat signs;
+not all are directly suitable for 3D wrapping. Prefer real 3D shapes for
+machines/characters/vehicles, with textures appropriate to surface. Use
+existing references and build reusable prefab assets. Preserve high-quality
+originals and optimize runtime variants. Add model/animation library as
+needed; include license, dimensions, axes, colliders, attachment points,
+LOD, material bindings and sound identifiers in manifests. Avoid arbitrary
+asset replacements and broken case-sensitive hosted paths.
+
+Director explicitly requests a substantial reusable audio asset library,
+analogous to the image assets. Suggested structure (not yet created):
+  audio/01_vehicles       motor types, tires, braking, turbines, hover
+  audio/02_weapons        energy/mechanical effects, reload, discharge
+  audio/03_impacts        metal, glass, concrete, vehicle collisions
+  audio/04_explosions     energy, debris, mechanical failure
+  audio/05_footsteps      concrete, steel, gravel, water, footwear
+  audio/06_machinery      crane, conveyor, reactor, pump, hydraulic
+  audio/07_interactions   door, elevator, switch, terminal, pickup
+  audio/08_robots         servos, scans, beeps, rover movement
+  audio/09_environment    wind, rain, ventilation, industrial ambience
+  audio/10_city           traffic, crowds, construction, waterfront
+  audio/11_interface      radar, warning, menus, alerts
+  audio/12_characters     voices, breathing, exertion, reactions
+  audio/13_music          exploration, ambient, racing/combat music
+  audio/14_synthetic      procedural sound presets and effects
+Potential sources to research: Kenney (kenney.nl/assets), Freesound
+(freesound.org), OpenGameArt (opengameart.org), original recordings and
+original procedural synthesis. Do not assume all assets on any site share
+a license. Verify exact asset license and redistribution rights for inclusion
+in a paid game-builder asset library, not merely game use. Prioritize CC0
+or original assets; retain attribution/provenance/author/license/source URL,
+terms and any restrictions per asset. No download or acquisition completed.
+Avoid unauthorized copying of copyrighted sound/music/voice recordings.
+
+Audio engine: event-based playback, positional sound, attenuation, occlusion,
+room effects/reverb, looping/one-shot distinction, variation, mixer buses,
+voice priority, playback budget, streaming long audio, short decoded cache,
+procedural engine sounds reacting to acceleration, speed, propulsion and
+condition. NPC motor, footsteps, door/elevator, crane, boiler, waves/boat
+sounds enhance immersion. Preserve current audio lifecycle: normal game
+sound works during play, stops when closed or hidden; no stuck oscillator.
+Mobile browser autoplay/user gesture and resume behavior require tests.
+
+==========================================================================
+10. FREEMIUM GEOGRAPHY AND REAL-MONEY CHECKPOINT PURCHASES
+==========================================================================
+
+DIRECTOR'S BUSINESS MODEL: substantial free base world; sell access to
+additional places, not superior gear or pay-to-win items. Make the free
+experience so good people want to explore what is on the other side.
+Paid access should be integrated into the world through toll booths,
+checkpoints, train stations, ports, ferry terminals, gates and similar
+natural boundaries. Explicit real-money checkout, not automatic charges
+when crossing. Prefer permanent access rather than paying every crossing;
+this is the discussed model, pricing/terms not finalized.
+
+Free starting world candidate: three-level industrial complex, waterfront
+industrial park, meaningful nearby neighborhoods/activities, racing,
+exploration, vehicles, NPCs, mini-games, future combat and persistent state.
+Do not promise a particular number of free hours or release date before
+content is delivered. The free game must stand on its own.
+
+DIRECTOR LIKES BRANCHING PREREQUISITES: some later worlds are reachable
+only through an already paid world. Discovery is part of gameplay, not
+only a storefront. Example graph (illustrative, no final geography):
+  Free Industrial Waterfront -> Emerald City (paid)
+     -> Underground Metropolis (paid deeper region)
+  Free Industrial Waterfront -> Offshore Island (paid)
+     -> Ocean Research Colony (paid deeper region)
+  Both routes may lead to further Forbidden Territory (paid or free).
+Allow alternate routes, interconnected regions, optional bundles, free
+areas beyond paid areas, secrets, maps, signs, radio and NPC rumors.
+Clearly disclose prerequisite purchases and total cost before purchase;
+never charge automatically or trap a player behind an unexpected paywall.
+Ensure return travel and purchased-access recovery. A territory graph needs
+stable IDs, entry/exit portals, prerequisite policy (AND/OR as applicable),
+asset manifests, entitlement scope, purchase version and persistent state.
+Future regions may be added without replacing the original game.
+
+Illustrative prior prices only: small district $4.99, major $9.99, large
+$14.99, bundle $24.99. No price or revenue projection has been approved.
+Gross revenue = players * paying conversion * average spending; not a
+forecast, excludes costs/refunds/taxes/fees. Game Builder separate revenue
+through developer licensing/products/asset modules; exact model undecided.
+
+Secure payment architecture research: real price and clear confirmation,
+provider-hosted checkout (Stripe was discussed as one possible option),
+authenticated accounts, server-side verified payment/webhook, idempotent
+entitlement issuance, ownership restoration on devices, handling refunds,
+chargebacks, privacy, taxes and applicable consumer requirements. Do not
+trust client local storage, UI flag or client-reported success. Public static
+HTML/GitHub Pages alone cannot enforce paid access securely. Protected
+asset endpoints and authoritative transitions can limit unauthorized access,
+but once client assets are delivered they cannot be made perfectly uncopyable.
+No payments implemented; real commerce requires dedicated backend and review.
+Paid asset packs can be fetched on demand, reducing initial size and memory;
+performance residency and access permission are separate concerns.
+
+==========================================================================
+11. DISCOVERY ECONOMY, CURRENCY AND CRYPTOGRAPHIC VALUE NETWORK
+==========================================================================
+
+DIRECTOR IDEA: something analogous to crypto mining, but people earn money
+by finding it in the game. Locations are randomized, not identical in every
+session; discoveries have unique hash/identity so the same scarce unit is
+not endlessly found. People might spend it like real money. Later Director
+explicitly proposed investigating something better than blockchain through
+cross-pollination. Neither a cryptocurrency nor a cash-redeemable asset has
+been approved for launch. Names below are working proposals.
+
+Potential "Photon Credits" (PC): useful inside game (trade, repairs, vehicles,
+fuel, equipment, services), potentially earn entry to normally paid areas
+rather than buying power; future player-to-player marketplace if approved.
+Distinguish normal plentiful gameplay credits from globally scarce collectible
+or reward identities if economics warrants. Unique collectible identity can
+be represented separately from fungible spendable balances; no need for
+serial number on every tiny accounting unit unless justified. An individual
+asset may have identity, denomination/type, issue event, discovery history,
+original discoverer, current owner, signature and ownership transitions.
+A hash by itself does not establish ownership, scarcity or prevent duplicate
+claims. Cryptographic signatures and authoritative transaction enforcement
+are needed. A cryptographic identifier alone does not create real value.
+
+Candidate architecture: Moonskai Discovery Engine (challenge generation and
+verification), Moonskai Economy Engine (wallets, prices, NPC/player commerce),
+Moonskai Value Network (authenticated issuance, transfer and integrity).
+Research alternatives to blockchain rather than mandate blockchain. Examine
+banking double-entry ledgers, transactional databases, authenticated data
+structures, digital signatures, append-only Merkle logs (Certificate
+Transparency is an example from internet security), compact inclusion and
+consistency proofs, independent witness/audit checkpoints, fault-tolerant
+replication, provenance, content-addressed storage, compact indexing and
+privacy. Genetics/inheritance and archaeology/provenance were analogies,
+not prescribed implementations. Use reviewed cryptographic primitives;
+never invent encryption or claim unproven security. Establish trust model:
+central authority can be efficient but differs from permissionless consensus
+and censorship resistance. Merkle logs alone do not prevent equivocation,
+false issuance or double spending; require authoritative atomic settlement,
+independent checkpoint verification and operational controls. Verify backup,
+recovery, key rotation, replay protection and integrity across failures.
+
+Candidate transaction flow: validated discovery -> unique issuance/claim
+record -> atomic transfer to wallet -> ownership/balance updates -> signed
+receipt/checkpoint -> verifiable proof/audit. Use immutable issuance IDs,
+versioned rules, uniqueness constraints, idempotent retries, clear audit
+trail, no duplicate issuance on reload/reconnect. Keep secret keys and
+unreleased discovery coordinates/answers off client. Define distinction
+between claim authenticity, authorized issue, present owner, and history.
+
+Economics: controlled global issuance, scarcity tiers, reward budgets, sinks,
+transparent rules, anti-inflation, avoid bot farms, abuse, concentration and
+pay-to-win. Track active players, supply, claims, spend, balances, sinks,
+price stability and distribution. Prior illustrative simulator daily release
+100,000 PC / 10,000 active players = 10 PC average/day; 1,000 PC expansion
+would take 100 days at average, not intended actual balance. No final
+conversion rate, token quantity, price, guaranteed reward or return.
+Closed-loop credit redemption for game content is the suggested initial
+research path. Do not promise external value, cash redemption, investment
+returns or transferability. If real-world convertibility is considered,
+separate legal/financial/security workstream: money transmission, consumer
+protection, taxes, AML/KYC where applicable, gambling, age restrictions,
+funding/solvency and jurisdiction. Obtain qualified counsel/current research.
+Paid access + chance + redeemable prizes is especially risky; avoid payment
+as condition to enter chance-based real-value prize events. No live financial
+system, blockchain replacement or secure global wallet has been implemented.
+
+Research benchmarks: latency/throughput, energy per verified operation,
+bytes per transaction/proof, client storage, fraud/double-claim resistance,
+privacy, recovery, transparency, independent auditing and threat model.
+Compare like-for-like guarantees; do not claim "better than blockchain"
+without evidence specifying what property and architecture were compared.
+
+==========================================================================
+12. PUZZLES, COMPETITIVE DISCOVERIES AND PRIZE ALLOCATION
+==========================================================================
+
+LATEST DIRECTOR ADDITION (at handoff): finding things must not just be the
+person against themselves. Multiple players can compete to solve similar
+problems, and whoever solves it first gets the prize. Preserve this as a
+first-class requirement of the Discovery Engine, not an optional afterthought.
+The game should reward curiosity, knowledge, skill and intelligence as well
+as driving and combat. Solo and multiplayer competitive/cooperative
+mysteries can coexist. The user has explicitly endorsed maps, clues and
+complex problems; competitive first-solver prizes are now explicit.
+
+DISCOVERY TYPES
+  Solo exploration: hidden lockers, safes, buried caches, containers,
+  shipwrecks, machinery, underground rooms, map coordinates and clues.
+  Skill/intellectual challenges: mathematics, geometry, engineering,
+  electronics/circuits, physics, coding/logic, cryptography, navigation,
+  history, archaeology, music/frequencies/rhythm, deduction and puzzles.
+  Multi-stage mysteries: cross-region clues and interactions, long-lived
+  secrets, community collaboration, historical discoverer recognition.
+  Competitive discovery: individual or team participants race for scarce
+  prize; same challenge or equivalent parameterized variants. First valid
+  completion under defined rules wins; not merely first browser button click.
+  Cooperative discovery: team solves complementary clues; share attribution
+  and reward under predeclared allocation. Team mode is proposed, not fixed.
+
+Example chain: maintenance report upstairs -> solve pressure/generator
+configuration in boiler level -> restore terminal -> mathematical or coded
+message reveals coordinates -> travel to docks -> pilot boat to offshore
+facility -> engineering puzzle opens vault -> server validates and awards
+unique asset. This is a design example, not built content. Challenges can
+be multi-level, multi-vehicle and span future regions. Hidden maps and
+clues may be found throughout the world. Integrate physical interaction
+with real problem-solving rather than disconnected quiz screens only.
+
+Possible rarity tiers: common (exploration), uncommon (hidden locations),
+rare (multi-stage), exceptional (advanced intellectual tasks), legendary
+(large mysteries), singular (globally unique first discovery). No fixed
+rarity table, supply or reward value yet. Some mysteries may be designed
+for a community over weeks/months; actual challenge duration not guaranteed.
+Unique historical provenance remains even if a transferable asset changes
+owner. Ordinary repeatable puzzles can remain enjoyable after a unique
+reward has been claimed; mark claimed status and offer non-exclusive
+recognition where appropriate. No endless duplicating scarce prizes.
+
+PROCEDURAL MYSTERY GENERATION
+  Use verified templates, randomized parameters, constrained generation,
+  world references and deterministic answer validators. AI may create
+  narrative or propose challenges but validate solution existence,
+  unambiguous rules, fairness and attainable prerequisites before release.
+  Store challenge template/version, instance seed, rules, required world
+  state, time window, prize identity and eligibility server-side. Different
+  parameters reduce copy/paste answer sharing; published approaches may
+  still help, which can be desirable learning. Do not promise prevention
+  of all cheating or AI assistance. Compare difficulty across variants;
+  no randomly easier assignment for prize races. For some events use the
+  same problem/seed; for others equivalent individualized instances, with
+  verified equivalence and clear rules. Allow legitimate accessibility
+  accommodations and avoid rewarding device speed over intellectual skill.
+
+COMPETITIVE FIRST-SOLVER EVENT — PROPOSED RULES FOR ENGINE RESEARCH
+  1. Create event ID, challenge versions, prize/quantity, eligibility,
+     start/end, completion criteria, ranking/tie/dispute rules; publish
+     clear terms before participation. Prize funding/availability verified.
+  2. Authorized eligible players/teams participate. Use common start or
+     explicitly disclosed asynchronous timing and fair comparison. Decide
+     whether a specific race measures earliest validated submission after
+     global opening or fastest elapsed time; Director's current preference
+     is first solver, so default design is first valid globally accepted
+     solve, unless event rules expressly define a different mode.
+  3. Server issues challenge, records proof-relevant state and verifies
+     solutions or gameplay evidence. Client cannot self-award rewards.
+     Do not reveal all hidden answers or global treasure coordinates in
+     downloadable code. Keep contest-specific secrets server-side.
+  4. Use an authoritative ordering and atomic claim/award transaction:
+     verify event and eligibility, validate answer, acquire unique claim,
+     allocate prize and write ledger together, return signed receipt.
+     Multiple simultaneous valid claims: exactly one winner per singular
+     prize, no duplicates after retry or reconnect. Define equal-time ties,
+     network latency handling, outage/restart and appeal rules beforehand.
+     First packet isn't always first solve; investigate latency-fair rules
+     and clearly explain what server ordering means. Never promise proof of
+     the moment a human mentally solved a problem without evidence.
+  5. Notify competitors that prize was claimed; publish appropriate winner
+     attribution/leaderboard and proof of award without exposing private
+     identities or other players' secrets. Allow post-win puzzle completion
+     if useful; no second issue of singular prize. Team awards follow rules.
+  6. Detect automation, tampering, replay, multi-account farming, leaked
+     answers and collusion using proportionate checks, logs and appeals.
+     Avoid blanket assumptions of guilt or intrusive surveillance. Decide
+     whether tools/AI/cooperation are allowed per event. For intellectual
+     races, verify genuine challenge completion rather than claiming that
+     browser behavior proves unaided human reasoning. Separate categories
+     if desired (human-only with practical limits; tool-assisted; team).
+  7. Test concurrent claims, retries, duplicate messages, network delays,
+     disconnects, server failover, wrong answers, expired events, canceled
+     events, fairness of generated variants, reset and persistent ownership.
+
+Competition can take several forms: a global live puzzle race, a treasure
+hunt where explorers race to locate a unique object, separate instances with
+similar problems and one global prize, team investigation, or a timed league.
+This creates actual competition between players even if they are not visible
+in the same world instance. A synchronized multiplayer scene is not required
+for a shared authoritative discovery event, but an online backend is.
+Keep regular free gameplay rewarding; don't force players to race for every
+ordinary item. Winning should have meaning, not become gambling-like pressure.
+Do not add paid entry, real-money prize or randomized cash rewards without
+separate legal and commercial approval. If expansion prerequisites affect
+eligibility, disclose them; prefer fair free competitive access or segregated
+non-cash categories until reviewed. No actual competitive discovery service,
+reward ledger, puzzle generator or prize allocation has been built yet.
+
+==========================================================================
+13. MULTIPLAYER, TRUST, ABUSE RESISTANCE AND COMMERCIAL SAFEGUARDS
+==========================================================================
+
+The original game is a client-side player-vs-AI arena, not yet multiplayer.
+Competition among players, global scarcity, trade and paid territories all
+require authenticated backend services. Separate a secure authoritative
+state/validation layer from responsive client prediction/rendering. Research
+server authority, reconciliation, replication, regional latency, storage,
+resilience, moderation, identity privacy, age-appropriate design and
+operational costs. Avoid storing sensitive payment details directly.
+Local single-player mode should still be enjoyable. If offline mode is
+supported, offline discoveries cannot automatically mint globally scarce
+verified currency; define eligible offline state and reconciliation policy.
+No client trust for wallet balance, region entitlement or claimed reward.
+Never hide a real purchase behind ordinary in-game action; show price and
+confirmation, restore ownership, provide clear receipts and support.
+
+Community goal: create an original world that players voluntarily recommend,
+share discoveries from, and return to. Regular improvements, tournaments,
+community puzzle-solving, suggested content, transparent rules and fair
+competition may help. Success/following is not guaranteed; do not overclaim
+market position. Commercial engine success requires documentation, stable
+APIs, reproducible demos, developer tooling, quality assets, predictable
+licensing and support as well as graphics performance. Use measured evidence.
+
+==========================================================================
+14. SEQUENCING, QUALIFICATION AND NEXT-SESSION ACTIONS
+==========================================================================
+
+Immediate next-session work, in order (adapt to newer user evidence):
+  1. Establish actual installed state of index.html. Latest evidence was
+     CP2.8.1. Determine whether CP2.8.2 candidate has been applied. If user
+     supplies current output, read it, do not ask redundant questions.
+  2. Audit CP2.8.2 literal source and dependencies. If not installed, use
+     exact prior patch if recoverable and qualify, or make a separately
+     identified corrected candidate against verified current source. Avoid
+     duplicating existing code. Fix proven blockers. Verify browser launch,
+     actual architecture and NPC behavior, including mobile.
+  3. Prioritize reported rear emitter/self-trapping defect and colored neon
+     rail placement (provisional CP2.8.3). Reuse current trail engine; inspect
+     exact visual/logical emission, collision and turn paths. Tests section 04.
+     This correction may be batched with compatible CP2.8.2 fixes if evidence
+     and sequential reviews support it. No arbitrary edits just for roadmap.
+  4. Gantry crane and three-level factory, service elevator, offices and
+     basement utilities (provisional CP2.8.4). Design floor-aware world and
+     collision identities first; use this facility to prove residency and
+     persistent transitions. Meaningful construction packages, no needless
+     tiny increments. Keep game playable at every released checkpoint.
+  5. Shared environment templates and alternative arena themes (CP2.9
+     proposal); separate rules/props/textures from structural layout.
+  6. Scale vehicle/NPC/character engine (CP3 family proposal), expand
+     independent vehicle identity, ground vehicles, AI and interactions.
+  7. Open north gate to waterfront industrial park once exterior, boundaries
+     and transitions are ready. Add roads, docks, water/marine engine.
+  8. Parallel research/workstreams (when authorized): audio asset collection
+     and original synthesis, memory/performance experiments, modular engine
+     contracts and Game Builder, territory graph/entitlements, discovery
+     challenge design, multiplayer and value network research. Do not lose
+     these ideas; do not build all infrastructure before game is playable.
+  9. Future capabilities: combat, damage/destruction, multilevel road city,
+     traffic, factions, emergent missions, more regions, commerce, fair
+     competitive mysteries. Stage actual payments and global rewards only
+     after appropriate backend, tests, legal and product approvals.
+
+Roadmap numbers after CP2.8.2 are proposals, not locked names or schedules.
+Older roadmap in appendix is historical; retain its valuable requirements
+(e.g. camera response, snap-turn effects, environmental collision, AI,
+vertical roads, performance and visual quality) without obeying obsolete
+sequence when Director gives new priorities.
+
+QUALIFICATION CHECKPOINT POLICY
+  SD: user-approved requirements and evidence-based architecture first.
+  HD: exact verified-source construction, no invented installation claims.
+  JD: real independent checks of literal implementation and risk; block if
+      exact syntax, logic, integration, geometry or intended behavior fails.
+  QC: source hash/diff, functional tests, browser console/runtime, visual
+      correctness, desktop/mobile responsiveness, profiling and regression.
+  Distinguish static inspection, computed fixture, simulated behavior,
+  screenshot, recording, explicit user report and actual runtime test.
+  Do not mark all gates PASS merely because a candidate has been issued.
+  For the handoff itself: prior deployed checkpoint rechecked in supplied
+  terminal logs; CP2.8.2 not confirmed installed; no new source qualification.
+
+==========================================================================
+15. EVIDENCE INDEX AND CONTINUITY STATUS
+==========================================================================
+
+The following are existing conversation uploads, not necessarily attached
+in a new session. Retrieve exact source before source-specific modifications.
+Filenames with UTC timestamps can differ from local session date.
+
+PHOTON_RACER_Master_Development_Handoff_2026-12-08.txt
+  Prior detailed manual, preserved below as historical appendix.
+Pasted text(20261210-033823).txt
+  CP2.8 pre-construction source inventory, numbered source 3411-line baseline
+  and complete image inventory; CP2.7 deployed checkpoint. Not active ranges.
+Pasted text(20261210-044226).txt
+  Includes baseline inspection, CP2.8.1 installed-source verification and
+  successful GitHub push to 03341ae. Tail confirms source hash and exact
+  tracked file scope. This is authoritative evidence of deployment.
+Screen_Recording_20261209_235319_Chrome.mp4
+  User mobile gameplay recording of Photon City. Prior assistant reviewed
+  it in chat; this handoff did not independently replay/retest it. Recover
+  actual video if detailed timestamps/observations are needed.
+image(20261210-051251).png
+  Walker map screenshot; four-sector map visible, personal HUD. User then
+  reported trails off, was instructed to enable G/TRAIL OFF/ON, confirmed work.
+Pasted text(20261210-053043).txt
+  Latest CP2.8.2 pre-installation baseline, 3768/114946, 03341ae, hash above;
+  exact factory window 1740–1915, city window 3425–3665 and asset inventories.
+  No CP2.8.2 post-installation evidence in that transcript.
+Last CP2.8.2 assistant response
+  Four exact Paste-to-Lines code blocks, source inspection command, tests.
+  Retrieve literal patch if not installed; do not reconstruct from historical
+  ranges alone. Subsequent discussion added defect report and all roadmap
+  ideas recorded in sections 04–13, culminating in competitive discoveries.
+
+FINAL HANDOFF STATUS
+  Known deployed build: CP2.8.1, 03341ae.
+  Candidate issued: CP2.8.2 environmental detail + maintenance worker + rover.
+  Installation and functional qualification of CP2.8.2: UNCONFIRMED.
+  Blocking reported defects: rear trail emission/self-trapping and neon
+  rail location (user-directed correction). Further audits as above.
+  No confirmed implementation of three floors, cranes, elevator, watercraft,
+  streaming, commercial builder, payments, global economy or puzzle races.
+  Competitive first-valid-solver prizes are a new Director requirement;
+  exact event mechanics/financial model remain proposals for later research.
+  The next session should continue the actual project using verified source,
+  keeping all broader goals alive without mistaking them for completed work.
+
+Tradition is a resource, not a restriction. Innovation is a means, not an
+objective. Superior results are the objective.
+Preserve what works. Challenge conventional limitations. Innovate with
+purpose. Verify everything.
+
+END OF CURRENT DECEMBER 10 HANDOFF
+
+==========================================================================
+APPENDIX A — HISTORICAL DECEMBER 8 MANUAL (VERBATIM)
+==========================================================================
+The following original manual is included to preserve prior engineering
+history, detailed earlier decisions, asset references and old qualification
+requirements. Its CP2.7 checkpoint, historical source ranges and next actions
+are SUPERSEDED by the current portion above. Do not apply historical patches
+or treat older pending flags as current. Historical claims remain historical.
+
+MOONSKAI LABS L.L.C.
+PHOTON RACER — MASTER DEVELOPMENT HANDOFF MANUAL
+December 8, 2026 (Eastern Time)
+Project director: Scott Russo
+Continuity checkpoint: CP2.7 environmental proving ground, candidate issued
+======================================================================
+
+1. START HERE — INSTRUCTIONS FOR THE NEXT AI SESSION
+
+This is an active software engineering project, not an exploratory concept
+exercise. Read this entire handoff before proposing any changes. Read the
+latest relevant transcript and current source evidence in chronological
+order. Scott is the project director and controls design decisions.
+
+The game has a working, user-qualified hybrid driving system. The immediate
+workstream is the integration of the existing environmental image library
+into the Dynamics Test Arena. A nine-patch CP2.7 construction candidate was
+issued immediately before this handoff. No installation result for that
+candidate had been received at the handoff cutoff. Do not assume it has
+been installed, and do not reinstall it blindly. If Scott provides newer
+source evidence or test results, those supersede this checkpoint.
+
+The goal is to keep developing the game, not spend repeated sessions on
+planning or re-creating functioning components. Preserve the qualified
+Classic Arena and hybrid driving capabilities. Build larger coherent
+packages where dependencies permit, with independent review and clear
+acceptance criteria. The arena is our laboratory for systems that will
+ultimately become the actual city game.
+
+2. MANDATORY ENGINEERING PROTOCOL
+
+Use SD -> HD -> JD -> QC, sequentially, on every engineering task.
+
+SD (Super Developer): independently establish the requirements, existing
+architecture, scope, constraints, proposed approach and acceptance criteria
+BEFORE implementation. Do not casually replace working systems or change
+user-approved behavior. Resolve workstream changes explicitly.
+
+HD (Head Developer): implement only the approved approach, from actual
+verified source and dependency evidence. Construction must be substantive.
+No imaginary APIs, assumed variables, invented source ranges or speculative
+claims. Reuse functioning components and existing assets.
+
+JD (Junior Developer): independently and adversarially review the actual
+literal deliverable, source boundaries, syntax, logic, state transitions,
+regression risk, numerical correctness and integration. Reject defective
+work. Do not award PASS just because HD says the work is complete.
+
+QC (Quality Control): verify installation and behavior, including syntax,
+source identity, browser operation, visuals, controls, performance, and
+regression tests as applicable. QC can block progression. A syntax check
+is not a gameplay test. A screenshot is not evidence of every behavior.
+Distinguish user-reported acceptance, simulated tests, actual execution and
+independently witnessed rendering. Never invent test counts or claim tests
+were run unless they were actually run and their results are available.
+
+Default editing workflow: Paste-to-Lines. Scott applies source changes.
+Give the actual filename, exact inclusive line ranges, and explicit
+REPLACE / PASTE ABOVE / PASTE BELOW / DELETE instructions. Multiple edits
+must be in strictly descending numeric order against one verified baseline.
+Include complete syntactic boundaries and only the new code to paste. For
+DELETE, give the exact range and no replacement code. Do not mix old code
+and replacement code. Do not ask Scott to find approximate code by eye.
+
+Scott runs Git Bash himself. Git Bash is normally read-only for inspection
+and post-installation verification. Do not issue source-writing shell
+commands unless he authorizes mutation. For a fresh uploaded complete source,
+he has asked that it be inspected directly first rather than making him run
+redundant Git Bash discovery; otherwise obtain current source evidence before
+assigning line numbers. Never use old source ranges after the file changes.
+Use set -e and set -o pipefail where appropriate for verification, and ensure
+an error cannot be followed by a misleading PASS banner.
+
+Record wc -lc and sha256sum, and verify actual nearby source boundaries. wc -l
+counts newline characters; the final numbered HTML line can be one greater
+when there is no final newline. This is not by itself a source discrepancy.
+Use browser testing; do not introduce a local npm installation or development
+server by default. Scott is on Windows using Git Bash and tests the PWA in
+his browser and on mobile. Keep source edits in chat unless he requests
+files. This downloadable manual is explicitly requested.
+
+Report all four gate statuses each engineering turn and identify pending
+checks, assumptions, limitations and decisions taken without explicit user
+instruction. Do not conceal a blocker. End engineering turns with:
+
+Tradition is a resource, not a restriction. Innovation is a means, not an
+objective. Superior results are the objective.
+
+Preserve what works. Challenge conventional limitations. Innovate with
+purpose. Verify everything.
+
+3. PROJECT LOCATION AND AUTHORITATIVE BASELINE
+
+Working file: index.html (NOT index(2).html, index(3).html or index(4).html).
+Project directory in Git Bash:
+~/OneDrive/Desktop/MOONSKAI LABS FOLDERS AND FILES/ALL APPS/READY WORKING APPS/PHOTON RACER PWA
+Branch shown by terminal: main.
+
+Application: single-document HTML/CSS/JavaScript PWA using Three.js (0.160
+in the earlier source). Do not assume current library version without
+checking the source if it becomes material. Keep the existing PWA packaging
+and audio lifecycle intact. Older uploaded index variants are historical
+reference files, not the current installed authority.
+
+Latest user-verified baseline BEFORE CP2.7:
+    wc -lc: 3214 83403 index.html
+    SHA-256:
+    fb7ad5e0df60fe782ce08eb298b6305dce571cab5b967d08099e4de09e812e84
+
+The December 8 environmental inspection confirmed that same identity.
+The preceding CP2 corrective verification established that the obsolete
+keyboard handler was removed and inline JavaScript syntax passed. Scott
+then submitted all sixteen CP2 gameplay checks as PASS. A screenshot showed
+the third-person vehicle, new snap controls, and radar with curved paths
+and right-angle turns. CP2.1-2.3 are user-functionally qualified. No complete
+independent browser execution is established by this handoff.
+
+4. DEVELOPMENT HISTORY AND WHAT WORKS
+
+Original game: neon grid arena, two competing futuristic vehicles, player
+cyan and opponent magenta. Trap the opponent with energy barriers, avoid
+collisions and arena edges, first to three wins. The original vehicle shape
+looked like an odd sideways cone; both player and opponent were redesigned
+into sculpted futuristic anti-gravity racers. HUD redesigned to a modern
+instrument-panel look. Cyan/magenta elements refined. Audio is synthesized
+through Web Audio; a prior serious defect allowed the motor sound to
+continue after the game was closed on a phone. Audio lifecycle work added
+shutdown/recovery around visibilitychange, pagehide, pageshow and input.
+Preserve that behavior; an in-game motor mute switch was not the requested
+solution. Normal motor audio should play during gameplay and stop on exit.
+
+CP1 — World and presentation foundations:
+- World registry, Classic environment, shared frame scheduler and mode
+  registry. Performance diagnostics measure simulation/render/radar time.
+- First-person cockpit and third-person chase view, switchable with V and
+  VIEW controls; correct vehicle forward orientation (-Z model axis).
+- Round-owned GPU resource cleanup and shared rendering architecture.
+- Source checkpoint: 2869 newline count, 72847 bytes;
+  e081c12a9ece8e0f56d6ac9791f3ccdfd2f9670aee5ce6021b7fe6445a360dee.
+
+CP1.1 — Lighting and initial visual improvements:
+- PMREM reflection environment and revised vehicle materials, shader
+  propulsion exhaust, chase camera changes, improved wall presentation.
+- Source checkpoint: 2974 newline count, 76333 bytes;
+  dd06e1a39fed4a3312a4b4a0a687e9c237cea0ac0a168613986d2dd5eb69fdd1.
+- Some vehicle surfaces appeared washed out and segmented translucent
+  wall boxes remained visually objectionable. Visual polish is ongoing.
+
+CP1.2 — Dual energy trail engine:
+- Replaced thick rectangular trail blocks with thin vertical ribbons.
+  Current nominal half-width 0.08, height 2.0; logical collision and mesh
+  have related dimensions. A thin top strip provides a visible edge.
+- Dark cyan/magenta permanent trails, lighter cyan/magenta temporary trails.
+  Temporary segments last 8 simulation seconds and fade over their last 3.
+  Permanent segments remain until round reset. T and TRAIL button toggle
+  player trail mode. AI initially alternates modes every 5 simulation
+  seconds as a test behavior, not an advanced tactical AI design.
+- Trail lifecycle, opacity, collision, AI look-ahead and radar use the same
+  simulation clock. Paused/round-over time does not advance that clock.
+  Expired segments are removed and their geometries disposed; shared
+  materials remain. Trail creation/flush anchors turns and mode changes.
+- A previous installation had orphaned cleanup code and incorrect clock
+  placement. Corrected and source verified. Current prior checkpoint:
+  3068 newline count, 79189 bytes;
+  ff9cb6c0b5ec6aaca578b0a7ec5b82deccf4189c4f473d40407f986a1a6236f2.
+- Do not treat a prior assistant claim about a 12/12 CP1.2 checklist or
+  independent video analysis as separately evidenced if not available.
+  Subsequent explicit CP2 user results confirm trail types and collisions.
+
+CP2.1-2.3 — Hybrid steering, propulsion and banking:
+- Both Classic and Dynamics Test Arena use one simulation/collision engine.
+  Classic preserves instantaneous 90-degree turns. Dynamics combines
+  continuous steering and exact instantaneous 90-degree snap-turns.
+- Scott specifically wants the AUToman/Autocar right-angle turn feel as
+  part of the game's identity, including in future city gameplay. Do NOT
+  restrict snap-turns to Classic, smooth them into ordinary curves, or
+  impose a mandatory speed reduction. Conventional physics is not the goal.
+- Dynamics steering rate 2.1 radians/s, max visual bank 0.22 radians;
+  progressive boost multiplier from 1.0 to 1.8, nominal rise 2.4/s and
+  fall 3.2/s. These are initial tunable parameters, not immutable physics.
+- Exact rot90(v,dir) = (-dir*v.z, 0, dir*v.x), supports arbitrary headings.
+  Trail flush precedes turns; continuous steering flushes at its direction
+  changes. Logical path is authoritative, visual banking is separate.
+- Keyboard input consolidated, with pointer capture and release/cancel
+  handling for mobile. Clear held input on pause, blur and page lifecycle.
+- Dynamics mode shares classic world geometry at this checkpoint. AI still
+  uses keep/left/right snap-turn candidates, not continuous steering.
+- Duplicate obsolete keyboard listener remained after original patching;
+  removed lines 3210-3216 at the prior 3221-newline baseline. Corrected
+  source verified at the 3214-newline baseline in section 3.
+
+User explicitly confirmed all sixteen CP2 tests:
+  1. Game launches normally.
+  2. Classic Arena retains original controls.
+  3. Dynamics Test Arena selectable.
+  4. A/D produces fluid steering.
+  5. Q/E produces instantaneous 90-degree turns.
+  6. Snap-turns work from diagonal headings.
+  7. Vehicle banks during fluid steering.
+  8. Vehicle levels out when steering stops.
+  9. Boost accelerates progressively.
+ 10. Boost decelerates progressively.
+ 11. Curved trails follow the vehicle.
+ 12. Snap-turn trails have sharp corners.
+ 13. Temporary and permanent trails work.
+ 14. Trail collisions work correctly.
+ 15. Both camera perspectives work.
+ 16. On-screen controls work correctly.
+
+5. CURRENT CONTROLS AND GAMEPLAY
+
+Action                   Classic Arena           Dynamics Test Arena
+A/D, left/right arrows   Instant 90-degree       Hold for fluid steering
+Q/E                      Not required            Instant 90-degree snap
+On-screen LEFT/RIGHT     Snap-turn               Hold to steer
+On-screen SNAP buttons   Hidden                  Instant 90-degree snap
+SHIFT / BOOST            Immediate boost         Progressive boost
+T / TRAIL                Trail type toggle       Trail type toggle
+V / VIEW                 Camera switch           Camera switch
+Pause, resume, restart and fullscreen controls remain present.
+Press BOOST/SHIFT to begin a round; original round scoring is retained.
+
+Keep the ability to use both turning capabilities during one drive in the
+city. Preserve the precise directional movement and sharp energy-trail
+corner on snap-turns. Future camera effects may convey force but must not
+change the actual simulation trajectory or collision result.
+
+6. IMMEDIATE WORKSTREAM — CP2.7 ENVIRONMENTAL PROVING GROUND
+
+Scott proposed testing the existing environmental images by adding obstacles
+inside the arena rather than waiting for the whole city. This is approved.
+The new workstream was moved ahead of remaining CP2.4/2.5 visual effects.
+Use actual 3D structures and geometry with textures, not merely floating
+pictures masquerading as a 3D city. Flat decals and image overlays are
+appropriate where their purpose warrants them. The initial implementation
+is a qualification environment, not final city-quality modeling.
+
+Latest source inspection (before CP2.7):
+- 1476-1505 worldManager closure; active world mounted once, no teardown.
+- 1507-1533 classic world builder, half=60, y=0, grid and border.
+- 1535 const ARENA=worldManager.mount('classic').
+- 2214-2231 beginGameOnce(), mounts selected world at 2220.
+- 2652-2654 sweptHitsAnyWall, trail-only collision helper.
+- 2657-2703 aiThink, three heading candidates with predictive checks.
+- 2718-2739 willHitSoon and freeDistance, look-ahead in 1-unit steps.
+- 2884-2931 drawRadar, world-to-radar WX/WZ functions at 2899-2900.
+- 2934-2957 startRound; spawn positions (-20,0,0) and (20,0,0).
+- 2960-3059 shared updateClassic; player collision at 3002, AI at 3012.
+- 3062-3077 modeRegistry; both modes worldId:'classic'. Dynamics is
+  the entry at 3070-3076.
+These are HISTORICAL PRE-CP2.7 lines. Never use them against a later baseline.
+
+Candidate design: extend the existing world manager with registerLayer,
+mountLayer and a read-only obstacles getter. Mount industrial-test only for
+Dynamics mode. Keep Classic grid and bounds intact. Do not attempt a world
+transition without teardown; both modes use the existing mounted world.
+An environment layer group owns the objects and static obstacle definitions.
+Repeated mount of the same layer should return existing obstacles.
+No general unload/remount system is implemented in this candidate.
+
+Candidate construction:
+- One asphalt ground plane below the grid, repeated texture.
+- Two concrete barriers at (x,z)=(-32,-14),(32,14); size 5.2 x 2.2 x 1.6.
+- Four crates at (-9,23),(-20,23),(9,-23),(20,-23); 3.5 x 2.25 x 2.5.
+- Four bollards at (+/-14,+/-12); 0.9 x 1.55 x 0.9 with emissive caps.
+- Two industrial walls at (-32,34),(32,-34); 6.4 x 4.8 x 1.2.
+- Two lane markings and two arrows as transparent ground overlays.
+- Twelve axis-aligned static obstacle footprints shared by player, AI and
+  radar. Initial clearance 1.0 world unit; this is approximate and must be
+  refined against the vehicle hull later. Obstacle collisions are separate
+  from trail spawn immunity. Segment-versus-expanded-AABB slab test checks
+  entire movement segment, preventing tunneling through those footprints.
+- AI look-ahead functions include physical obstacle checks, not just trails.
+  Current AI remains a snap-turn heuristic; no guarantee of perfect avoidance.
+- Radar draws obstacles amber; actual displayed footprints exclude padding.
+- TextureLoader, cache keyed by path/repeat, sRGB color maps, anisotropy,
+  material fallbacks, cutout overlays hidden until successful load. Console
+  '[Photon assets] READY' or 'FAILED' per path. Failed images must not remove
+  collision geometry. No assumption that every image is tileable or a
+  suitable UV map. Examine actual appearance and improve modeling.
+- Keep existing round lifecycle, scoring, camera and control mechanisms.
+
+Nine patches already issued, in descending order against the verified
+3214-newline baseline. The complete literal code is in the preceding
+session's CP2.7 construction response. Retrieve that response if needed;
+do not reconstruct its exact literals from this summary alone.
+  1. PASTE BELOW 3072: layerId:'industrial-test', in Dynamics registry.
+  2. REPLACE 3012: AI collision OR sweptHitsObstacle(prevA,nextA).
+  3. REPLACE 3002: player collision OR sweptHitsObstacle(prevP,nextP).
+  4. PASTE BELOW 2900: amber obstacle radar rectangles.
+  5. REPLACE 2718-2739: AI look-ahead with physical obstacle checks.
+  6. PASTE BELOW 2654: segmentHitsObstacle and sweptHitsObstacle.
+  7. PASTE BELOW 2220: mount selected layer if present.
+  8. PASTE BELOW 1535: industrial-test environment layer builder.
+  9. REPLACE 1504: extend worldManager API with layer registry/getter.
+
+STATUS AT CUTOFF: candidate issued; installation not evidenced. The prior
+response reported 20/20 isolated test groups and affected-section syntax
+checking; no independent test log accompanies this handoff. Treat those
+as prior reported results, not newly reproduced evidence. Full installed
+source verification, actual image rendering, and gameplay qualification
+are outstanding. The previous response was cut off while writing the
+handoff; this file completes the continuity manual.
+
+7. CP2.7 ASSET PATHS AND VERIFIED FILE METADATA
+
+The latest Git Bash inspection verified these nine paths exist in the
+project. These are the paths referenced by the pending environment code.
+
+images/01_materials/asphalt_wet.png                  348 x 529 RGB
+images/01_materials/concrete_slab.png                 348 x 529 RGB
+images/01_materials/rusted_steel_plate.png            348 x 529 RGB
+images/06_props/concrete_road_barrier.png             525 x 226 RGBA
+images/06_props/cargo_crate.png                       350 x 225 RGBA
+images/06_props/illuminated_bollard.png                128 x 256 RGBA
+images/02_facades/mechanical_wall_pipes.png           346 x 527 RGB
+images/05_road_markings/lines/white_solid.png          833 x 26 RGBA
+images/05_road_markings/arrows/turn_left.png           106 x 116 RGBA
+
+RGB/RGBA and dimensions are file metadata, not proof of successful texture
+loading, meaningful alpha, repeatability, correct UVs or artistic quality.
+Inspect the actual browser output. The initial rectangular blocks and
+front/back image overlays are test geometry; improve the silhouettes,
+materials and UV layout as required. Do not mistake a perspective-rendered
+prop image for a proper texture atlas or a finished 3D model.
+
+Available asset archives checked during handoff creation:
+  Photon_Racer_Asset_Library_01.zip            47 PNG entries
+  Photon_Racer_Modular_Assets_02.zip           216 PNG entries
+  Photon_Racer_Modular_Assets_03.zip           242 PNG entries
+  Photon_Racer_Modular_Assets_04.zip           262 PNG entries
+  Photon_Racer_Modular_Assets_05.zip            12 PNG entries
+  Photon_Racer_Modular_Assets_09.zip            30 PNG entries
+  Photon_Racer_Modular_Assets_10.zip            48 PNG entries
+  Total                                    857 PNG entries
+
+These counts were obtained by examining ZIP member names. They are archive
+entry counts, not deduplicated asset counts, unique original artwork counts
+or proof that every file is installed in Scott's project. Earlier reported
+counts differ because they may use different counting scopes. Use current
+installed inventory when determining actual availability. Asset packages
+are already produced; Scott said enough assets for now. Focus on integration
+rather than generating additional large batches before establishing how
+existing assets perform. No need to regenerate the library.
+
+Installed directory structure observed in the prior Git Bash inventory:
+  images/01_materials/       architectural panels, roads, Emerald City
+  images/02_facades/         industrial, storefronts, upper city
+  images/03_decals/          damage, graffiti, warnings, weathering
+  images/04_signage/         factions, districts, navigation, services,
+                             hazards, terminals, holographic displays
+  images/05_road_markings/   arrows, corners, lines, parking, traffic,
+                             surface patches, emerald lighting
+  images/06_props/           barriers, cargo, interiors, utilities,
+                             street equipment and transit/services
+  images/07_character_references/  Establishment and rogue characters
+  images/08_modular_parts/   awnings, columns, infrastructure, lighting,
+                             structures, trim, utilities
+  images/09_vehicle_references/  vehicle references and wrecks
+  images/10_environment/    sky and skylines
+  images/11_effects/        energy and explosions
+Later PBR and VFX archive packages may have additional paths. Verify their
+installed filenames and contents before referencing them in code.
+
+8. NEXT SESSION ACTIONS — DO THESE IN THIS ORDER
+
+A. Establish whether the nine CP2.7 patches were installed. If Scott has
+   already provided a new Git Bash output, inspect that output rather than
+   requiring him to repeat it. If a current complete source was uploaded,
+   inspect it directly first. Otherwise request a targeted read-only check.
+   Do not issue additional line-based changes while installation is in
+   progress. Do not repeat the entire nine-patch set without verification.
+
+B. Verify installed source. Check the latest identity, worldManager API,
+   layer registration, Dynamics-only mode selection, beginGameOnce mount,
+   exact placement of player/AI collision integration, AI look-ahead,
+   radar drawing and asset paths. One sweptHitsObstacle definition and four
+   call sites (two actual movement and two look-ahead) are expected for the
+   issued candidate. Verify syntax of the entire inline script. Confirm
+   that source matches the candidate in the relevant regions, not just
+   the presence of function names. A grep marker is not proof of correct
+   placement; CP1.2 and CP2 both had misplaced or surviving legacy code.
+
+C. Browser qualification. Use the actual application with its images in
+   the project. Check DevTools Console and Network for failed images,
+   shader/runtime errors and stale PWA caching if symptoms suggest it.
+   Browser texture loading may depend on origin and packaging. Do not
+   assume that a successful file existence check ensures image decoding or
+   loading. Establish the runtime cause before proposing changes.
+
+D. Obtain screenshots/recordings of the actual arena with obstacles. Check
+   materials close up and from multiple angles, including first- and third-
+   person. Scott wants the real implementation and real renders, not AI
+   concept pictures presented as if they were screenshots. Generated visual
+   concepts may inform design if explicitly requested but never substitute
+   for working game evidence. Evaluate scale and readability of objects,
+   edge seams, black/transparent backgrounds, texture stretch, repeating
+   floor pattern, lighting, vehicle visibility and HUD usability.
+
+E. Resolve defects with targeted descending Paste-to-Lines changes using
+   the newly verified source. Recheck affected behaviors. Do not replace
+   Classic systems or abandon the single shared simulation to bypass a bug.
+
+F. Once CP2.7 is qualified, proceed with next meaningful construction.
+   Environmental test arena can evolve into a small city block, with
+   streets, corners, alleys and structures. Implement reusable components
+   rather than temporary geometry that must all be thrown away. Continue
+   camera and snap effects with a meaningful scene around the vehicles.
+
+CP2.7 BROWSER ACCEPTANCE CHECKLIST (all pending at this cutoff):
+[ ] Classic Arena keeps its original grid without obstacles.
+[ ] Dynamics Test Arena starts normally.
+[ ] Asphalt texture displays beneath the grid.
+[ ] Concrete barriers render correctly.
+[ ] Cargo crates render correctly.
+[ ] Bollards render with illuminated caps.
+[ ] Industrial wall images display correctly.
+[ ] Road markings display correctly.
+[ ] Player collides with solid obstacles.
+[ ] Boosted vehicles cannot pass through obstacle footprints.
+[ ] AI attempts to avoid environmental obstacles.
+[ ] Radar shows obstacle locations in amber.
+[ ] Round reset preserves objects without duplicate mounting.
+[ ] Hybrid steering and snap-turns remain functional.
+[ ] Permanent and temporary trails remain functional.
+[ ] Rendering performance remains acceptable; obtain measurements where
+    possible with the existing diagnostics rather than estimate FPS.
+
+Additional engineering checks recommended before city expansion:
+- Collision clearance vs actual ship silhouette; ensure no invisible or
+  unnecessarily oversized barriers. Define explicit collision policy for
+  corners, height, overhangs, and objects with alpha transparency.
+- Keep the spawn corridor clear and guarantee viable steering room after
+  respawn. Verify vehicle crashes and scoring remain correct.
+- Texture/material resource ownership and proper teardown before supporting
+  live transitions between worlds. Avoid leaking GPU resources.
+- AI avoidance policy is currently heuristic and may still crash. Distinguish
+  obstacle sensing from reliable navigation/planning.
+- Continuous steering can create a trail segment per update, so mesh counts
+  and collision cost can rise quickly. Measure before increasing actor count.
+- Existing trail collision helpers scan lists and can allocate provisional
+  segments. Consider spatial indexing, pooled/merged buffers and bounded
+  lifetime management only when supported by measured need and correctness.
+
+9. LONG-TERM PRODUCT VISION — NOT JUST AN ARENA RACER
+
+Photon Racer is evolving into a serious futuristic urban action game, with
+an open-world, post-apocalyptic, gritty and immersive aesthetic. The original
+arena remains a playable mode, but the city is the major expansion objective.
+
+The user wants a visually convincing environment. Think futuristic
+anti-gravity racers, sharply detailed industrial infrastructure, atmospheric
+lighting, varied streets and layered architecture, not a retro low-effort
+flat-shaded city or endless neon grid. Use the asset library to create
+architectural variety and surface detail. Realistic graphics and fantastic
+vehicle behavior are compatible. Visual excellence is a core design goal,
+not something to postpone indefinitely. Balance quality with practical
+browser/mobile performance and independently verified measurements.
+
+City/world design:
+- Large multilevel city with elevated expressways and roads, underground
+  passages, alleys, industrial and commercial districts, parking structures
+  and ramps between levels. Future terrain and vehicle support must handle
+  elevation correctly, not just an X/Z plane. Do not build separate physical
+  rules for each district unnecessarily.
+- Emerald City: a green-lit subterranean district inspired by Chicago's
+  multi-level Wacker Drive environment, with distinctive lighting and
+  service tunnels. Use the existing green materials and signs when suitable.
+- Post-apocalyptic atmosphere: weathering, damage, wrecks, industrial decay,
+  improvised infrastructure and functioning parts of the Establishment's
+  city. Gritty, Mad Max-like energy with futuristic technology. These are
+  aesthetic references, not instructions to copy copyrighted assets.
+- Integrate interactive shops, repair, upgrades and social spaces over time.
+  Faction and district identity should emerge through architecture, signage,
+  characters, behaviors and atmosphere, not just labels.
+
+Game design and autonomous world:
+- Player is a rogue operating against the Establishment. Include friendly
+  characters, civilians, merchants and opportunistic raiders/scavengers,
+  in addition to hostile Establishment forces. Not every actor is an enemy.
+- Avoid reducing the game to compulsory missions or a sequence of scripted
+  racing encounters. Independent AI actors should have their own goals,
+  relationships and behaviors; interesting encounters can arise organically.
+  Planned systems must distinguish emergent behavior from scripted events.
+- Multiple AI vehicles, environmental awareness, pursuit/evasion, threat
+  and navigation behavior, team/faction interactions and future on-foot
+  characters. Build scalable entity abstractions rather than duplicating
+  one player/one opponent code for every actor.
+- Weapons should interact with the environment and energy trails. Explore
+  firing at or disrupting trails, damage, collision consequences and
+  destruction. Exact weapon rules, trail interactions and balance still
+  require design and qualification; do not claim they already exist.
+- Permanent and temporary trail capabilities should remain meaningful in
+  the expanded world. Future combat, actor interactions and city geometry
+  should respect their simulation semantics.
+
+Vehicle and character design:
+- First- and third-person views; expand camera presentation, cockpit
+  response, smooth follow where appropriate and instantaneous turn feel.
+- Fluid steering and Automan-like snap-turns must coexist during one drive.
+  AI vehicles should eventually use both where appropriate. Consider
+  advanced evasive maneuvers later, but do not invent a required design.
+- Vehicle dynamics should support slopes, ramps, different elevations,
+  propulsion, speed control, acceleration/braking, impact and future
+  variants/upgrades. Visual banking/pitch/camera must not corrupt the
+  authoritative movement path.
+- Reusable modular character models with consistent skeletons and
+  animations, interchangeable faces/clothing/gear and texture variants.
+  Avoid treating generated character reference images as finished rigged
+  3D models. Build reusable actor geometry, materials, animation and
+  behavioral systems. This is planned future work, not an installed feature.
+
+Rendering and architecture:
+- Existing Three.js/WebGL implementation is the qualified foundation.
+  Investigate WebGPU and WebGL tradeoffs with actual evidence. Do not
+  rewrite the engine merely because another API is newer. Evaluate visual
+  fidelity, compatibility, performance, resource limits and development
+  complexity. Progressive enhancement may be preferable if warranted.
+- Reuse material assets, PBR maps, facades, props and decals intelligently.
+  Determine whether assets are usable directly or require conversion,
+  UV work or modeling. Distinguish base color, roughness, metalness,
+  normal and emissive maps; correct color spaces. Do not assume the PBR
+  archive's filenames or map suitability without inspection.
+- Develop scalable environmental geometry, spatial collision data,
+  terrain surfaces, asset caching, LOD, instancing, culling and streaming
+  when appropriate. Resource ownership and lifecycle must be explicit.
+- Preserve reusable world, simulation, input, rendering, audio and HUD
+  components. Do not introduce competing engines for each game mode.
+- Draw ideas from other engineering disciplines where useful. Innovation
+  is justified by better results, not novelty. Investigate established
+  techniques rather than assume that the first conventional solution is best.
+
+10. CONSTRUCTION ROADMAP AND STATUS
+
+CP1     World registry, shared scheduler, camera foundations — installed.
+CP1.1   Lighting, reflection and initial presentation — installed;
+        artistic improvement remains ongoing.
+CP1.2   Thin dual-type trails and collision lifecycle — installed,
+        source verified, later user gameplay confirmed trails/collisions.
+CP2.1   Hybrid steering — installed, user-qualified.
+CP2.2   Progressive boost — installed, user-qualified; dedicated braking
+        and broader propulsion dynamics not yet constructed.
+CP2.3   Banking — installed, user-qualified; suspension/pitch not complete.
+CP2.7   Environmental asset integration and obstacle proving ground —
+        CURRENT WORKSTREAM; candidate issued, installation/qualification
+        not yet evidenced at cutoff. Brought forward by user direction.
+CP2.4   Dynamic first/third-person camera response — planned.
+CP2.5   Snap-turn energy and sound effects — planned.
+CP2.6   Integrated driving qualification — ongoing; CP2.1-2.3 qualified,
+        retest combined changes after adding environment/camera/effects.
+CP3     Multiple AI vehicles, entity management and environment-aware
+        navigation — planned. Start scaling existing two-vehicle model.
+CP4     Weapons, trail interaction and destructible environmental objects —
+        planned, no implemented systems claimed.
+CP5     Collision physics, damage, destruction and consequences — planned.
+CP6     Ramps, elevated/underground roads, vertical collision and terrain
+        support — planned; needs robust 3D spatial architecture.
+CP7     Advanced materials and environment rendering — planned, with
+        initial texture work already brought into CP2.7.
+CP8     Performance/scalability qualification — planned; measure throughout.
+CP9     Full city construction — planned; integrate qualified modules,
+        characters, factions, infrastructure and emergent behaviors.
+
+This sequence is a roadmap, not an inflexible waterfall. Scott prefers
+larger useful batches where independent components can be built and
+qualified safely. The proving ground may be expanded into a test city
+block sooner to develop environmental, AI and vehicle systems together.
+Do not misinterpret this as authorization for arbitrary rewrites. Protect
+current functionality and respect sequential review gates.
+
+11. SOURCE EVIDENCE AND CONTINUITY REFERENCES
+
+The following are prior transcript/upload identifiers useful for recovering
+actual evidence if accessible in the next session. They are not additional
+files bundled with this manual. Ask for or retrieve the exact relevant
+source if needed; never invent contents of a missing source.
+
+Pasted text(20261208-193620).txt
+  Historical Git Bash transcript including earlier baseline inspections,
+  assets inventory and pre-CP2 development evidence.
+Pasted text(20261209-042544).txt
+  Latest environmental dependency inspection, 636 transcript lines;
+  CP2 qualified baseline (3214 newlines / 83403 bytes), world manager,
+  collision/AI, radar/simulation, mode registry, initialization and
+  nine asset file metadata records. The filename's timestamp is UTC;
+  session local date at upload was December 8, 2026.
+image(20261208-235747).png
+  User screenshot of Dynamics Arena with visible snap controls, ship and
+  curved/angular paths on radar. This is not a CP2.7 rendering.
+Moonskai-2026-12-08T19-15-56-148Z.mp4
+  Earlier gameplay recording. Do not claim independent video qualification
+  unless actually assessed. The unrelated FLOW OS video accidentally
+  supplied in this project discussion is not Photon Racer evidence.
+
+Latest CP2.7 literal nine-patch package: immediately preceding assistant
+construction response in the December 8 Photon Racer conversation.
+The user explicitly requested a downloadable handoff because the session
+might time out. This manual is the complete replacement for the incomplete
+inline handoff, not a replacement for the actual code patch transcript.
+
+12. HANDOFF GATES AND OUTSTANDING RISKS
+
+SD: Handoff scope preserves architecture, project vision, requirements,
+    prior qualification and future work. CP2.7 environmental design was
+    accepted as the immediate construction scope.
+HD: CP2.1-2.3 installed; CP2.7 candidate issued. No live project source
+    mutation performed during preparation of this manual.
+JD: CP2 corrective deletion and syntax verified by user's terminal logs.
+    CP2.7 requires installed code review. Prior assistant's reported
+    isolated tests are not independently reproduced here.
+QC: CP2 gameplay 16/16 explicitly user-confirmed. CP2.7 installation,
+    source check, texture loads, real rendering, collisions, AI behavior
+    and measured performance remain pending. Do not mark them PASS yet.
+
+Open technical risks: image overlays may look flat or incorrectly scaled;
+rectangular collision footprints are approximations; world/layer teardown
+not implemented; asset cache and origin handling require browser tests;
+AI avoidance heuristic limited; planar simulation cannot handle multilevel
+city yet; many trail meshes and all-segment scans may become bottlenecks;
+artistic lighting/vehicle materials/camera improvements remain ongoing.
+These are known limitations or risks, not evidence of new failures.
+
+FINAL INSTRUCTION TO THE NEXT SESSION:
+Resume from the latest user evidence. If Scott has pasted CP2.7, qualify it
+and correct only actual defects. If he has not yet pasted it, help complete
+that installation before proposing more edits. Keep Classic Arena and
+qualified hybrid dynamics functional. Use the environmental proving ground
+to test and build the future city modules. Continue actual development.
+
+Tradition is a resource, not a restriction. Innovation is a means, not an
+objective. Superior results are the objective.
+
+Preserve what works. Challenge conventional limitations. Innovate with
+purpose. Verify everything.
+
+END OF HANDOFF MANUAL

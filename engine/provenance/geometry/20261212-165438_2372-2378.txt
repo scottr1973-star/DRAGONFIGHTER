@@ -1,0 +1,7 @@
+function turned(profile,n=48){
+      const g=new THREE.LatheGeometry(
+        profile.map(([x,r])=>new THREE.Vector2(r,x)),n
+      );
+      g.rotateZ(-Math.PI/2);
+      return g;
+    }

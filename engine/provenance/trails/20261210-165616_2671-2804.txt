@@ -1,0 +1,134 @@
+const wallHeight=2.0, wallHalf=0.08;
+const HEAD_RADIUS=0.30;
+const SELF_MIN_MOVE_BEFORE_SELF_HITS=1.0;
+const WALL_GLOBAL_IMMUNE_MS=0;
+const WALL_SELF_IMMUNE_MS=400;
+const TRAIL_LIFETIME_MS=8000;
+const TRAIL_FADE_MS=3000;
+const TRAIL_AI_SWITCH_MS=5000;
+
+let trailClockMs=0;
+let nextTrailId=1;
+player.trailMode='permanent';
+ai.trailMode='permanent';
+
+const trailChaseFade={value:0};
+const trailNoFade={value:0};
+
+function neonMaterial(hex,nearFade){
+  const material=new THREE.MeshBasicMaterial({
+    color:hex,transparent:true,opacity:0.58,
+    blending:THREE.NormalBlending,depthWrite:false,
+    side:THREE.DoubleSide,forceSinglePass:true
+  });
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uTrailNearFade=nearFade;
+    shader.vertexShader=`attribute float aTrailOpacity;
+      varying float vTrailOpacity;
+      varying vec3 vTrailWorld;
+      varying float vTrailHeight;
+      ${shader.vertexShader}`.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vTrailWorld=(modelMatrix*vec4(transformed,1.0)).xyz;
+        vTrailHeight=position.y;
+        vTrailOpacity=aTrailOpacity;`
+      );
+    shader.fragmentShader=`uniform float uTrailNearFade;
+      varying float vTrailOpacity;
+      varying vec3 vTrailWorld;
+      varying float vTrailHeight;
+      ${shader.fragmentShader}`.replace(
+        '#include <alphatest_fragment>',
+        `float nearFactor=mix(1.0,
+          mix(0.18,1.0,smoothstep(3.0,11.0,
+            distance(vTrailWorld.xz,cameraPosition.xz))),
+          uTrailNearFade);
+        float rim=smoothstep(1.72,1.98,vTrailHeight);
+        diffuseColor.a*=vTrailOpacity*nearFactor*mix(0.52,1.0,rim);
+        #include <alphatest_fragment>`
+      );
+  };
+  return material;
+}
+
+const trailStyles={
+  player:{
+    permanent:{color:'#007f9e',material:neonMaterial(0x007f9e,trailChaseFade)},
+    temporary:{color:'#79f5ff',material:neonMaterial(0x79f5ff,trailChaseFade)}
+  },
+  ai:{
+    permanent:{color:'#a81c78',material:neonMaterial(0xa81c78,trailNoFade)},
+    temporary:{color:'#ff9be6',material:neonMaterial(0xff9be6,trailNoFade)}
+  }
+};
+
+function buildTrailRibbon(len){
+  const h=len/2, y=wallHeight, w=wallHalf;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute([
+    -h,0,0, h,0,0, h,y,0, -h,y,0,
+    -h,y,-w, h,y,-w, h,y,w, -h,y,w
+  ],3));
+  geo.setAttribute('aTrailOpacity',
+    new THREE.Float32BufferAttribute(new Float32Array(8).fill(1),1));
+  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function addWallSegment(owner,a,b){
+  const ent=owner==='player'?player:ai;
+  const dx=b.x-a.x, dz=b.z-a.z;
+  const len=Math.hypot(dx,dz);
+  if(len<0.01) return null;
+
+  const mode=ent.trailMode;
+  const mesh=new THREE.Mesh(buildTrailRibbon(len),trailStyles[owner][mode].material);
+  mesh.position.set((a.x+b.x)/2,ARENA.y,(a.z+b.z)/2);
+  mesh.rotation.y=Math.atan2(-dz,dx);
+  const seg={
+    id:nextTrailId++,owner,mode,a:a.clone(),b:b.clone(),mesh,
+    halfWidth:wallHalf,createdAt:trailClockMs,
+    expiresAt:mode==='temporary'?trailClockMs+TRAIL_LIFETIME_MS:Infinity,
+    opacity:1
+  };
+  world.add(mesh);
+  ent.walls.push(seg);
+  return seg;
+}
+
+function flushTrail(ent){
+  if(started&&activeMode.city&&!city.trailEnabled){ent._lastDrop=null;return;}
+  if(ent._lastDrop)addWallSegment(ent===player?'player':'ai',ent._lastDrop,ent.pos);
+  ent._lastDrop=ent.pos.clone();
+}
+
+function releaseTrailSegment(seg){
+  world.remove(seg.mesh);
+  seg.mesh.geometry.dispose();
+}
+
+function updateTrailLifetimes(){
+  for(const ent of [player,ai]){
+    const list=ent.walls;
+    let write=0;
+    for(const seg of list){
+      if(seg.expiresAt<=trailClockMs){
+        releaseTrailSegment(seg);
+        continue;
+      }
+      if(seg.mode==='temporary'){
+        const alpha=Math.min(1,(seg.expiresAt-trailClockMs)/TRAIL_FADE_MS);
+        if(alpha!==seg.opacity){
+          seg.opacity=alpha;
+          const attr=seg.mesh.geometry.getAttribute('aTrailOpacity');
+          attr.array.fill(alpha);
+          attr.needsUpdate=true;
+        }
+      }
+      list[write++]=seg;
+    }
+    list.length=write;
+  }
+}

@@ -1,0 +1,12 @@
+const keys=new Set();
+const steeringPointers=new Map();
+let boostPointer=null;
+
+function isHybridDrive(){
+  return activeMode.drive==='hybrid';
+}
+
+function resetDriveInput(){
+  keys.clear();steeringPointers.clear();boostPointer=null;mobileBoostHeld=false;
+  if(started&&activeMode.city){city.walkPointers.clear();city.lookPointer=null;}
+}

@@ -1,0 +1,23 @@
+function buildCityEquipment(){
+  const layer=new THREE.Scene();
+  layer.environment=scene.environment;
+
+  const eye=new THREE.PerspectiveCamera(
+    60,camera.aspect,0.05,10
+  );
+
+  layer.add(
+    new THREE.HemisphereLight(
+      0xdceeff,0x45414a,1.6
+    )
+  );
+
+  const key=new THREE.DirectionalLight(
+    0xfff2df,2.3
+  );
+
+  key.position.set(-2,3,2);
+  layer.add(key);
+
+  const model=new THREE.Group();
+  layer.add(model);

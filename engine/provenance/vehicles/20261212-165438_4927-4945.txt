@@ -1,0 +1,19 @@
+const brake=held('KeyS')||held('ArrowDown');
+    const accel=held('KeyW')||held('ArrowUp');
+    city.throttle=THREE.MathUtils.clamp(city.throttle+(Number(accel&&!brake)-Number(brake))*0.7*dt,0,1);
+    const boosting=!brake&&(held('ShiftLeft')||held('ShiftRight')||mobileBoostHeld);
+    updateHybridBoost(boosting,dt);
+    const desired=26*city.throttle,delta=desired-player.speed;
+    player.speed+=Math.sign(delta)*Math.min(Math.abs(delta),(delta<0?32:16)*dt);
+    player.turnCD=Math.max(0,player.turnCD-dt);player._repeatTimer=Math.max(0,player._repeatTimer-dt);
+    applyHybridSteering(dt);
+    const a=player.pos.clone(),b=a.clone().addScaledVector(player.dir,player.speed*player.boost*dt);
+    let moved=false;
+    if(a.distanceToSquared(b)>1e-8){
+      if(cityStaticClear(a,b,2.05)&&cityShipClear(a,b,ai,2.05)&&factoryActorClear(a,b,2.05)&&cityTrailClear(a,b,HEAD_RADIUS)){
+        player.pos.copy(b);player.distSinceTurn+=a.distanceTo(b);moved=true;
+        if(city.trailEnabled)cityEmitTrail(a,b);
+      }else{
+        city.throttle=0;player.speed=0;player.boost=1;
+        if(city.impactCD===0){sfxCollision();city.impactCD=0.5;cityTell('Obstacle — propulsion stopped.');}
+      }

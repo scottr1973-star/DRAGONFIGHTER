@@ -1,0 +1,60 @@
+const MIN_TRAVEL_BETWEEN_TURNS=3.0;
+const NO_REPEAT_SIDE_TIME=0.45;
+const FLUID_TURN_RATE=2.1;
+const MAX_BANK=0.22;
+
+function doTurn(ship,dir,force=false){
+  if(dir!==-1 && dir!==1) return false;
+  if(!ship.alive || ((paused || roundState!=='playing') && !force)) return false;
+  if(ship.distSinceTurn<MIN_TRAVEL_BETWEEN_TURNS && !force && !activeMode.city) return false;
+  if(ship.turnCD>0 && !force) return false;
+  if(ship.lastTurnSide===dir && ship._repeatTimer>0 && !force) return false;
+
+  ship.lastTurnSide=dir;
+  ship._repeatTimer=NO_REPEAT_SIDE_TIME;
+  ship.turnCD=0.2;
+
+  if(ship._lastDrop &&
+     (isHybridDrive() || ship.pos.distanceTo(ship._lastDrop)>0.02)){
+    flushTrail(ship);
+  }
+  ship.dir.copy(rot90(ship.dir,dir));
+  ship.distSinceTurn=0;
+
+  if(ship===player){
+    player.lastTurnDir=dir;
+    player.lastTurnTime=performance.now();
+    if(isHybridDrive()){
+      player._snapFrame=true;
+      player.bank=0;
+    }
+  }
+  return true;
+}
+
+function applyHybridSteering(dt){
+  const held=[...steeringPointers.values()];
+  const left=keys.has('KeyA') || keys.has('ArrowLeft') || held.includes(-1);
+  const right=keys.has('KeyD') || keys.has('ArrowRight') || held.includes(1);
+  let turn=Number(right)-Number(left);
+  if(player._snapFrame){
+    player._snapFrame=false;
+    turn=0;
+  }
+  if(turn!==0 && dt>0){
+    flushTrail(player);
+    const angle=turn*FLUID_TURN_RATE*dt;
+    const x=player.dir.x, z=player.dir.z;
+    const c=Math.cos(angle), sn=Math.sin(angle);
+    player.dir.set(c*x-sn*z,0,sn*x+c*z).normalize();
+  }
+  const target=-turn*MAX_BANK;
+  player.bank+=(target-player.bank)*(1-Math.exp(-10*dt));
+}
+
+function updateHybridBoost(boosting,dt){
+  const target=boosting?1.8:1;
+  const rate=boosting?2.4:3.2;
+  const delta=target-player.boost;
+  player.boost+=Math.sign(delta)*Math.min(Math.abs(delta),rate*dt);
+}

@@ -1,0 +1,22 @@
+// Vary appearance within shared batches, without cloning textures.
+  const tint=new THREE.Color();
+  for(const [geo,byMat] of batches)for(const [mat,matrices] of byMat){
+    const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
+    matrices.forEach((matrix,i)=>{
+      mesh.setMatrixAt(i,matrix);
+      if(variationMats.has(mat)){
+        const e=matrix.elements;
+        const r=hash(Math.round(e[12]*10),Math.round(e[14]*10),17+Math.round(e[13]*10));
+        const v=0.84+(r%17)/100;
+        tint.setRGB(v,Math.min(1,v+((r>>>8)%4)/100),Math.min(1,v+((r>>>12)%5)/100));
+        mesh.setColorAt(i,tint);
+      }
+    });
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    mesh.computeBoundingSphere();environment.add(mesh);
+  }
+
+  buildFactoryActors(environment,steel);
+  return obstacles;
+}

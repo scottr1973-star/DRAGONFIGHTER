@@ -1,0 +1,14 @@
+function trailIntersects(prev,curr,owner,nowMs,s){
+  if(s.expiresAt<=nowMs || segLen2D(s.a,s.b)<0.02) return false;
+  const own=s.owner===owner;
+  const age=nowMs-s.createdAt;
+  if(!own && age<WALL_GLOBAL_IMMUNE_MS) return false;
+  if(own && age<WALL_SELF_IMMUNE_MS) return false;
+  if(own && isSameSegment(prev,curr,s.a,s.b,0.02)) return false;
+  if(own && (s.b.distanceTo(prev)<0.25 || s.b.distanceTo(curr)<0.25)) return false;
+  return segSegMinDist2D(prev,curr,s.a,s.b)<=s.halfWidth+HEAD_RADIUS;
+}
+
+function sweptHitsAnyWall(prev,curr,owner,nowMs){
+  return allLogicalSegments().some(s=>trailIntersects(prev,curr,owner,nowMs,s));
+}

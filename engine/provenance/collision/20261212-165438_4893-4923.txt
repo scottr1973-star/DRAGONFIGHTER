@@ -1,0 +1,31 @@
+const right=new THREE.Vector3(-forward.z,0,forward.x);
+      const move=forward.multiplyScalar(Number(held('KeyW')||held('ArrowUp'))-Number(held('KeyS')||held('ArrowDown')))
+        .addScaledVector(right,Number(held('KeyD'))-Number(held('KeyA')));
+      if(move.lengthSq()>0){
+        move.normalize().multiplyScalar(
+          (held('ShiftLeft')||held('ShiftRight')?14:7)*dt
+        );
+
+        const steps=Math.max(
+          1,Math.ceil(move.length()/0.18)
+        );
+
+        move.multiplyScalar(1/steps);
+
+        for(let i=0;i<steps;i++){
+
+          const a=city.walkPos.clone();
+          const b=a.clone().add(move);
+
+          if(
+            !cityStaticClear(a,b,0.35) ||
+            !cityShipClear(a,b,player,0.35) ||
+            !cityShipClear(a,b,ai,0.35) ||
+            !factoryActorClear(a,b,0.35) ||
+            !cityTrailClear(a,b,0.35)
+          ){
+            break;
+          }
+
+          city.walkPos.copy(b);
+        }

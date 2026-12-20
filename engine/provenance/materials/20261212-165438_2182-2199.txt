@@ -1,0 +1,18 @@
+// CP3.D4: shared artistic industrial materials and chamfered solids.
+  const arsGeometry=new Map();
+  const arsGrain=finishMap(root+'v10_pbr/brushed_titanium/brushed_titanium_normal.png',1,1,false);
+
+  function industrialFinish(color,roughness,metalness,envMapIntensity,map=null,grain=0){
+    const mat=new THREE.MeshStandardMaterial({color,roughness,metalness,envMapIntensity,map});
+    if(grain>0){mat.normalMap=arsGrain;mat.normalScale.set(grain,grain);}
+    return mat;
+  }
+
+  const arsSteel=industrialFinish(0xe0e4e8,.32,.94,1.55,cabinetSkin.map,.16);
+  const arsEdge=industrialFinish(0xdce2e8,.21,.98,1.60);
+  const arsFrame=industrialFinish(0x65717c,.40,.85,1.25);
+  const arsDark=industrialFinish(0x151b21,.68,.15,.55);
+  const arsPaint=industrialFinish(0x95a9b6,.43,.12,1.0,wornSteel.map,.08);
+  const arsWorn=industrialFinish(0xbfc6cb,.46,.76,1.25,wornSteel.map,.13);
+  const arsYellow=industrialFinish(0xffffff,.44,.10,1.0,paintedEquipment.map);
+  const arsRed=new THREE.MeshStandardMaterial({color:0xa52218,roughness:.32,emissive:0x350904,emissiveIntensity:.65});

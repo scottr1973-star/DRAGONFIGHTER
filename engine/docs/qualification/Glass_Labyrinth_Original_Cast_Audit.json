@@ -1,0 +1,895 @@
+[
+  {
+    "file": "GL_CHAR_001_LYRA_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CHAR_001_LYRA_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CHAR_001_LYRA_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CHAR_002_ORION_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CHAR_002_ORION_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CHAR_002_ORION_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CHAR_003_PIP_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CHAR_003_PIP_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CHAR_003_PIP_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CHAR_004_SORA_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CHAR_004_SORA_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CHAR_004_SORA_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_001_GLIM_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_001_GLIM_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_001_GLIM_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_002_BALTHAZAR_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_002_BALTHAZAR_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_002_BALTHAZAR_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_003_LUMIA_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_003_LUMIA_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_003_LUMIA_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_004_TUMBLE_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_004_TUMBLE_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_004_TUMBLE_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_005_VEXEL_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_005_VEXEL_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_005_VEXEL_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_006_SOLARIS_JELLY_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_006_SOLARIS_JELLY_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_006_SOLARIS_JELLY_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_007_PRISM_SNAIL_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_007_PRISM_SNAIL_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_007_PRISM_SNAIL_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_008_ORIGAMI_CRANE_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_008_ORIGAMI_CRANE_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_008_ORIGAMI_CRANE_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_009_CHIME_GOLEM_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_009_CHIME_GOLEM_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_009_CHIME_GOLEM_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_010_HOURGLASS_OWL_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_010_HOURGLASS_OWL_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_010_HOURGLASS_OWL_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_011_TEAPOT_TURTLE_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_011_TEAPOT_TURTLE_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_011_TEAPOT_TURTLE_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_012_PRISM_PEACOCK_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_012_PRISM_PEACOCK_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_012_PRISM_PEACOCK_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_013_CLOUD_CAT_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_013_CLOUD_CAT_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_013_CLOUD_CAT_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_014_COMPASS_OCTOPUS_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_014_COMPASS_OCTOPUS_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_014_COMPASS_OCTOPUS_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  },
+  {
+    "file": "GL_CREATURE_015_LANTERN_AXOLOTL_V5_LOD0.glb",
+    "primitives": [
+      {
+        "name": "GL_CREATURE_015_LANTERN_AXOLOTL_V5_LOD0_Mesh",
+        "vertices": 1084,
+        "triangles": 2048,
+        "hasUV": true,
+        "collapsedUV": 256,
+        "degenerateGeometry": 0,
+        "indexComponents": 6,
+        "componentVertices": [
+          263,
+          205,
+          154,
+          154,
+          154,
+          154
+        ],
+        "outOfRangeUV": 0,
+        "nonFinite": 0,
+        "badWeightSum": 0
+      }
+    ],
+    "vertices": 1084,
+    "triangles": 2048,
+    "collapsedUV": 256,
+    "degenerateGeometry": 0,
+    "nonFinite": 0,
+    "badWeightSum": 0,
+    "topologyFingerprint": "465ae0a1",
+    "skins": [
+      {
+        "name": "GL_CREATURE_015_LANTERN_AXOLOTL_V5_LOD0_Skeleton",
+        "joints": 23
+      }
+    ],
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Talk",
+      "Wave"
+    ],
+    "embeddedImages": 3,
+    "qualified": false
+  }
+]

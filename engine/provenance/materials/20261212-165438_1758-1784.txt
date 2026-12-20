@@ -1,0 +1,27 @@
+// CP3.D2: persistent material tint and data-map cache.
+  const finishLoader=new THREE.TextureLoader(),finishMaps=new Map();
+
+  function finishMap(path,rx=1,ry=1,color=true){
+    const key=path+'|'+rx+'|'+ry+'|'+color;
+
+    if(finishMaps.has(key))return finishMaps.get(key);
+
+    const tex=finishLoader.load(
+      path,undefined,undefined,
+      ()=>console.warn('Factory texture unavailable:',path)
+    );
+
+    tex.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    tex.repeat.set(rx,ry);
+
+    finishMaps.set(key,tex);
+    return tex;
+  }
+
+  function finish(path,color,roughness,metalness,rx=1,ry=1){
+    return new THREE.MeshStandardMaterial({
+      map:finishMap(path,rx,ry),
+      color,roughness,metalness
+    });
+  }

@@ -1,0 +1,21 @@
+// Shared local contact-shading texture, not a screen-space outline.
+    const sc=document.createElement('canvas');
+    sc.width=sc.height=128;
+    const sx=sc.getContext('2d');
+    const grad=sx.createRadialGradient(64,64,8,64,64,63);
+    grad.addColorStop(0,'rgba(0,0,0,0.70)');
+    grad.addColorStop(0.6,'rgba(0,0,0,0.45)');
+    grad.addColorStop(1,'rgba(0,0,0,0)');
+    sx.fillStyle=grad;
+    sx.fillRect(0,0,128,128);
+    const shade=new THREE.MeshBasicMaterial({
+      map:new THREE.CanvasTexture(sc),
+      transparent:true,
+      depthWrite:false,
+      polygonOffset:true,
+      polygonOffsetFactor:-1
+    });
+
+    function contact(x,z,w,d,y){
+      batch(markGeo,shade,x,y,z,w,1,d);
+    }

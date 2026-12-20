@@ -1,0 +1,368 @@
+MOONSKAI LABS L.L.C.
+PHOTON RACER / PHOTON CITY / MOONSKAI GAME ENGINE
+MASTER HANDOFF ADDENDUM — CP3.D4 ENGINE CONSTRUCTION AND RESEARCH DIRECTION
+December 12, 2026 — Eastern Time
+Project Director: Scott Russo
+Checkpoint: CP3.D4 installed locally; repository publication not yet evidenced
+==========================================================================
+
+01. AUTHORITY AND CONTINUITY
+
+Read this addendum after the following unchanged documents. Their SHA-256
+identities at preparation time are recorded here to preserve continuity:
+
+PHOTON_RACER_Moonskai_Game_Engine_Master_Handoff_2026-12-10.txt
+  e2de164e0de33f54faac7cc28d97bca5f07a5ce009e3938145fc590a1b52f916
+PHOTON_RACER_Moonskai_Game_Engine_Addendum_2026-12-11.txt
+  7d481bf694baf9aeac2d51d476621ea5dd61c0e0d715ea890bc3b32d5727887d
+PHOTON_RACER_Artistic_Rendering_Addendum_2026-12-12.txt
+  d110151c90c038199a1f43c1788bc46531bde5c62e28bd031d19621073e4283b
+Moonskai_Game_Engine_Architecture_Manual_V1_0_2026-12-12.txt
+  289d3ceda55653a64b2dad35d9b6ebb79068734ec36a7d34b5e41cd8de4d230f
+
+This is a subsequent progress addendum, not a replacement master manual or
+new source release. It records the Director's competitive engineering mandate,
+the transition into combined rendering/geometry/material construction, and the
+actual CP3.D4 installation evidence. It supersedes the earlier December 12
+checkpoint and pending-implementation statements only where specifically
+updated. Preserve the wider engine, game, commercial and asset-team objectives.
+Distinguish proposals, source candidates, installed code, published code and
+qualified runtime capabilities. No game source is modified by this document.
+
+02. DIRECTOR'S NEW DIRECTION — STAY AHEAD OF THE CURVE
+
+The Director supplied a browser screen recording of a visually impressive
+cycling-world demonstration and challenged the team to improve the speed and
+quality of its own construction. His concern is that our industrial equipment
+has required too many incremental revisions to look like believable objects
+rather than simple geometric shapes. The response is to improve our actual
+engineering approach, not to dismiss another developer's accomplishment or
+lower our own standards.
+
+The demonstration was identified in the preceding discussion as Sunwind —
+Aurelia Valley, attributed to Token Gremlin. The advertised development time
+was 1 hour 11 minutes; the advertised packaging was a single HTML file under
+15 MB without external assets. The recording showed a cyclist in a landscape
+with water reflections, vegetation, structures and atmospheric detail. The
+prior assistant reported a reviewer measuring a decoded size of 14.8 MB.
+These are recorded claims and observations from the earlier discussion, not
+fresh verification by this addendum. The timing, precise source provenance,
+prior preparation, reuse, generation workflow, complexity and comparable
+runtime performance remain unverified. Do not accuse the creator of dishonesty
+or assume the claim establishes a reproducible development benchmark.
+
+Reference locations identified in that discussion:
+  Sunwind: https://sunwind-cycling-h7k9.tokengremlin.chatgpt.site/
+  Summer Haven: https://github.com/Token-Gremlin/summer-haven
+
+Summer Haven is a related public reference project, not established source
+code for Sunwind. Earlier research described Three.js, procedural asset tools,
+Blender models, shaders, animation and coordinated environmental rendering.
+The detailed source directories were not fully audited during CP3.D4 research.
+Do not infer specific Sunwind implementation details from Summer Haven, claim
+that its work was reused, or claim that a particular advertised AI model makes
+our own development limitations inevitable. This addendum does not newly
+retrieve or run either project. Review actual source and licenses before any
+incorporation; publicly readable code is not automatically cleared for reuse.
+
+Director's instruction: stay ahead of the curve and utilize all available
+knowledge. Continue working game development while improving our methods.
+Learn from strong examples, investigate multiple approaches, compare results,
+and retain the best demonstrated solution. We are not bound to traditional
+methods, nor required to invent new ones when an established method wins.
+
+03. COORDINATED ENGINE DEVELOPMENT STRATEGY
+
+The Director's artistic observation remains foundational: the eye recognizes
+material and form from values, reflections, contrast and shading. A small white
+highlight can make a painted apple read as glossy. A curved light streak and
+nearby darker marks can suggest an eyeglass lens. An artist sees multiple
+white/gray tonal layers where a novice sees a flat white wall. Use these cues
+intelligently without mistaking a static painted effect for physical behavior.
+
+Combine three existing proposed engine responsibilities in one construction
+initiative instead of three redundant systems:
+  Artistic Rendering System (ARS): appearance, value structure, lighting,
+    reflections, shadows and cost-effective perceptual realism.
+  Mathematical Geometry Engine (MGE): compact parameterized forms, reusable
+    geometry generation, component assemblies, curves and surfaces.
+  Material Engine: reusable material identity, texture/data-map bindings,
+    roughness, metalness, color, finish and resource sharing.
+
+Build capabilities first inside Photon Racer, qualify them there, then expose
+stable reusable interfaces. The labels ARS/MGE are working architectural
+names, not released SDKs. CP3.D4 begins implementation of selected foundations;
+it does not complete any of the three engines. Preserve the Three.js r160
+renderer and single-document application unless a future qualified change is
+explicitly warranted. Do not replace working geometry or materials simply to
+make the architecture look more modular.
+
+Research directions: procedural mesh construction and profile lofts, compound
+mechanical assemblies, material synthesis, environmental reflections,
+atmospheric lighting, anatomical character construction, shared rigs and
+resource-aware generation. Use computer graphics, optics, industrial design,
+mathematics, CAD/CAM, animation, fine art and perceptual psychology together.
+Study actual implementation techniques, not just promotional images. Require
+real geometry and actual rendered previews; no AI-enhanced image is evidence
+of actual game quality. Evaluate both development effort and runtime cost.
+
+04. VERIFIED SOURCE BASELINE AND INSTALLED CHECKPOINT
+
+Repository working directory (Windows Git Bash):
+  $HOME/OneDrive/Desktop/MOONSKAI LABS FOLDERS AND FILES/ALL APPS/READY WORKING APPS/PHOTON RACER PWA
+Repository: https://github.com/scottr1973-star/PHOTONRACER
+Game: https://scottr1973-star.github.io/PHOTONRACER/
+Branch: main
+Source: index.html
+Renderer: Three.js r160
+
+CP3.D3 is the last confirmed repository deployment in the available record:
+  HEAD / previously verified origin main:
+    4f59c784a3ce280a2e6bc3818c1dfa651a3c02de
+  Lines: 5267
+  Bytes: 162029
+  SHA-256:
+    235e65de809ac23f58383ba2b014d936aea5f58f6e3ab5b7f3f15226aeac01bd
+  The Director's December 12 pre-construction Git Bash transcript confirms
+  HEAD, line/byte count, hash and a clean tracked tree at inspection.
+
+CP3.D4 — latest verified local installation, from Director's subsequent
+Git Bash result posted at approximately 10:42 ET on December 12:
+  HEAD still CP3.D3 (4f59c784a3ce280a2e6bc3818c1dfa651a3c02de)
+  Lines: 5379 (exact expected count)
+  Bytes: 169449
+  SHA-256:
+    e7fd18cbf603bd0847a723d3563c4a7366d314bb92b0fae9da7429a77dfae502
+  git diff --check: completed without reported error
+  Diff: 1 file changed, 204 insertions, 92 deletions
+  Tracked status: M index.html
+  Material dependency: tracked path check passed
+  INLINE_SCRIPT_1=PASS
+  SYNTAX_CHECK=PASS
+
+A guarded commit/push command was issued after installation. The Director has
+not supplied its execution output by the cutoff of this addendum. Therefore
+CP3.D4 is installed but NOT confirmed committed, pushed or published on
+GitHub Pages. Do not reissue the five original source patches. Do not assume
+that a local source hash proves what the hosted browser is executing.
+
+05. EXISTING TECHNOLOGY — BUILD ON WHAT WORKS
+
+The pre-construction transcript, Pasted text(20261212-151239).txt, confirms:
+  * WebGLRenderer with antialiasing and a device pixel ratio cap of 2.
+  * SRGB output, ACES filmic tone mapping, exposure 1.06.
+  * Hemisphere lighting and two directional lights; four factory-sector
+    point lights and an additional factory hemisphere light.
+  * buildVehicleReflectionEnvironment() creates a procedural studio scene;
+    PMREMGenerator prepares the shared scene.environment reflection texture.
+    It is a shared approximation, not a demonstrated real-time local
+    reflection probe of each individual factory room.
+  * finishMap() caches texture paths, repeat values and color/data-map roles.
+  * finish() creates standard materials with persistent tints.
+  * batch() collects instance transforms by geometry and material; the factory
+    later creates InstancedMesh batches. Reuse this working mechanism.
+  * Existing lathe, tube, extrude and loft geometry already supports complex
+    generator, vehicle, forklift and first-person equipment forms.
+
+The generator is the successful visual reference: reflective rings, metallic
+fasteners, dark recesses and curved profiles already establish good depth.
+CP3.D4 does not globally replace the reflection environment, alter the
+existing generator assemblies or introduce a new real-time shadow renderer.
+It applies coordinated local construction to cabinets and shipping cargo.
+
+06. CP3.D4 INSTALLED ENGINE FOUNDATIONS
+
+The five Paste-to-Lines operations were issued against the exact CP3.D3
+baseline in descending order: 4714–4739, 3812–3828, 2653–2701, 2526–2571,
+and insert above 2182. These are HISTORICAL ranges only. They must not be
+applied to the already modified file.
+
+New installed landmarks, confirmed by the Director's grep output:
+  2182   CP3.D4 shared industrial materials and chamfered solids
+  2186   industrialFinish(...)
+  2201   industrialChamfer(w,h,d,r)
+  2247   industrialPart(x,y,z,w,h,d,mat,r=.035)
+  2594   CP3.D4 reusable switchgear construction
+  2595   gaugeFace(label,reading)
+  2619   cabinetVent(x,y,z)
+  2626   switchgearDoor(x,z,skin,analog)
+  2769   cargoUnit(x,y,z,w,h,d,kind)
+  3919   unified longitudinal keyboard input condition
+  4819   releaseWalkPointer(e)
+
+These landmarks are not complete editable ranges. Re-establish current line
+boundaries before any successor changes.
+
+A. Material construction: industrialFinish creates MeshStandardMaterial with
+   color, roughness, metalness, environment-map intensity, optional base map
+   and optional shared grain normal map with configurable scale. Profiles:
+   arsSteel (reflective brushed steel), arsEdge (polished highlight metal),
+   arsFrame (darker structural metal), arsDark (recesses), arsPaint (painted
+   metal), arsWorn (weathered metal), arsYellow (yellow painted equipment),
+   arsRed (red control surface). Values are initial selections for review,
+   not a physically calibrated material library. Existing base maps are reused.
+   No new texture files were added. Existing titanium normal map dependency:
+   images/01_materials/v10_pbr/brushed_titanium/brushed_titanium_normal.png
+
+B. Mathematical solid: industrialChamfer constructs a closed convex chamfered
+   rectangular solid from dimensions and bevel radius. The radius is bounded
+   relative to the half dimensions. Six broad quadrilateral faces, twelve
+   edge quadrilaterals and eight triangular corners give 44 triangles per
+   generated solid. Outward normals and projected UVs are explicitly generated;
+   bounding box and sphere are computed. Geometry is cached by dimensions and
+   effective chamfer radius. industrialPart submits the shared shape through
+   the existing batch mechanism. This is a useful generic primitive, not yet
+   a complete arbitrary surface, CAD, character or parametric modeling engine.
+   Evaluate cache cardinality and additional instance batches as use expands.
+   Visual differences across face UV orientation and facet shading require
+   actual rendering review. Do not equate a small triangle count per solid
+   with a proven reduction in total draw calls or frame time.
+
+C. Switchgear: four banks retain their existing positions and conservative
+   3.2 by 12.4 obstacle footprints. Alternating brushed steel and painted-metal
+   finishes, layered door frames, dark recesses, chamfered doors, two sets of
+   ventilation louvers, analog or digital display housings, indicators, bolts,
+   hinges, handles, warning signs and conduits create visual depth. Two canvas
+   gauge faces are reused. Existing contact helper and sign system are used.
+   Controls and gauges are visual props at this stage, NOT connected electrical
+   simulation, live instrument readings or functional interactive hardware.
+   Realistic appearance must be evaluated from front, side and back at moving
+   viewpoints and normal play distance. Do not treat the cabinet render as
+   approved until the Director sees the actual game.
+
+D. Cargo: solid crates use an inset body, independent corner posts and rails,
+   offset labels and raised handle components. Open mesh crates retain cutout
+   grating and separate frames. Shared chamfered geometry and industrial
+   materials provide physical highlight surfaces. Original overall cargo and
+   rack placement/obstacle definitions are intended to remain intact.
+
+07. DEFECT STATUS — IMPORTANT DISTINCTIONS
+
+Cargo flicker: the earlier exact source placed reinforcing pieces and handle
+surfaces coplanar with the solid crate's exterior. That establishes a plausible
+and specific z-fighting mechanism, not a recording of the GPU depth buffer.
+CP3.D4 separates these surfaces through inset bodies and independent trim.
+It also revises open crate frame junctions. The observed yellow-crate flicker
+remains a release qualification item until moving-camera tests pass. Inspect
+any remaining coincident surfaces, labels, cutouts, rack/stack contacts and
+other causes if flicker persists. Do not suppress depth testing as a blanket
+fix or introduce invisible collision changes to hide visual defects.
+
+Stuck walking/running: Director reported persistent forward motion after
+release, interrupted while the opposite arrow was held. Earlier source
+already contained a global keyup handler and blur/pagehide/visibility resets.
+A missing keyup listener was NOT established as the root cause. The new
+implementation consolidates longitudinal key ownership into the shared
+keyboard listener, captures key release, rejects orphaned repeat events in
+walking mode and strengthens pointer release/capture handling. Global
+pointerup/pointercancel and mouse movement with no buttons down clear stale
+walk pointers. Failed walker-button capture no longer activates movement.
+The previous walker look controls are retained; camera-pointer capture itself
+is not comprehensively redesigned. No change to the intended walk/run speeds
+7/14 or bounded collision-stepping code. The reported defect is NOT yet proven
+resolved. If it persists, instrument actual key and pointer states and focus/
+mode transitions; identify the active stale source instead of further guessing.
+
+First-person equipment: a more modern fictional visual equipment model remains
+requested. CP3.D4 does not replace the existing isolated viewmodel or implement
+firing, inventory or combat. Ship propulsion sound improvement also remains
+pending. Preserve audio shutdown and existing modes. Human NPC disappearance
+was previously withdrawn by the Director and must not be reopened as a defect
+without new evidence.
+
+08. QUALIFICATION AND PERFORMANCE
+
+Earlier assistant reported isolated five-block syntax checks, mathematical
+geometry tests (five dimension sets, triangle nondegeneracy, topology, normals,
+physical dimensions, UVs and cache reuse) and simulated keyboard routing tests.
+Those are reported earlier local test results, not independently rerun while
+preparing this addendum. The Director's installed inline JavaScript syntax
+result and source identity are direct supplied evidence. Syntax PASS does not
+prove a function executes correctly, assets load, shaders compile, or the
+rendered game meets its intended quality. No new numerical speedup or graphics
+performance result is asserted.
+
+Required browser qualification on the actual published source, after confirming
+its identity:
+  1. Q3: cabinet metallic streaks respond naturally to viewpoint; distinguish
+     steel from paint; strong but controlled edge/recess contrast; readable
+     gauges, displays and signs; no flat gray plastic appearance. Compare
+     against the generators without changing their approved appearance.
+  2. Q4: yellow and other cargo, rack and open grating variants remain stable
+     when moving, circling, driving, viewing from above and varying distance.
+  3. Walking: W/S, arrow keys, A/D and Shift press/hold/release; diagonal
+     movement, touch controls, simultaneous pointers, release outside controls,
+     focus loss, pause, map, vehicle transitions and repeated restart. Motion
+     must stop on release, not only when an opposite key cancels it.
+  4. Regression: Classic Arena, Dynamics, city driving, signature abrupt
+     right-angle turns, continuous steering, boost, trails and collision,
+     cameras, radar, input, equipment visibility, audio and shutdown.
+  5. Performance: compare matched camera routes, device/browser, resolution
+     and scene settings; capture frame times, sustained responsiveness, draw
+     calls, triangles, resource counts and estimated memory where available.
+     Instancing and caching reduce repeated construction work but may add
+     batches or vertex cost. No superiority claim without comparative data.
+
+Keep SD -> HD -> JD -> QC sequential, substantive and blocking. Current record:
+SD scope established; HD installed; JD earlier static/isolated checks reported;
+QC installed source and syntax verified by user. Actual game visual, movement,
+performance, regression and publication checks remain open. This document is
+not release approval. No new source review of the complete installed file or
+browser run has been performed during documentation preparation.
+
+09. RESUME HERE — NEXT CONSTRUCTION STEPS
+
+First obtain the Director's actual deployment result. A guarded deployment
+command has already been issued with the CP3.D3 HEAD and CP3.D4 SHA-256 locks.
+If not yet run and source identity remains exact, use that command. It checks
+branch, current base commit, SHA-256, line/byte count, tracked diff scope, clean
+staging, fetched remote baseline; stages only index.html; commits and pushes;
+compares local HEAD with git ls-remote origin refs/heads/main. Expected marker:
+  CP3.D4_REMOTE_DEPLOYMENT=PASS
+Do not claim it has appeared until actual output is supplied. If HEAD or hash
+has changed, inspect and reconcile before any deployment; no blind force push
+or overwrite. After publication, confirm actual served build rather than relying
+only on push success. Then perform browser qualification in section 08.
+
+Only after the current package is qualified or explicitly redirected by the
+Director, continue coherent construction packages. The priority is reusable
+technology, not endless isolated cabinet changes. Candidate sequence:
+  A. Consolidate material/geometry component recipes from qualified CP3.D4;
+     establish actual render comparison and performance baseline.
+  B. Extend procedural assemblies to other industrial machinery and forklift
+     components where visible quality and reuse justify the work. Research
+     better environment-lighting and economical shading without destabilizing
+     the approved generator or other game modes.
+  C. Develop real 3D first-person equipment and realistic vehicle/character
+     reference prototypes, then reusable mathematical/conventional hybrid
+     construction, rigs and animation. Use the visual team's master assets.
+  D. Continue interactive hardware, floor-aware world construction, adaptive
+     residency and expansion after validating prerequisites. Preserve the
+     three-level factory, waterfront and broader city/product roadmap.
+
+This is a proposed sequencing plan, not a locked release schedule. Keep the
+Director's source-edit protocol: Paste-to-Lines, inclusive descending ranges,
+full syntactic boundaries; Director runs Git Bash; source mutation only with
+explicit authorization; use current source evidence rather than outdated
+ranges. Do not interrupt the working game with a speculative rewrite. No new
+code, asset archive, deployment or additional tests were produced by this
+addendum. The previous four continuity documents remain unchanged.
+
+EVIDENCE INDEX
+  Pasted text(20261212-151239).txt — pre-construction source identity, renderer,
+    materials, switchgear, cargo and input inspection, asset filename inventory.
+  December 12 conversation — five literal CP3.D4 patches and their boundaries;
+    prior isolated test reports; Director's installed-source verification
+    transcript; issued but not yet evidenced deployment command.
+  Screen_Recording_20261212_092957_Chrome.mp4 — competitive demonstration
+    supplied by Director; prior review described above, not newly replayed.
+  Prior December 12 Artistic Rendering Addendum and Architecture Manual V1.0
+    — underlying artistic principles, CP3.D3 history and full engine roadmap.
+
+Construct the world like engineers; render it like painters.
+Tradition is a resource, not a restriction. Innovation is a means, not an
+objective. Superior results are the objective.
+Preserve what works. Challenge conventional limitations. Innovate with purpose.
+Verify everything.
+
+END OF CP3.D4 ENGINE CONSTRUCTION ADDENDUM

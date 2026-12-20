@@ -1,0 +1,86 @@
+const performancePanel=document.getElementById('performancePanel');
+const btnDiagnostics=document.getElementById('btnDiagnostics');
+let diagnosticsEnabled=false;
+let frameSamples=[], simulationTotal=0, renderTotal=0, radarTotal=0;
+let sampleStart=performance.now();
+
+function resetPerformanceSamples(now){
+  frameSamples.length=0;
+  simulationTotal=renderTotal=radarTotal=0;
+  sampleStart=now;
+}
+
+btnDiagnostics.addEventListener('click',()=>{
+  diagnosticsEnabled=!diagnosticsEnabled;
+  btnDiagnostics.setAttribute('aria-pressed',String(diagnosticsEnabled));
+  btnDiagnostics.textContent=diagnosticsEnabled?'Hide diagnostics':'Show diagnostics';
+  performancePanel.hidden=!diagnosticsEnabled;
+  resetPerformanceSamples(performance.now());
+});
+
+document.addEventListener('visibilitychange',()=>{
+  resetPerformanceSamples(performance.now());
+});
+
+function samplePerformance(now,frameMs,simulationMs,renderMs,radarMs){
+  if(document.hidden || frameMs<=0 || frameMs>1000){
+    resetPerformanceSamples(now);
+    return;
+  }
+
+  if(!diagnosticsEnabled) return;
+
+  frameSamples.push(frameMs);
+  simulationTotal+=simulationMs;
+  renderTotal+=renderMs;
+  radarTotal+=radarMs;
+
+  if(now-sampleStart<1000) return;
+
+  const count=frameSamples.length;
+  const total=frameSamples.reduce((sum,ms)=>sum+ms,0);
+  const sorted=frameSamples.slice().sort((a,b)=>a-b);
+  const p95=sorted[Math.max(0,Math.ceil(count*.95)-1)];
+  const stats=renderer.info.render;
+  const memory=renderer.info.memory;
+
+  performancePanel.textContent=[
+    activeMode.title.toUpperCase()+' / '+cameraDirector.mode.toUpperCase(),
+    'FPS '+(1000*count/total).toFixed(1)+' | P95 '+p95.toFixed(1)+' ms',
+    'Update '+(simulationTotal/count).toFixed(2)+' ms',
+    'Render CPU '+(renderTotal/count).toFixed(2)+' ms',
+    'Radar '+(radarTotal/count).toFixed(2)+' ms',
+    'Calls '+stats.calls+' | Triangles '+stats.triangles,
+    'Geometries '+memory.geometries+' | Textures '+memory.textures
+  ].join('\n');
+
+  resetPerformanceSamples(now);
+}
+
+/* ===== Shared frame scheduler ===== */
+cameraDirector.set('first');
+
+let last=performance.now();
+requestAnimationFrame(function tick(now){
+  const frameMs=now-last;
+  const dt=Math.min(0.033,frameMs/1000);
+  last=now;
+
+  const updateStart=performance.now();
+  activeMode.update(dt);
+
+  const renderStart=performance.now();
+  renderer.render(scene,camera);
+
+  const radarStart=performance.now();
+  activeMode.radar();
+
+  const finish=performance.now();
+  samplePerformance(
+    now,frameMs,
+    renderStart-updateStart,
+    radarStart-renderStart,
+    finish-radarStart
+  );
+
+  requestAnimationFrame(tick);

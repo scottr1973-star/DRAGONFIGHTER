@@ -1,0 +1,41 @@
+function update(){
+    if(mode==='third'){
+      updateShipVisual(player);
+
+      const anchor=player.pos.clone()
+        .add(new THREE.Vector3(0,0.6,0));
+
+      camera.position.copy(anchor)
+        .addScaledVector(player.dir,-7.5)
+        .add(new THREE.Vector3(0,3.8,0));
+
+      camera.lookAt(anchor.clone().addScaledVector(player.dir,3.0));
+      return;
+    }
+
+    // Preserve the original first-person shoulder camera.
+    const baseCamHeight=1.0, lookAhead=60;
+    const side=new THREE.Vector3(-player.dir.z,0,player.dir.x);
+    const sep=ai.pos.clone().sub(player.pos);
+    const parallel=player.dir.clone().dot(ai.dir.clone());
+    const lateral=Math.abs(sep.dot(side));
+    const along=Math.abs(sep.dot(player.dir));
+    let shoulder=0;
+
+    if(parallel>0.2 && lateral<10.0 && along<16.0){
+      const sign=Math.sign(sep.dot(side));
+      shoulder=1.2*sign;
+    }
+
+    const camPos=player.pos.clone()
+      .add(new THREE.Vector3(0,baseCamHeight,0))
+      .add(side.clone().multiplyScalar(shoulder));
+
+    const lookTarget=player.pos.clone()
+      .add(player.dir.clone().multiplyScalar(lookAhead))
+      .add(new THREE.Vector3(0,-3.0,0))
+      .add(side.clone().multiplyScalar(shoulder*0.9));
+
+    camera.position.copy(camPos);
+    camera.lookAt(lookTarget);
+  }

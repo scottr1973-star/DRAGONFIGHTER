@@ -1,0 +1,56 @@
+const worldManager=(()=>{
+  const definitions=new Map();
+  let active=null;
+
+  function register(id,build){
+    if(definitions.has(id)) throw new Error('Duplicate world: '+id);
+    definitions.set(id,build);
+  }
+
+  function mount(id){
+    if(active){
+      if(active.id===id) return active.bounds;
+      throw new Error('World transition requires a mode teardown');
+    }
+
+    const build=definitions.get(id);
+    if(!build) throw new Error('Unknown world: '+id);
+
+    const environment=new THREE.Group();
+    environment.name='Environment/'+id;
+
+    const bounds=build(environment);
+    world.add(environment);
+    active={id,environment,bounds};
+
+    return bounds;
+  }
+
+  /* ===== CP2.7: Environmental layer registry ===== */
+  const layerDefinitions=new Map();
+  const emptyObstacles=Object.freeze([]);
+  function registerLayer(id,build){
+    if(layerDefinitions.has(id)) throw new Error('Duplicate layer: '+id);
+    layerDefinitions.set(id,build);
+  }
+  function mountLayer(id){
+    if(!active) throw new Error('Mount a world before its environment layer');
+    if(active.layer){
+      if(active.layer.id===id) return active.layer.obstacles;
+      throw new Error('Layer transition requires teardown');
+    }
+    const build=layerDefinitions.get(id);
+    if(!build) throw new Error('Unknown environment layer: '+id);
+    const group=new THREE.Group();
+    group.name='EnvironmentLayer/'+id;
+    const obstacles=Object.freeze(build(group,active.bounds));
+    if(id==='factory')active.environment.children.forEach(child=>{child.visible=false;});
+    active.environment.add(group);
+    active.layer={id,group,obstacles};
+    return obstacles;
+  }
+  return {
+    register,mount,registerLayer,mountLayer,
+    get obstacles(){return active?.layer?.obstacles||emptyObstacles;}
+  };
+})();

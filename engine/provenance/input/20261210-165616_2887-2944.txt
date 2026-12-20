@@ -1,0 +1,58 @@
+window.addEventListener('keydown',e=>{
+  if(!started || paused || e.ctrlKey || e.altKey || e.metaKey) return;
+  const left=e.code==='ArrowLeft' || e.code==='KeyA';
+  const right=e.code==='ArrowRight' || e.code==='KeyD';
+  const snap=e.code==='KeyQ' || e.code==='KeyE';
+  const boost=e.code==='ShiftLeft' || e.code==='ShiftRight';
+  if(!left && !right && !snap && !boost) return;
+  if(left || right || snap) e.preventDefault();
+  keys.add(e.code);
+  if(!canDrive() || e.repeat) return;
+  if(isHybridDrive()){
+    if(snap) doTurn(player,e.code==='KeyQ'?-1:1);
+  }else if(left || right){
+    doTurn(player,left?-1:1);
+  }
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+
+function bindSteering(button,side){
+  button.addEventListener('pointerdown',e=>{
+    if(!canDrive() || !isHybridDrive() || e.button!==0) return;
+    steeringPointers.set(e.pointerId,side);
+    button.setPointerCapture(e.pointerId);
+  });
+  const release=e=>steeringPointers.delete(e.pointerId);
+  for(const event of ['pointerup','pointercancel','lostpointercapture']){
+    button.addEventListener(event,release);
+  }
+  button.addEventListener('click',()=>{
+    if(canDrive() && !isHybridDrive()) doTurn(player,side);
+  });
+}
+bindSteering(btnLeft,-1);
+bindSteering(btnRight,1);
+
+btnBoost.style.touchAction='none';
+btnBoost.addEventListener('pointerdown',e=>{
+  if(!started || paused || e.button!==0 || boostPointer!==null) return;
+  boostPointer=e.pointerId;
+  mobileBoostHeld=true;
+  btnBoost.setPointerCapture(e.pointerId);
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  btnBoost.addEventListener(event,e=>{
+    if(e.pointerId!==boostPointer) return;
+    boostPointer=null;
+    mobileBoostHeld=false;
+  });
+}
+btnBoost.addEventListener('click',()=>{
+  if(started && !paused && roundState==='pre_round') startRound(false);
+});
+
+window.addEventListener('blur',resetDriveInput);
+window.addEventListener('pagehide',resetDriveInput);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) resetDriveInput();
+});
