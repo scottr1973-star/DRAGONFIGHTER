@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER v1 — Photorealistic Aerial Dragon Combat</title>
+  <title>DRAGON FIGHTER — Photorealistic Aerial Dragon Combat</title>
   <link rel="stylesheet" href="./src/styles/hud.css" />
   <script type="importmap">
   {
@@ -17,205 +17,82 @@
 <body>
 <div id="host">
   <canvas id="game"></canvas>
-
-  <!-- Subtle Atmospheric Vignette & Damage Flash -->
-  <div id="canopyVignette"></div>
   <div id="damageFlash"></div>
 
-  <!-- Top-Left Rider Telemetry & Micro-Toggles -->
-  <div id="hudTopLeft">
-    <div class="stat-strip">
-      <div class="stat-box">
-        <span class="stat-lbl">SCORE</span>
-        <span class="stat-val" id="score">0</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-lbl">BEST</span>
-        <span class="stat-val" id="best">0</span>
-      </div>
-      <div class="stat-box combo-box">
-        <span class="stat-lbl">STREAK</span>
-        <span class="stat-val" id="combo">x1</span>
-      </div>
+  <!-- Minimal Organic Fantasy Top Strip (Zero Sci-Fi HUD) -->
+  <div id="topBar">
+    <div class="score-banner">
+      <span class="s-item"><small>SCORE</small><strong id="score">0</strong></span>
+      <span class="s-div"></span>
+      <span class="s-item"><small>BEST</small><strong id="best">0</strong></span>
+      <span class="s-div"></span>
+      <span class="s-item streak"><small>STREAK</small><strong id="combo">x1</strong></span>
     </div>
-    <div class="phase-strip">
-      <span class="dot-live"></span>
-      <span id="phaseLabel">REALM 1 • WYVERN PATROL</span>
-    </div>
-    <div id="topBtns">
-      <button id="btnCam" class="av-pill on" type="button"><i></i>1ST</button>
-      <button id="btnGfx" class="av-pill on" type="button"><i></i>ULTRA</button>
-      <button id="btnTilt" class="av-pill" type="button"><i></i>TILT</button>
-      <button id="btnPause" class="av-pill" type="button"><i></i>PAUSE</button>
-      <button id="btnFull" class="av-pill" type="button"><i></i>FULL</button>
+    <div class="top-actions">
+      <button id="btnCam" class="f-pill on" type="button">1ST</button>
+      <button id="btnGfx" class="f-pill on" type="button">ULTRA</button>
+      <button id="btnPause" class="f-pill" type="button">PAUSE</button>
+      <button id="btnFull" class="f-pill" type="button">FULL</button>
     </div>
   </div>
 
-  <!-- Boss Health Bar & Threat Warning -->
+  <!-- Boss Health Bar & Incoming Elder Warning -->
   <div id="bossBarWrap">
-    <div class="boss-hdr">
-      <span id="bossName">IGNIS REX</span>
-      <span id="bossClass">ELDER DREAD-DRAGON</span>
-    </div>
-    <div class="boss-track">
-      <div id="bossHpFill"></div>
-    </div>
+    <div class="boss-hdr"><span id="bossName">IGNIS REX</span></div>
+    <div class="boss-track"><div id="bossHpFill"></div></div>
   </div>
-  <div id="warningBanner">WARNING // ELDER DRAGON INBOUND</div>
+  <div id="warningBanner">ELDER DRAGON APPROACHING</div>
 
-  <!-- Top-Right Live Sky-Scryer Radar & Killfeed -->
-  <div id="hudTopRight">
-    <div class="radar-frame">
-      <canvas id="radarCanvas" width="112" height="112"></canvas>
-      <div class="radar-lbl">SKY-SCAN</div>
+  <!-- Delicate Ember Aim Point (Subtle, Non-Intrusive) -->
+  <div id="aimDot"></div>
+  <div id="killToast"></div>
+
+  <!-- Minimal Forged-Iron Vitality & Dragonfire Bars (Matches Approved Mockup) -->
+  <div id="vitalWrap">
+    <div class="bar-row">
+      <span class="bar-lbl">VITALITY</span>
+      <div class="iron-bar"><div id="hpFill" class="fill-hp" style="width:100%"></div></div>
     </div>
-    <div id="killfeed"></div>
-  </div>
-
-  <!-- Center Curved Sightline Arcs + Reticle + Hitmarker -->
-  <div id="visorCenter">
-    <svg class="visor-svg" viewBox="0 0 260 220" aria-hidden="true">
-      <path class="arc-bg" d="M 64 38 A 96 96 0 0 0 64 182" />
-      <path id="shieldArc" class="arc-shield" d="M 64 38 A 96 96 0 0 0 64 182" stroke-dasharray="157" stroke-dashoffset="0" />
-      <path class="arc-bg" d="M 76 48 A 82 82 0 0 0 76 172" />
-      <path id="hullArc" class="arc-hull" d="M 76 48 A 82 82 0 0 0 76 172" stroke-dasharray="157" stroke-dashoffset="0" />
-      <path class="arc-bg" d="M 196 38 A 96 96 0 0 1 196 182" />
-      <path id="rollArc" class="arc-roll" d="M 196 38 A 96 96 0 0 1 196 182" stroke-dasharray="157" stroke-dashoffset="0" />
-    </svg>
-
-    <div class="arc-readout left">
-      <span class="r-lbl">VITAL</span><span id="hullPct">100%</span>
-      <span class="r-lbl sh">WARD</span><span id="shieldPct">100%</span>
+    <div class="bar-row">
+      <span class="bar-lbl">DRAGONFIRE</span>
+      <div class="iron-bar"><div id="fireFill" class="fill-fire" style="width:100%"></div></div>
     </div>
-
-    <div class="arc-readout right">
-      <span class="r-lbl">NOVAS</span>
-      <div class="pip-col">
-        <span id="mPip2" class="m-pip ready"></span>
-        <span id="mPip1" class="m-pip ready"></span>
-        <span id="mPip0" class="m-pip ready"></span>
-      </div>
-    </div>
-
-    <div id="reticle">
-      <span class="ret-ring"></span>
-      <span class="ret-dot"></span>
-    </div>
-    <div id="hitmarker">
-      <span class="hm tl"></span>
-      <span class="hm tr"></span>
-      <span class="hm bl"></span>
-      <span class="hm br"></span>
+    <div class="nova-gems">
+      <span class="bar-lbl">INFERNO</span>
+      <i id="gem0" class="gem on"></i>
+      <i id="gem1" class="gem on"></i>
+      <i id="gem2" class="gem on"></i>
     </div>
   </div>
 
-  <!-- Minimalist 3D-to-2D Target Lock-On Corner Brackets -->
-  <div id="lockBracket">
-    <div class="lb-corners"></div>
-  </div>
-
-  <!-- Forged-Bronze & Obsidian Rider Saddle Console Deck -->
-  <div id="cockpitDeck">
-    <div class="deck-panel left-gauges">
-      <div class="led-bank">
-        <span class="led on"><i></i>FIRE</span>
-        <span id="ledShld" class="led on"><i></i>WARD</span>
-        <span id="ledLock" class="led"><i></i>LOCK</span>
-        <span id="ledRoll" class="led on"><i></i>ROLL</span>
-        <span id="ledWarn" class="led"><i></i>WARN</span>
-      </div>
-      <div class="gauge-row">
-        <span class="g-lbl">WING</span>
-        <div class="g-track"><div id="gaugeThrust" class="g-fill cyan" style="width:82%"></div></div>
-      </div>
-      <div class="gauge-row">
-        <span class="g-lbl">WARD</span>
-        <div class="g-track"><div id="gaugeShield" class="g-fill blue" style="width:100%"></div></div>
-      </div>
-      <div class="gauge-row">
-        <span class="g-lbl">BREATH</span>
-        <div class="g-track"><div id="gaugeHeat" class="g-fill amber" style="width:18%"></div></div>
-      </div>
-    </div>
-
-    <!-- Dedicated Recessed Beast-ID Scryer Monitor with Live Wireframe Scanner -->
-    <div id="targetMonitor" class="deck-monitor">
-      <div class="mon-hdr">
-        <span class="mon-title">BEAST-ID</span>
-        <span id="monTag" class="mon-tag">STBY</span>
-      </div>
-      <div class="mon-grid">
-        <canvas id="targetWireframe" width="66" height="44"></canvas>
-        <div class="mon-body">
-          <div id="monName" class="mon-name">SCANNING</div>
-          <div class="mon-sub">
-            <span id="monClass">NO LOCK</span>
-            <span id="monDist" class="mon-dist">---M</span>
-          </div>
-          <div class="mon-hp-track"><div id="monHpFill"></div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Bottom Controls: Machined Octagonal Flight Stick + Sculpted Dragon Rider Weapon Pod -->
+  <!-- Clean Translucent Rider Touch Controls (Reins + Breath / Nova / Roll) -->
   <div id="touchWrap">
-    <div id="joypad">
-      <div class="joy-bezel"></div>
-      <div class="joy-cross"></div>
-      <div class="joy-ring"></div>
+    <div id="joypad" aria-label="Dragon Reins">
+      <div class="reins-ring"></div>
       <div id="stick"></div>
-      <div class="joy-lbl">REINS</div>
+      <span class="reins-lbl">REINS</span>
     </div>
 
-    <div id="weaponPod">
-      <div class="pod-screw tl"></div><div class="pod-screw tr"></div>
-      <div class="pod-screw bl"></div><div class="pod-screw br"></div>
-
-      <button id="btnLaser" class="hw-btn hw-pulse" type="button" aria-label="Firebreath">
-        <span class="hw-led"></span>
-        <span class="hw-cap">FLAME</span>
-        <span class="hw-sub">BREATH</span>
-      </button>
-
-      <button id="btnMissile" class="hw-btn hw-msl" type="button" aria-label="Inferno Nova">
-        <span class="hw-guard"></span>
-        <span class="hw-cap">NOVA</span>
-        <span class="hw-pips">
-          <i id="podPip0" class="on"></i>
-          <i id="podPip1" class="on"></i>
-          <i id="podPip2" class="on"></i>
-        </span>
-      </button>
-
-      <button id="btnRoll" class="hw-btn hw-roll" type="button" aria-label="Wing Roll">
-        <span class="hw-ring"></span>
-        <span class="hw-cap">ROLL</span>
-        <span class="hw-sub">EVADE</span>
-      </button>
+    <div id="actionCluster">
+      <button id="btnLaser" class="medallion m-fire" type="button">FLAME</button>
+      <button id="btnMissile" class="medallion m-nova" type="button">NOVA</button>
+      <button id="btnRoll" class="medallion m-roll" type="button">ROLL</button>
     </div>
   </div>
 
-  <!-- Start / Launch Overlay with 4 Mythological Dragon Culture Realms -->
+  <!-- Start / Realm Selection Overlay -->
   <div id="startOverlay" class="overlay">
     <div class="card">
-      <div class="kicker">MOONSKAI ENGINE v1.3 • PHOTOREALISTIC DRAGON COMBAT</div>
+      <div class="kicker">MOONSKAI ENGINE v1.3 • REAL 3D DRAGON &amp; REALM ASSETS</div>
       <h1 id="titleHeading">DRAGON FIGHTER</h1>
-      <p class="subtitle">First-Person Dragon-Back Flight • 4 Mythological Dragon Cultures &amp; Realms • Articulated Wyverns, Storm-Lungs &amp; Sky-Galleons</p>
+      <p class="subtitle">Choose your mythological dragon and realm. Every world features its own sculpted 3D dragon, cultural architecture, and sky.</p>
 
-      <div class="section-lbl">DRAGON CULTURE &amp; REALM</div>
+      <div class="section-lbl">SELECT DRAGON CULTURE &amp; REALM</div>
       <div class="chip-row" id="skinRow">
-        <button class="chip active" data-skin="european" type="button">🔥 European Highlands</button>
-        <button class="chip" data-skin="chinese" type="button">🐉 Imperial Jade Sky</button>
-        <button class="chip" data-skin="nordic" type="button">❄️ Frostspire Fjord</button>
-        <button class="chip" data-skin="aztec" type="button">☀️ Solar Quetzal Temple</button>
-      </div>
-
-      <div class="section-lbl">AERIAL ENEMY ROSTER</div>
-      <div class="chip-row" id="rosterRow">
-        <button class="chip active" data-roster="mixed" type="button">Sky Beasts + Iron Armada</button>
-        <button class="chip" data-roster="beasts" type="button">Sky Beasts Only</button>
-        <button class="chip" data-roster="armada" type="button">Iron Armada Only</button>
+        <button class="chip active" data-skin="european" type="button">European Highlands (Castles)</button>
+        <button class="chip" data-skin="chinese" type="button">Imperial Jade Sky (Pagodas)</button>
+        <button class="chip" data-skin="nordic" type="button">Frostspire Fjord (Norse)</button>
+        <button class="chip" data-skin="aztec" type="button">Solar Quetzal (Pyramids)</button>
       </div>
 
       <button id="btnStart" class="cta" type="button">MOUNT DRAGON</button>
