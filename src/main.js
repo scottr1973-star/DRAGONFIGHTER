@@ -12,7 +12,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 import { REALMS } from './skins/realmRegistry.js';
-import { SpaceAudio } from './audio/SpaceAudio.js';
+import { DragonAudio } from './audio/DragonAudio.js';
 import { loadPbrMat } from './world/dragonFactory.js';
 import { buildProceduralEnvMap, createVolumetricNebulaField, createWarpStreaks, ExplosionLightPool } from './graphics/ultraEffects.js';
 import { VolumetricExplosionManager } from './graphics/explosionFx.js';
@@ -62,7 +62,7 @@ const btnRoll = document.getElementById('btnRoll');
 const joypad = document.getElementById('joypad');
 const stick = document.getElementById('stick');
 
-const audio = new SpaceAudio();
+const audio = new DragonAudio();
 const gltfLoader = new GLTFLoader();
 const texLoader = new THREE.TextureLoader();
 
@@ -182,6 +182,65 @@ function syncCameraMode() {
   }
 }
 
+
+/* ===== Fantasy Props, Banners & Floating Relic Pickups (v3) ===== */
+const fantasyTexCache = new Map();
+function loadFantasyTex(url) {
+  if (fantasyTexCache.has(url)) return fantasyTexCache.get(url);
+  const t = texLoader.load(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  fantasyTexCache.set(url, t);
+  return t;
+}
+
+const RELIC_TYPES = [
+  { id: 'vitality',   name: 'SACRED CHALICE (+28 VITALITY)',     tex: './assets/fantasy/relic_vitality.png',   color: 0xffd166 },
+  { id: 'dragonfire', name: 'ARCANE CRYSTAL (DRAGONFIRE SURGE)', tex: './assets/fantasy/relic_dragonfire.png', color: 0x4de8ff },
+  { id: 'inferno',    name: 'ENCHANTED SIGNET (+1 INFERNO)',     tex: './assets/fantasy/relic_inferno.png',    color: 0xff6b2b }
+];
+
+let swayingBanners = [];
+let relicPickups = [];
+let relicSpawnTimer = 5.5;
+let fireSurgeTimer = 0;
+
+function spawnRelic(posOverride = null) {
+  const spec = RELIC_TYPES[(Math.random() * RELIC_TYPES.length) | 0];
+  const group = new THREE.Group();
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: loadFantasyTex(spec.tex),
+    transparent: true,
+    depthWrite: false
+  }));
+  sprite.scale.set(5.4, 5.4, 1);
+  group.add(sprite);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(3.2, 0.14, 8, 24),
+    new THREE.MeshBasicMaterial({
+      color: spec.color,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  group.add(ring);
+
+  if (posOverride) {
+    group.position.copy(posOverride);
+  } else {
+    group.position.set(
+      (Math.random() - 0.5) * 34,
+      (Math.random() - 0.5) * 16 + 1,
+      -210
+    );
+  }
+  scene.add(group);
+  relicPickups.push({ group, ring, spec, baseY: group.position.y, phase: Math.random() * Math.PI * 2 });
+}
+
 async function buildWorld(realm) {
   const genId = ++worldGenId;
   currentRealm = realm;
@@ -257,6 +316,28 @@ async function buildWorld(realm) {
   // Towering Canyon Cliffs + Real GLB Cultural Landmarks (Castles / Pagodas / Viking Stave / Step-Pyramids)
   for (const seg of canyonSegments) scene.remove(seg);
   canyonSegments = [];
+  swayingBanners = [];
+  const bannerMat = new THREE.MeshBasicMaterial({
+    map: loadFantasyTex(realm.bannerTexture || './assets/fantasy/banner_european.png'),
+    transparent: true,
+    alphaTest: 0.15,
+    side: THREE.DoubleSide
+  });
+  const gargoyleMat = new THREE.MeshBasicMaterial({
+    map: loadFantasyTex(realm.gargoyleTexture || './assets/fantasy/gargoyle_stone.png'),
+    transparent: true,
+    alphaTest: 0.15,
+    side: THREE.DoubleSide
+  });
+  const castleTowerMat = realm.id === 'european' ? new THREE.MeshBasicMaterial({
+    map: loadFantasyTex('./assets/fantasy/castle_watchtower.png'),
+    transparent: true,
+    alphaTest: 0.15,
+    side: THREE.DoubleSide
+  }) : null;
+  const bannerGeo = new THREE.PlaneGeometry(7.2, 13.5);
+  const gargoyleGeo = new THREE.PlaneGeometry(8.5, 8.5);
+  const towerGeo = new THREE.PlaneGeometry(24, 34);
   const wallMat = loadPbrMat(texLoader, realm.wallTexture, {
     rx: 2, ry: 2, roughness: 0.62, metalness: 0.16,
     emissive: realm.wallEmissive, emissiveIntensity: realm.wallEmissiveIntensity
@@ -287,11 +368,41 @@ async function buildWorld(realm) {
       }
     }
 
-    // Scenic Overhead Stone Viaduct / Bridge Arch every 3rd segment
+    // Scenic Overhead Stone Viaduct / Bridge Arch every 3rd segment + Heraldry Banners & Perched Gargoyles
     if (i % 3 === 1) {
       const bridge = new THREE.Mesh(bridgeGeo, archMat);
       bridge.position.set(0, 36, 0);
       segGroup.add(bridge);
+
+      for (const bx of [-24, 0, 24]) {
+        const banner = new THREE.Mesh(bannerGeo, bannerMat);
+        banner.position.set(bx, 27.2, 4.1);
+        segGroup.add(banner);
+        swayingBanners.push({ mesh: banner, phase: i * 1.1 + bx * 0.15 });
+      }
+      for (const gx of [-32, 32]) {
+        const garg = new THREE.Mesh(gargoyleGeo, gargoyleMat);
+        garg.position.set(gx, 41.2, 3.8);
+        segGroup.add(garg);
+      }
+    }
+
+    // Cliffside Heraldry Banners & European Watchtower Silhouettes
+    if (i % 2 === 0) {
+      for (const sx of [-1, 1]) {
+        const cliffBanner = new THREE.Mesh(bannerGeo, bannerMat);
+        cliffBanner.position.set(sx * 44.5, 16, 12);
+        cliffBanner.rotation.y = sx > 0 ? -Math.PI * 0.45 : Math.PI * 0.45;
+        segGroup.add(cliffBanner);
+        swayingBanners.push({ mesh: cliffBanner, phase: i * 0.9 + sx });
+
+        if (castleTowerMat && i % 4 === 0) {
+          const tower = new THREE.Mesh(towerGeo, castleTowerMat);
+          tower.position.set(sx * 52, 46, -12);
+          tower.rotation.y = sx > 0 ? -Math.PI * 0.22 : Math.PI * 0.22;
+          segGroup.add(tower);
+        }
+      }
     }
 
     scene.add(segGroup);
@@ -443,6 +554,7 @@ function spawnRivalDragon(isBoss = false) {
 
   if (isBoss) {
     activeBoss = enemy;
+    audio.play('roar', 0.68, 0.88 + Math.random() * 0.12);
     showWarning(`ELDER DRAGON // ${enemy.name}`);
   }
 }
@@ -464,10 +576,10 @@ function findBestTarget() {
 
 function fireBreath() {
   if (fireCooldown > 0 || fireEnergy < 6) return;
-  fireCooldown = 0.13;
-  fireEnergy = Math.max(0, fireEnergy - 5);
+  fireCooldown = fireSurgeTimer > 0 ? 0.08 : 0.13;
+  fireEnergy = fireSurgeTimer > 0 ? Math.min(100, fireEnergy) : Math.max(0, fireEnergy - 5);
   heroFireRecoil = 1.0;
-  audio.play('laser', 0.34, 0.68 + Math.random() * 0.14);
+  audio.play('breath', 0.42, 0.90 + Math.random() * 0.20);
 
   const origin = new THREE.Vector3(playerPos.x, playerPos.y - 0.15, playerPos.z - 3.6);
   const locked = findBestTarget();
@@ -486,7 +598,7 @@ function fireNova() {
   if (novas <= 0) return;
   novas -= 1;
   heroFireRecoil = 1.25;
-  audio.play('missile', 0.5, 0.85);
+  audio.play('nova', 0.60, 0.94 + Math.random() * 0.10);
   const target = findBestTarget();
   const orb = new THREE.Mesh(novaGeo, new THREE.MeshBasicMaterial({ color: 0xfff0aa }));
   const halo = new THREE.Mesh(
@@ -504,7 +616,7 @@ function triggerWingRoll() {
   rollTimer = 0.65;
   rollCooldown = 2.4;
   rollDir = (joyInput.active ? joyInput.x : aimInput.x) >= 0 ? -1 : 1;
-  audio.play('laser', 0.24, 1.4);
+  audio.play('flap', 0.52, 0.92 + Math.random() * 0.16);
 }
 
 const enemyBoltGeo = new THREE.SphereGeometry(0.55, 10, 8);
@@ -523,7 +635,7 @@ function damagePlayer(amount) {
   shakeTime = 0.28; shakeMag = 0.5;
   damageFlash?.classList.add('active');
   setTimeout(() => damageFlash?.classList.remove('active'), 160);
-  audio.play('explosion', 0.42, 0.72);
+  audio.play('hit', 0.56, 0.88 + Math.random() * 0.14);
   if (hp <= 0) {
     gameOver = true;
     if (score > best) { best = Math.floor(score); localStorage.setItem('df_v2_best', String(best)); }
@@ -538,6 +650,8 @@ function resetRun() {
   for (const s of playerShots) scene.remove(s.mesh);
   for (const s of enemyShots) scene.remove(s.mesh);
   explosionFx.clear();
+  for (const r of relicPickups) scene.remove(r.group);
+  relicPickups = []; relicSpawnTimer = 5.0; fireSurgeTimer = 0;
   enemies = []; playerShots = []; enemyShots = [];
   activeBoss = null;
 
@@ -559,6 +673,7 @@ function resetRun() {
 
 function launchGame() {
   audio.start();
+  setTimeout(() => audio.play('roar', 0.55, 1.04), 180);
   started = true;
   if (startOverlay) startOverlay.style.display = 'none';
   resetRun();
@@ -823,6 +938,40 @@ function animate(now) {
 
   if (firingBreath) fireBreath();
 
+  // Sway overhead heraldry banners in canyon wind
+  for (const b of swayingBanners) {
+    b.mesh.rotation.x = Math.sin(elapsed * 2.8 + b.phase) * 0.12;
+  }
+
+  // Mid-air Fantasy Relic pickups (Vitality Chalice, Mana Crystal, Inferno Signet)
+  fireSurgeTimer = Math.max(0, fireSurgeTimer - dt);
+  relicSpawnTimer -= dt;
+  if (relicSpawnTimer <= 0 && relicPickups.length < 3) {
+    relicSpawnTimer = 7.5 + Math.random() * 4.0;
+    spawnRelic();
+  }
+  for (let i = relicPickups.length - 1; i >= 0; i--) {
+    const r = relicPickups[i];
+    r.group.position.z += 58 * dt;
+    r.group.position.y = r.baseY + Math.sin(elapsed * 3.2 + r.phase) * 1.1;
+    r.ring.rotation.z += dt * 2.2;
+    r.ring.rotation.y += dt * 1.4;
+    if (r.group.position.distanceTo(playerPos) < 5.2) {
+      if (r.spec.id === 'vitality') hp = Math.min(MAX_HP, hp + 28);
+      else if (r.spec.id === 'dragonfire') { fireEnergy = 100; fireSurgeTimer = 4.5; }
+      else if (r.spec.id === 'inferno') { novas = Math.min(MAX_NOVAS, novas + 1); score += 350; }
+      audio.play('relic', 0.65, 1.0);
+      showKill(r.spec.name);
+      scene.remove(r.group);
+      relicPickups.splice(i, 1);
+      continue;
+    }
+    if (r.group.position.z > 20) {
+      scene.remove(r.group);
+      relicPickups.splice(i, 1);
+    }
+  }
+
   // Keep sky full of swooping rival GLB dragons!
   spawnTimer -= dt;
   if (spawnTimer <= 0 && enemies.length < 9) {
@@ -925,6 +1074,7 @@ function animate(now) {
           showKill(`${e.name} +${pts}`);
           if (e.isBoss) {
             explosionFx.spawnBossCascade(e.group.position, currentRealm.breathColor, ultraGfx);
+            spawnRelic(e.group.position.clone());
             shakeTime = 0.45; shakeMag = 0.8; activeBoss = null;
           } else {
             explosionFx.spawn(e.group.position, currentRealm.breathColor, 1.4, ultraGfx);
