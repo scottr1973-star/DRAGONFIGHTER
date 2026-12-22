@@ -533,7 +533,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   for (const seg of canyonSegments) scene.remove(seg);
   canyonSegments = [];
   swayingBanners = [];
-  foliageKit = createRealmFoliageKit(realm);
+  foliageKit = createRealmFoliageKit(realm, loadFantasyTex);
   const gargoyleMat = new THREE.MeshBasicMaterial({
     map: loadFantasyTex(realm.gargoyleTexture || './assets/fantasy/gargoyle_stone.png'),
     transparent: true,
@@ -579,24 +579,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     cliffL.receiveShadow = true;
     segGroup.add(cliffL);
 
-    // Grounded Cinematic Cultural Landmarks:
-    // - Aztec Step-Pyramids sit firmly on the valley floor right beside the river (never hanging off cliffs!)
-    // - Castles, Pagodas & Stave Halls anchor with deep stone bastions extending into the valley floor.
-    for (const sx of [-1, 1]) {
-      if ((i + (sx > 0 ? 1 : 0)) % 2 === 0) {
-        const lm = landmarkSrc.clone(true);
-        if (realm.id === 'aztec') {
-          lm.position.set(sx * 43, -18.8, -6);
-          lm.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-          lm.scale.setScalar(1.12);
-        } else {
-          lm.position.set(sx * 55, -2.5, -6);
-          lm.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-          lm.scale.setScalar(1.22);
-        }
-        segGroup.add(lm);
-      }
-    }
+    // Feature-film cultural landmarks, lush 3D crossed-card forests & waterfalls added by foliageKit.populateSegment()
 
     // Iconic Sculpted 3D Stone Arch Viaduct Bridge — spaced cleanly (every 6th segment = 408m apart!)
     // Clean stonework with sculpted glowing fire-braziers on the piers (zero awkward floating bridge banners).
