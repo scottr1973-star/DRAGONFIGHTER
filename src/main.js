@@ -78,6 +78,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 1650);
@@ -109,6 +111,15 @@ let keyStarFlare = null;
 const hemiLight = new THREE.HemisphereLight(0xeaf4ff, 0x5c704a, 1.65);
 const sunLight = new THREE.DirectionalLight(0xfff5dc, 3.1);
 sunLight.position.set(55, 95, 48);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.near = 15;
+sunLight.shadow.camera.far = 260;
+sunLight.shadow.camera.left = -75;
+sunLight.shadow.camera.right = 75;
+sunLight.shadow.camera.top = 75;
+sunLight.shadow.camera.bottom = -75;
+sunLight.shadow.bias = -0.0008;
 const headLight = new THREE.PointLight(0xffe8c8, 3.0, 240);
 const rimLight = new THREE.DirectionalLight(0xaad6ff, 1.05);
 rimLight.position.set(-45, 38, -60);
@@ -132,8 +143,20 @@ function buildOrganicFloorGeometry(width = 230, length = 200, segX = 36, segZ = 
     const ridge2 = Math.sin(x * 0.16 - zAng * 3.0) * 0.95;
     const ridge3 = Math.cos(x * 0.31 + zAng * 5.0) * 0.38;
     const channelDip = -Math.exp(-(x * x) / 360) * 2.6;
-    pos.setY(i, bankRise + channelDip + ridge1 + ridge2 + ridge3);
+    const yVal = bankRise + channelDip + ridge1 + ridge2 + ridge3;
+    pos.setY(i, yVal);
   }
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = Math.abs(pos.getX(i));
+    const yVal = pos.getY(i);
+    // Damp shadowed riverbank near channel center, sunlit bright slopes rising toward cliffs
+    const bankAO = THREE.MathUtils.clamp(0.58 + (x / 72) * 0.42 + (yVal / 26) * 0.14, 0.50, 1.08);
+    colors[i * 3 + 0] = bankAO;
+    colors[i * 3 + 1] = bankAO * 1.01;
+    colors[i * 3 + 2] = bankAO * 0.99;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -174,6 +197,19 @@ function buildOrganicCliffGeometry(segLen = 68, height = 96, depth = 38, segY = 
       pos.setY(i, y + peakLift);
     }
   }
+  const cColors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const yNorm = THREE.MathUtils.clamp((y + height * 0.5) / height, 0, 1);
+    // Rich gorge-bottom AO, sedimentary rock strata banding, and bright sunlit mountain peaks
+    const strataShade = 0.92 + 0.10 * Math.sin(y * 0.34 + Math.sin(z * 0.08) * 1.4);
+    const vertAO = (0.56 + yNorm * 0.54) * strataShade;
+    cColors[i * 3 + 0] = Math.min(1.12, vertAO);
+    cColors[i * 3 + 1] = Math.min(1.12, vertAO);
+    cColors[i * 3 + 2] = Math.min(1.12, vertAO * 1.02);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cColors, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -224,6 +260,8 @@ function buildSculptedViaduct(archMat) {
     uv.setXY(i, uv.getX(i) * 0.06, uv.getY(i) * 0.08);
   }
   const body = new THREE.Mesh(extrudeGeo, archMat);
+  body.castShadow = true;
+  body.receiveShadow = true;
   group.add(body);
 
   // Raised stone parapet curbs & crenellated battlements along both edges of the viaduct deck
@@ -265,7 +303,9 @@ function loadGlb(url) {
             obj.material.map.anisotropy = 8;
             obj.material.map.colorSpace = THREE.SRGBColorSpace;
           }
-          obj.material.envMapIntensity = 1.4;
+          obj.material.envMapIntensity = 1.45;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
         }
       });
       resolve(gltf.scene);
@@ -314,6 +354,7 @@ let worldGenId = 0;
 
 let skySphere = null;
 let floorTiles = [];
+let riverMesh = null;
 let canyonSegments = [];
 let emberPoints = null;
 let heroDragonRig = null;
@@ -437,12 +478,37 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     emissive: realm.floorEmissive,
     emissiveIntensity: realm.floorEmissiveIntensity
   });
+  floorMat.vertexColors = true;
   for (let i = 0; i < 4; i++) {
     const tile = new THREE.Mesh(organicFloorGeo, floorMat);
     tile.position.set(0, -19.5, -i * 200 + 40);
+    tile.receiveShadow = true;
     scene.add(tile);
     floorTiles.push(tile);
   }
+
+  // Shimmering Reflective Canyon River / Glacial Fjord Channel running down the valley
+  if (riverMesh) scene.remove(riverMesh);
+  const riverColors = {
+    european: 0x2c6482,
+    chinese:  0x1e6e62,
+    nordic:   0x1b4e78,
+    aztec:    0x246b5c
+  };
+  const riverMat = new THREE.MeshStandardMaterial({
+    color: riverColors[realm.id] || 0x2c6482,
+    roughness: 0.14,
+    metalness: 0.42,
+    envMapIntensity: 2.0,
+    transparent: true,
+    opacity: 0.84
+  });
+  const riverGeo = new THREE.PlaneGeometry(42, 760, 12, 36);
+  riverGeo.rotateX(-Math.PI / 2);
+  riverMesh = new THREE.Mesh(riverGeo, riverMat);
+  riverMesh.position.set(0, -19.8, -320);
+  riverMesh.receiveShadow = true;
+  scene.add(riverMesh);
 
   // Load real sculpted GLB Dragon + GLB Cultural Landmark Kit + Enemy Dragon GLBs
   const [heroSrc, landmarkSrc, ...enemySrcs] = await Promise.all([
@@ -506,6 +572,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     emissive: realm.wallEmissive,
     emissiveIntensity: realm.wallEmissiveIntensity
   });
+  wallMat.vertexColors = true;
   const archMat = loadPbrMat(texLoader, realm.archTexture, {
     rx: 4, ry: 2,
     roughness: 0.62,
@@ -521,10 +588,12 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     // Wide organic sculpted canyon cliffs (inner face around ±54 so dragon has wide ±42 flight freedom!)
     const cliffR = new THREE.Mesh(organicCliffRightGeo, wallMat);
     cliffR.position.set(66, 22, 0);
+    cliffR.receiveShadow = true;
     segGroup.add(cliffR);
 
     const cliffL = new THREE.Mesh(organicCliffLeftGeo, wallMat);
     cliffL.position.set(-66, 22, 0);
+    cliffL.receiveShadow = true;
     segGroup.add(cliffL);
 
     // Place real sculpted GLB Cultural Landmark (Castle Keep / Pagoda / Stave Hall / Step-Pyramid) perched on cliff ledges!
@@ -893,6 +962,8 @@ function toggleUltraGfx() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ultraGfx ? 2 : 1.25));
   scene.environment = ultraGfx && envRT ? envRT.texture : null;
   photoGradePass.enabled = ultraGfx;
+  renderer.shadowMap.enabled = ultraGfx;
+  sunLight.castShadow = ultraGfx;
   bloomPass.strength = ultraGfx ? currentRealm.bloomStrength : (currentRealm.bloomStrength * 0.5);
 }
 btnGfx?.addEventListener('click', toggleUltraGfx);
@@ -1125,6 +1196,7 @@ function animate(now) {
   const rollAngle = rollTimer > 0 ? rollDir * (1 - rollTimer / 0.65) * Math.PI * 2 : 0;
 
   headLight.position.set(playerPos.x, playerPos.y + 5, playerPos.z - 28);
+  if (riverMesh) riverMesh.position.y = -19.8 + Math.sin(t * 2.4) * 0.16;
 
   let sx = 0, sy = 0;
   if (shakeTime > 0) {

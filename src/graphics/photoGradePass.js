@@ -1,11 +1,11 @@
 /**
- * ASTERBATTLE v6 — Photorealistic Pixel & Color Manipulation ShaderPass (photoGradePass.js)
- * Real-time cinema post-process:
- *  - Per-pixel adaptive micro-contrast sharpening (unsharp mask on luminance)
- *  - Cinema split-tone color grading (deep steel-cyan shadows, crisp neutral mids, warm incandescent highlights)
- *  - Subtle radial optical chromatic aberration (scales with barrel-roll / warp velocity)
- *  - Photographic micro-grain dither (eliminates 8-bit space-sky banding)
- *  - Subtle anamorphic lens vignette
+ * DRAGON FIGHTER v4.2 — Cinematic Fantasy Film-Grade ShaderPass (photoGradePass.js)
+ * Real-time cinema post-process tuned for photorealistic fantasy landscapes & dragon scales:
+ *  - Per-pixel adaptive micro-contrast sharpening (makes dragon scales, antlers & stonework pop)
+ *  - Natural filmic split-tone color grading (rich atmospheric shadows, warm sunlit golden highlights)
+ *  - Subtle optical chromatic aberration (only noticeable on high-speed wing rolls)
+ *  - Fine photographic micro-grain dither (eliminates skybox 8-bit banding)
+ *  - Gentle cinema lens vignette
  */
 import * as THREE from 'three';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -15,12 +15,12 @@ export const PhotoGradeShader = {
     tDiffuse: { value: null },
     uResolution: { value: new THREE.Vector2(1920, 1080) },
     uTime: { value: 0 },
-    uSharpness: { value: 0.42 },
-    uChromatic: { value: 0.0014 },
-    uVignette: { value: 0.28 },
-    uGrain: { value: 0.018 },
-    uContrast: { value: 1.09 },
-    uSaturation: { value: 1.12 },
+    uSharpness: { value: 0.48 },
+    uChromatic: { value: 0.0007 },
+    uVignette: { value: 0.22 },
+    uGrain: { value: 0.011 },
+    uContrast: { value: 1.07 },
+    uSaturation: { value: 1.14 },
     uWarpBoost: { value: 0.0 }
   },
 
@@ -52,19 +52,19 @@ export const PhotoGradeShader = {
     }
 
     vec3 applyFilmicGrade(vec3 col) {
-      // S-curve filmic micro-contrast
+      // Smooth S-curve filmic contrast
       col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
-      // Subtle cinema split-toning: cool titanium-cyan shadows, warm solar highlights
-      vec3 shadowTint = vec3(0.92, 0.99, 1.08);
-      vec3 highlightTint = vec3(1.06, 1.01, 0.94);
-      float hiMask = smoothstep(0.45, 0.95, lum);
-      float shMask = 1.0 - smoothstep(0.05, 0.52, lum);
-      col *= mix(vec3(1.0), shadowTint, shMask * 0.35);
-      col *= mix(vec3(1.0), highlightTint, hiMask * 0.28);
+      // Natural cinema fantasy split-toning: crisp cool-slate shadows, warm golden sunlit highlights
+      vec3 shadowTint = vec3(0.95, 0.98, 1.04);
+      vec3 highlightTint = vec3(1.05, 1.02, 0.95);
+      float hiMask = smoothstep(0.48, 0.96, lum);
+      float shMask = 1.0 - smoothstep(0.05, 0.48, lum);
+      col *= mix(vec3(1.0), shadowTint, shMask * 0.28);
+      col *= mix(vec3(1.0), highlightTint, hiMask * 0.26);
 
-      // Vibrance-aware saturation
+      // Vibrance-aware natural saturation
       col = mix(vec3(lum), col, uSaturation);
       return clamp(col, 0.0, 1.0);
     }
@@ -74,8 +74,7 @@ export const PhotoGradeShader = {
       vec2 centered = vUv - 0.5;
       float dist = length(centered);
 
-      // Radial optical chromatic aberration (stronger toward glass periphery & during barrel roll)
-      float caAmt = (uChromatic + uWarpBoost * 0.0045) * smoothstep(0.18, 0.85, dist);
+      float caAmt = (uChromatic + uWarpBoost * 0.0038) * smoothstep(0.24, 0.88, dist);
       vec2 caOffset = centered * caAmt;
 
       float r = texture2D(tDiffuse, vUv + caOffset).r;
@@ -83,27 +82,22 @@ export const PhotoGradeShader = {
       float b = texture2D(tDiffuse, vUv - caOffset).b;
       vec3 center = vec3(r, g, b);
 
-      // Per-pixel adaptive micro-contrast sharpening (4-tap Laplacian unsharp mask)
+      // Adaptive 4-tap unsharp mask (brings out sculpted scales, stone ashlar & antlers cleanly)
       if (uSharpness > 0.001) {
         vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb;
         vec3 s = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
         vec3 e = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb;
         vec3 w = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
         vec3 blur = (n + s + e + w) * 0.25;
-        vec3 detail = center - blur;
-        // Clamp haloing on extreme neon edges while sharpening metal rivets & panels
-        detail = clamp(detail, vec3(-0.18), vec3(0.18));
+        vec3 detail = clamp(center - blur, vec3(-0.16), vec3(0.16));
         center = clamp(center + detail * uSharpness, 0.0, 1.0);
       }
 
-      // Cinema color grade
       vec3 col = applyFilmicGrade(center);
 
-      // Subtle optical lens vignette
-      float vig = 1.0 - smoothstep(0.46, 0.96, dist) * uVignette;
+      float vig = 1.0 - smoothstep(0.50, 0.98, dist) * uVignette;
       col *= vig;
 
-      // Fine photographic micro-grain dither (crushes dark-sky 8-bit banding)
       float grain = (hash12(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * uGrain;
       col = clamp(col + grain, 0.0, 1.0);
 
