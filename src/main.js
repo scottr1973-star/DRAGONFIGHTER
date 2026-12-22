@@ -21,6 +21,7 @@ import { buildProceduralEnvMap, createVolumetricNebulaField, createWarpStreaks, 
 import { VolumetricExplosionManager } from './graphics/explosionFx.js';
 import { FireballVfxManager } from './graphics/fireballFx.js';
 import { createFlowingRiver } from './graphics/waterShader.js';
+import { createRealmFoliageKit } from './graphics/realmFoliage.js';
 import { createKeyStarFlare } from './graphics/lensFlare.js';
 import { createPhotoGradePass } from './graphics/photoGradePass.js';
 
@@ -122,8 +123,8 @@ sunLight.shadow.camera.top = 75;
 sunLight.shadow.camera.bottom = -75;
 sunLight.shadow.bias = -0.0008;
 const headLight = new THREE.PointLight(0xffe8c8, 3.0, 240);
-const rimLight = new THREE.DirectionalLight(0xaad6ff, 1.05);
-rimLight.position.set(-45, 38, -60);
+const rimLight = new THREE.DirectionalLight(0xc2e6ff, 1.85);
+rimLight.position.set(-48, 46, -65);
 scene.add(hemiLight, sunLight, headLight, rimLight);
 
 /* ===== Organic Displaced 3D Terrain & Sculpted Stone Viaduct Builders ===== */
@@ -356,6 +357,7 @@ let worldGenId = 0;
 let skySphere = null;
 let floorTiles = [];
 let riverMesh = null;
+let foliageKit = null;
 let canyonSegments = [];
 let emberPoints = null;
 let heroDragonRig = null;
@@ -531,6 +533,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   for (const seg of canyonSegments) scene.remove(seg);
   canyonSegments = [];
   swayingBanners = [];
+  foliageKit = createRealmFoliageKit(realm);
   const gargoyleMat = new THREE.MeshBasicMaterial({
     map: loadFantasyTex(realm.gargoyleTexture || './assets/fantasy/gargoyle_stone.png'),
     transparent: true,
@@ -640,6 +643,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
       }
     }
 
+    foliageKit.populateSegment(segGroup, i);
     scene.add(segGroup);
     canyonSegments.push(segGroup);
   }
@@ -1119,6 +1123,7 @@ function animate(now) {
   photoGradePass.uniforms.uTime.value = t;
   photoGradePass.uniforms.uWarpBoost.value = rollTimer > 0 ? (rollTimer / 0.65) : 0.0;
   explosionLights.update(dt);
+  if (foliageKit) foliageKit.waterfallUniforms.uTime.value = t;
 
   if (!started) {
     if (heroDragonRig) {
