@@ -19,6 +19,7 @@ import { DragonAudio } from './audio/DragonAudio.js';
 import { loadPbrMat } from './world/dragonFactory.js';
 import { buildProceduralEnvMap, createVolumetricNebulaField, createWarpStreaks, ExplosionLightPool } from './graphics/ultraEffects.js';
 import { VolumetricExplosionManager } from './graphics/explosionFx.js';
+import { FireballVfxManager } from './graphics/fireballFx.js';
 import { createKeyStarFlare } from './graphics/lensFlare.js';
 import { createPhotoGradePass } from './graphics/photoGradePass.js';
 
@@ -96,6 +97,7 @@ composer.addPass(photoGradePass);
 
 const explosionLights = new ExplosionLightPool(scene, 4);
 const explosionFx = new VolumetricExplosionManager(scene, explosionLights);
+const fireballFx = new FireballVfxManager(scene);
 
 let ultraGfx = true;
 let envRT = null;
@@ -613,7 +615,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   // If switching realms mid-flight, smoothly swap active enemy wave to the new realm's dragons!
   if (isMidFlightSwap && started && !gameOver) {
     for (const e of enemies) scene.remove(e.group);
-    for (const s of enemyShots) scene.remove(s.mesh);
+    for (const s of enemyShots) { fireballFx.release(s.mesh); scene.remove(s.mesh); }
     enemies = [];
     enemyShots = [];
     activeBoss = null;
@@ -748,11 +750,7 @@ function spawnRivalDragon(isBoss = false) {
   }
 }
 
-/* ===== Dragonfire Breath & Homing Inferno Nova ===== */
-const flameGeo = new THREE.SphereGeometry(0.45, 10, 8);
-flameGeo.scale(0.9, 0.9, 3.6);
-const novaGeo = new THREE.IcosahedronGeometry(0.75, 1);
-
+/* ===== Dragonfire Breath (Volumetric Fireball) & Long Realm-Specific Elemental Nova Comet ===== */
 function findBestTarget() {
   let bestT = null, bestMetric = Infinity;
   for (const e of enemies) {
@@ -765,39 +763,40 @@ function findBestTarget() {
 
 function fireBreath() {
   if (fireCooldown > 0 || fireEnergy < 6) return;
-  fireCooldown = fireSurgeTimer > 0 ? 0.08 : 0.13;
+  fireCooldown = fireSurgeTimer > 0 ? 0.10 : 0.16;
   fireEnergy = fireSurgeTimer > 0 ? Math.min(100, fireEnergy) : Math.max(0, fireEnergy - 5);
   heroFireRecoil = 1.0;
   audio.play('breath', 0.42, 0.90 + Math.random() * 0.20);
 
   const origin = new THREE.Vector3(playerPos.x, playerPos.y - 0.15, playerPos.z - 3.6);
   const locked = findBestTarget();
-  let vel = new THREE.Vector3(0, 0, -210);
+  let vel = new THREE.Vector3(0, 0, -195);
   if (locked) {
     const dir = new THREE.Vector3().subVectors(locked.group.position, origin);
-    if (Math.hypot(dir.x, dir.y) < 24) vel = dir.normalize().multiplyScalar(215);
+    if (Math.hypot(dir.x, dir.y) < 24) vel = dir.normalize().multiplyScalar(200);
   }
-  const bolt = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: currentRealm.breathColor }));
+  const bolt = fireballFx.createFireball('breath', currentRealm.id, currentRealm.breathColor);
   bolt.position.copy(origin);
+  fireballFx.orientAlongVelocity(bolt, vel);
+  fireballFx.spawnMawBurst(origin, vel, currentRealm.id, 4);
   scene.add(bolt);
-  playerShots.push({ mesh: bolt, vel, dmg: 1.5, homing: false, target: null, life: 1.6 });
+  playerShots.push({ mesh: bolt, vel, dmg: 1.8, homing: false, target: null, life: 1.65 });
 }
 
 function fireNova() {
   if (novas <= 0) return;
   novas -= 1;
-  heroFireRecoil = 1.25;
-  audio.play('nova', 0.60, 0.94 + Math.random() * 0.10);
+  heroFireRecoil = 1.35;
+  audio.play('nova', 0.62, 0.92 + Math.random() * 0.10);
   const target = findBestTarget();
-  const orb = new THREE.Mesh(novaGeo, new THREE.MeshBasicMaterial({ color: 0xfff0aa }));
-  const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(1.15, 10, 8),
-    new THREE.MeshBasicMaterial({ color: currentRealm.breathColor, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending })
-  );
-  orb.add(halo);
-  orb.position.set(playerPos.x, playerPos.y - 0.1, playerPos.z - 3.8);
-  scene.add(orb);
-  playerShots.push({ mesh: orb, vel: new THREE.Vector3(0, 0, -140), dmg: 7, homing: true, target, life: 2.8 });
+  const origin = new THREE.Vector3(playerPos.x, playerPos.y - 0.1, playerPos.z - 4.2);
+  const vel = new THREE.Vector3(0, 0, -138);
+  const comet = fireballFx.createFireball('nova', currentRealm.id, currentRealm.breathColor);
+  comet.position.copy(origin);
+  fireballFx.orientAlongVelocity(comet, vel);
+  fireballFx.spawnMawBurst(origin, vel, currentRealm.id, 8);
+  scene.add(comet);
+  playerShots.push({ mesh: comet, vel, dmg: 8, homing: true, target, life: 3.0 });
 }
 
 function triggerWingRoll() {
@@ -808,13 +807,13 @@ function triggerWingRoll() {
   audio.play('flap', 0.52, 0.92 + Math.random() * 0.16);
 }
 
-const enemyBoltGeo = new THREE.SphereGeometry(0.55, 10, 8);
 function spawnEnemyFireball(origin, targetPosVec, colorHex, speed = 74, dmg = 14) {
-  const mesh = new THREE.Mesh(enemyBoltGeo, new THREE.MeshBasicMaterial({ color: colorHex }));
+  const mesh = fireballFx.createFireball('enemy', currentRealm.id, colorHex);
   mesh.position.copy(origin);
-  const dir = new THREE.Vector3().subVectors(targetPosVec, origin).normalize();
+  const vel = new THREE.Vector3().subVectors(targetPosVec, origin).normalize().multiplyScalar(speed);
+  fireballFx.orientAlongVelocity(mesh, vel);
   scene.add(mesh);
-  enemyShots.push({ mesh, vel: dir.multiplyScalar(speed), dmg, life: 4.0 });
+  enemyShots.push({ mesh, vel, dmg, life: 4.0 });
 }
 
 function damagePlayer(amount) {
@@ -836,9 +835,10 @@ function damagePlayer(amount) {
 
 function resetRun() {
   for (const e of enemies) scene.remove(e.group);
-  for (const s of playerShots) scene.remove(s.mesh);
-  for (const s of enemyShots) scene.remove(s.mesh);
+  for (const s of playerShots) { fireballFx.release(s.mesh); scene.remove(s.mesh); }
+  for (const s of enemyShots) { fireballFx.release(s.mesh); scene.remove(s.mesh); }
   explosionFx.clear();
+  fireballFx.clear();
   for (const r of relicPickups) scene.remove(r.group);
   relicPickups = []; relicSpawnTimer = 5.0; fireSurgeTimer = 0;
   enemies = []; playerShots = []; enemyShots = [];
@@ -1287,6 +1287,7 @@ function animate(now) {
     if (s.homing && s.target && !s.target.dead) {
       const desired = new THREE.Vector3().subVectors(s.target.group.position, s.mesh.position).normalize().multiplyScalar(152);
       s.vel.lerp(desired, Math.min(1, dt * 8.5));
+      fireballFx.orientAlongVelocity(s.mesh, s.vel);
     }
     s.mesh.position.addScaledVector(s.vel, dt);
 
@@ -1321,7 +1322,7 @@ function animate(now) {
         break;
       }
     }
-    if (hit || s.life <= 0) { scene.remove(s.mesh); playerShots.splice(i, 1); }
+    if (hit || s.life <= 0) { fireballFx.release(s.mesh); scene.remove(s.mesh); playerShots.splice(i, 1); }
   }
 
   // Enemy Fireballs
@@ -1331,14 +1332,16 @@ function animate(now) {
     s.mesh.position.addScaledVector(s.vel, dt);
     if (s.mesh.position.distanceTo(playerPos) < 1.8) {
       damagePlayer(s.dmg);
+      fireballFx.release(s.mesh);
       scene.remove(s.mesh);
       enemyShots.splice(i, 1);
       continue;
     }
-    if (s.life <= 0 || s.mesh.position.z > 18) { scene.remove(s.mesh); enemyShots.splice(i, 1); }
+    if (s.life <= 0 || s.mesh.position.z > 18) { fireballFx.release(s.mesh); scene.remove(s.mesh); enemyShots.splice(i, 1); }
   }
 
   explosionFx.update(dt);
+  fireballFx.update(dt, t, ultraGfx);
 
   score += dt * 12;
   if (score > best) best = Math.floor(score);
