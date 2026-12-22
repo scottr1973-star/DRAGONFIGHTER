@@ -20,6 +20,7 @@ import { loadPbrMat } from './world/dragonFactory.js';
 import { buildProceduralEnvMap, createVolumetricNebulaField, createWarpStreaks, ExplosionLightPool } from './graphics/ultraEffects.js';
 import { VolumetricExplosionManager } from './graphics/explosionFx.js';
 import { FireballVfxManager } from './graphics/fireballFx.js';
+import { createFlowingRiver } from './graphics/waterShader.js';
 import { createKeyStarFlare } from './graphics/lensFlare.js';
 import { createPhotoGradePass } from './graphics/photoGradePass.js';
 
@@ -487,27 +488,13 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     floorTiles.push(tile);
   }
 
-  // Shimmering Reflective Canyon River / Glacial Fjord Channel running down the valley
-  if (riverMesh) scene.remove(riverMesh);
-  const riverColors = {
-    european: 0x2c6482,
-    chinese:  0x1e6e62,
-    nordic:   0x1b4e78,
-    aztec:    0x246b5c
-  };
-  const riverMat = new THREE.MeshStandardMaterial({
-    color: riverColors[realm.id] || 0x2c6482,
-    roughness: 0.14,
-    metalness: 0.42,
-    envMapIntensity: 2.0,
-    transparent: true,
-    opacity: 0.84
-  });
-  const riverGeo = new THREE.PlaneGeometry(42, 760, 12, 36);
-  riverGeo.rotateX(-Math.PI / 2);
-  riverMesh = new THREE.Mesh(riverGeo, riverMat);
-  riverMesh.position.set(0, -19.8, -320);
-  riverMesh.receiveShadow = true;
+  // Photorealistic Flowing & Skybox-Reflective Canyon River / Glacial Fjord
+  if (riverMesh) {
+    riverMesh.geometry.dispose();
+    riverMesh.material.dispose();
+    scene.remove(riverMesh);
+  }
+  riverMesh = createFlowingRiver(realm, skyTex, sunLight.position);
   scene.add(riverMesh);
 
   // Load real sculpted GLB Dragon + GLB Cultural Landmark Kit + Enemy Dragon GLBs
@@ -544,12 +531,6 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   for (const seg of canyonSegments) scene.remove(seg);
   canyonSegments = [];
   swayingBanners = [];
-  const bannerMat = new THREE.MeshBasicMaterial({
-    map: loadFantasyTex(realm.bannerTexture || './assets/fantasy/banner_european.png'),
-    transparent: true,
-    alphaTest: 0.15,
-    side: THREE.DoubleSide
-  });
   const gargoyleMat = new THREE.MeshBasicMaterial({
     map: loadFantasyTex(realm.gargoyleTexture || './assets/fantasy/gargoyle_stone.png'),
     transparent: true,
@@ -562,7 +543,6 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     alphaTest: 0.15,
     side: THREE.DoubleSide
   }) : null;
-  const bannerGeo = new THREE.PlaneGeometry(6.8, 12.6);
   const gargoyleGeo = new THREE.PlaneGeometry(8.0, 8.0);
   const towerGeo = new THREE.PlaneGeometry(24, 34);
   const wallMat = loadPbrMat(texLoader, realm.wallTexture, {
@@ -596,51 +576,67 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     cliffL.receiveShadow = true;
     segGroup.add(cliffL);
 
-    // Place real sculpted GLB Cultural Landmark (Castle Keep / Pagoda / Stave Hall / Step-Pyramid) perched on cliff ledges!
+    // Grounded Cinematic Cultural Landmarks:
+    // - Aztec Step-Pyramids sit firmly on the valley floor right beside the river (never hanging off cliffs!)
+    // - Castles, Pagodas & Stave Halls anchor with deep stone bastions extending into the valley floor.
     for (const sx of [-1, 1]) {
       if ((i + (sx > 0 ? 1 : 0)) % 2 === 0) {
         const lm = landmarkSrc.clone(true);
-        lm.position.set(sx * 54, -2, -6);
-        lm.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-        lm.scale.setScalar(1.25);
+        if (realm.id === 'aztec') {
+          lm.position.set(sx * 43, -18.8, -6);
+          lm.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          lm.scale.setScalar(1.12);
+        } else {
+          lm.position.set(sx * 55, -2.5, -6);
+          lm.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          lm.scale.setScalar(1.22);
+        }
         segGroup.add(lm);
       }
     }
 
-    // Real Sculpted 3D Stone Arch Viaduct Bridge every 3rd segment (at y = 20 so you can fly UNDER or OVER!)
-    if (i % 3 === 1) {
+    // Iconic Sculpted 3D Stone Arch Viaduct Bridge — spaced cleanly (every 6th segment = 408m apart!)
+    // Clean stonework with sculpted glowing fire-braziers on the piers (zero awkward floating bridge banners).
+    if (i % 6 === 2) {
       const viaduct = buildSculptedViaduct(archMat);
       viaduct.position.set(0, 20, 0);
       segGroup.add(viaduct);
 
-      for (const bx of [-34, 0, 34]) {
-        const banner = new THREE.Mesh(bannerGeo, bannerMat);
-        banner.position.set(bx, 13.5, 4.3);
-        segGroup.add(banner);
-        swayingBanners.push({ mesh: banner, phase: i * 1.1 + bx * 0.15 });
-      }
+      const bowlGeo = new THREE.CylinderGeometry(1.15, 0.72, 1.35, 12);
+      const brazierSpriteMat = new THREE.SpriteMaterial({
+        map: fireballFx.flameTex,
+        color: realm.breathColor,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
       for (const gx of [-18.5, 18.5]) {
+        for (const gz of [-3.4, 3.4]) {
+          const bowl = new THREE.Mesh(bowlGeo, archMat);
+          bowl.position.set(gx, 24.4, gz);
+          segGroup.add(bowl);
+          const brazierFlame = new THREE.Sprite(brazierSpriteMat);
+          brazierFlame.position.set(gx, 26.4, gz);
+          brazierFlame.scale.set(3.2, 4.2, 1);
+          segGroup.add(brazierFlame);
+          swayingBanners.push({ mesh: brazierFlame, phase: i * 1.3 + gx * 0.2, isFlame: true });
+        }
+      }
+      for (const gx of [-34, 34]) {
         const garg = new THREE.Mesh(gargoyleGeo, gargoyleMat);
-        garg.position.set(gx, 26.2, 3.8);
+        garg.position.set(gx, 26.8, 3.9);
         segGroup.add(garg);
       }
     }
 
-    // Cliffside Heraldry Banners & European Watchtower Silhouettes
-    if (i % 2 === 0) {
+    // Distant Highland Watchtower Silhouettes perched high on European mountain ridges
+    if (castleTowerMat && i % 4 === 0) {
       for (const sx of [-1, 1]) {
-        const cliffBanner = new THREE.Mesh(bannerGeo, bannerMat);
-        cliffBanner.position.set(sx * 53.5, 18, 12);
-        cliffBanner.rotation.y = sx > 0 ? -Math.PI * 0.45 : Math.PI * 0.45;
-        segGroup.add(cliffBanner);
-        swayingBanners.push({ mesh: cliffBanner, phase: i * 0.9 + sx });
-
-        if (castleTowerMat && i % 4 === 0) {
-          const tower = new THREE.Mesh(towerGeo, castleTowerMat);
-          tower.position.set(sx * 64, 54, -12);
-          tower.rotation.y = sx > 0 ? -Math.PI * 0.22 : Math.PI * 0.22;
-          segGroup.add(tower);
-        }
+        const tower = new THREE.Mesh(towerGeo, castleTowerMat);
+        tower.position.set(sx * 64, 54, -12);
+        tower.rotation.y = sx > 0 ? -Math.PI * 0.22 : Math.PI * 0.22;
+        segGroup.add(tower);
       }
     }
 
@@ -835,7 +831,7 @@ function fireBreath() {
   fireCooldown = fireSurgeTimer > 0 ? 0.10 : 0.16;
   fireEnergy = fireSurgeTimer > 0 ? Math.min(100, fireEnergy) : Math.max(0, fireEnergy - 5);
   heroFireRecoil = 1.0;
-  audio.play('breath', 0.42, 0.90 + Math.random() * 0.20);
+  // Continuous roaring dragonfire stream handled smoothly by audio.setBreathActive() in animate()
 
   const origin = new THREE.Vector3(playerPos.x, playerPos.y - 0.15, playerPos.z - 3.6);
   const locked = findBestTarget();
@@ -1131,12 +1127,17 @@ function animate(now) {
       animateDragonRig(heroDragonRig, t, 4.6, 0.42, 0.1, Math.sin(t * 0.8) * 0.2);
     }
     camera.position.set(Math.sin(t * 0.6) * 2.4, 5.2 + Math.cos(t * 0.9) * 0.5, 4.8);
+    if (riverMesh && riverMesh.userData.waterUniforms) {
+      riverMesh.userData.waterUniforms.uTime.value = t;
+      riverMesh.userData.waterUniforms.uScroll.value += scrollSpeed * dt;
+    }
     camera.lookAt(0, 3.2, -32);
     composer.render();
     return;
   }
 
   if (paused || gameOver) {
+    audio.setBreathActive(false);
     composer.render();
     return;
   }
@@ -1195,8 +1196,19 @@ function animate(now) {
   const pitchX = THREE.MathUtils.clamp((targetPos.y - playerPos.y) * 0.06, -0.42, 0.42);
   const rollAngle = rollTimer > 0 ? rollDir * (1 - rollTimer / 0.65) * Math.PI * 2 : 0;
 
-  headLight.position.set(playerPos.x, playerPos.y + 5, playerPos.z - 28);
-  if (riverMesh) riverMesh.position.y = -19.8 + Math.sin(t * 2.4) * 0.16;
+  if (heroFireRecoil > 0.05) {
+    headLight.color.setHex(currentRealm.breathColor);
+    headLight.intensity = 3.2 + heroFireRecoil * 5.2;
+    headLight.position.set(playerPos.x, playerPos.y + 1.2, playerPos.z - 6.5);
+  } else {
+    headLight.color.setHex(0xffe8c8);
+    headLight.intensity = 2.8;
+    headLight.position.set(playerPos.x, playerPos.y + 5, playerPos.z - 28);
+  }
+  if (riverMesh && riverMesh.userData.waterUniforms) {
+    riverMesh.userData.waterUniforms.uTime.value = t;
+    riverMesh.userData.waterUniforms.uScroll.value += scrollSpeed * dt;
+  }
 
   let sx = 0, sy = 0;
   if (shakeTime > 0) {
@@ -1240,11 +1252,16 @@ function animate(now) {
     camera.lookAt(playerPos.x * 0.65, playerPos.y * 0.72, -48);
   }
 
+  const isBreathingNow = firingBreath && fireEnergy >= 6;
+  audio.setBreathActive(isBreathingNow, fireSurgeTimer > 0 ? 0.68 : 0.56);
   if (firingBreath) fireBreath();
 
-  // Sway overhead heraldry banners in canyon wind
+  // Flicker sculpted viaduct fire-braziers organically in the canyon wind
   for (const b of swayingBanners) {
-    b.mesh.rotation.x = Math.sin(elapsed * 2.8 + b.phase) * 0.12;
+    if (b.isFlame) {
+      const f = 0.85 + Math.sin(elapsed * 14.0 + b.phase) * 0.22 + Math.cos(elapsed * 23.0 + b.phase) * 0.10;
+      b.mesh.scale.set(2.9 + f * 0.45, 3.8 + f * 0.95, 1);
+    }
   }
 
   // Mid-air Fantasy Relic pickups

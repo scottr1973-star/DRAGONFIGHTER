@@ -1,0 +1,168 @@
+/**
+ * DRAGON FIGHTER v5 — Photorealistic Flowing & Skybox-Reflective Canyon Water Shader
+ * Built for the Moonskai Game Machine runtime.
+ * Features:
+ * - Multi-octave scrolling flowing water waves & analytical surface normal ripples
+ * - True Fresnel equirectangular reflection of the realm's live 2K skybox
+ * - Blazing animated sun-glitter specular highlights across moving wave crests
+ * - Deep-to-shallow shoreline color transition + animated whitewater riverbank foam
+ */
+import * as THREE from 'three';
+
+const WATER_VERT = /* glsl */ `
+  uniform float uTime;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+
+  void main() {
+    vUv = uv;
+    vec3 p = position;
+    // Subtle rolling river surface swells flowing toward the player (+Z)
+    float w1 = sin(p.z * 0.085 - uTime * 3.8 + p.x * 0.12) * 0.16;
+    float w2 = cos(p.x * 0.24 + p.z * 0.14 - uTime * 4.6) * 0.09;
+    p.y += w1 + w2;
+
+    vec4 worldPos = modelMatrix * vec4(p, 1.0);
+    vWorldPos = worldPos.xyz;
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
+  }
+`;
+
+const WATER_FRAG = /* glsl */ `
+  uniform sampler2D uSkyMap;
+  uniform float uTime;
+  uniform float uScroll;
+  uniform vec3 uDeepColor;
+  uniform vec3 uShallowColor;
+  uniform vec3 uSunColor;
+  uniform vec3 uSunDir;
+  uniform vec3 uFogColor;
+  uniform float uFogNear;
+  uniform float uFogFar;
+
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+
+  const float PI = 3.14159265359;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  float noise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  float waveHeight(vec2 p, float t) {
+    // Flowing current moves along +Z (p.y increases toward player)
+    vec2 flow1 = p * vec2(0.22, 0.14) + vec2(0.0, -t * 1.9);
+    vec2 flow2 = p * vec2(0.48, 0.36) + vec2(t * 0.35, -t * 2.8);
+    vec2 flow3 = p * vec2(1.15, 0.92) + vec2(-t * 0.55, -t * 4.1);
+    float h = noise2(flow1) * 0.55 + noise2(flow2) * 0.30 + noise2(flow3) * 0.15;
+    return h;
+  }
+
+  vec3 sampleEquirectSky(vec3 dir) {
+    vec3 d = normalize(dir);
+    float u = atan(d.z, d.x) / (2.0 * PI) + 0.5;
+    float v = asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5;
+    return texture2D(uSkyMap, vec2(u, v)).rgb;
+  }
+
+  void main() {
+    vec2 wp = vec2(vWorldPos.x, vWorldPos.z - uScroll);
+    float eps = 0.38;
+    float hC = waveHeight(wp, uTime);
+    float hX = waveHeight(wp + vec2(eps, 0.0), uTime);
+    float hZ = waveHeight(wp + vec2(0.0, eps), uTime);
+
+    // Analytical perturbed water normal
+    vec3 N = normalize(vec3((hC - hX) * 1.65, 1.0, (hC - hZ) * 1.65));
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 L = normalize(uSunDir);
+
+    // True Fresnel skybox reflection!
+    vec3 R = reflect(-V, N);
+    R.y = abs(R.y) * 0.85 + 0.08;
+    vec3 skyRefl = sampleEquirectSky(R);
+    float fresnel = clamp(0.08 + 0.88 * pow(1.0 - max(dot(N, V), 0.0), 3.2), 0.0, 0.96);
+
+    // Channel edge mask: deep water in center (x=0), shallow turquoise + whitewater foam near riverbanks
+    float edgeDist = abs(vUv.x - 0.5) * 2.0; // 0 at center, 1 at edge
+    vec3 waterBody = mix(uDeepColor, uShallowColor, smoothstep(0.35, 0.92, edgeDist));
+    // Subtle caustic brightness shimmer in shallow water
+    waterBody += uShallowColor * (hC - 0.45) * 0.22;
+
+    // Combine body & skybox reflection via Fresnel
+    vec3 col = mix(waterBody, skyRefl * 1.15, fresnel);
+
+    // Crisp animated sun-glitter specular path dancing across wave crests
+    vec3 H = normalize(L + V);
+    float specBroad = pow(max(dot(N, H), 0.0), 36.0) * 0.48;
+    float specSharp = pow(max(dot(N, H), 0.0), 220.0) * 2.1;
+    col += uSunColor * (specBroad + specSharp);
+
+    // Animated whitewater foam along both riverbanks + subtle current streaks
+    float foamNoise = noise2(wp * vec2(0.45, 0.25) + vec2(0.0, -uTime * 2.4));
+    float bankFoam = smoothstep(0.76, 0.95, edgeDist + (foamNoise - 0.5) * 0.18);
+    float streakFoam = smoothstep(0.74, 0.88, hC) * 0.16;
+    col = mix(col, vec3(0.92, 0.96, 1.0), clamp(bankFoam * 0.68 + streakFoam, 0.0, 0.78));
+
+    // Soft shoreline alpha feathering so water blends seamlessly into rocky banks
+    float alpha = 1.0 - smoothstep(0.90, 1.0, edgeDist);
+
+    // Distance atmospheric fog blend matching scene.fog
+    float camDist = length(cameraPosition - vWorldPos);
+    float fogFactor = smoothstep(uFogNear, uFogFar, camDist);
+    col = mix(col, uFogColor, fogFactor);
+
+    gl_FragColor = vec4(col, alpha * 0.94);
+  }
+`;
+
+const REALM_WATER_STYLES = {
+  european: { deep: 0x11364c, shallow: 0x2d7488 },
+  chinese:  { deep: 0x0d3d38, shallow: 0x268274 },
+  nordic:   { deep: 0x0b2642, shallow: 0x2a6c94 },
+  aztec:    { deep: 0x143e34, shallow: 0x2e826c }
+};
+
+export function createFlowingRiver(realm, skyTex, sunPos) {
+  const style = REALM_WATER_STYLES[realm.id] || REALM_WATER_STYLES.european;
+  const uniforms = {
+    uSkyMap:       { value: skyTex },
+    uTime:         { value: 0 },
+    uScroll:       { value: 0 },
+    uDeepColor:    { value: new THREE.Color(style.deep) },
+    uShallowColor: { value: new THREE.Color(style.shallow) },
+    uSunColor:     { value: new THREE.Color(realm.sunColor) },
+    uSunDir:       { value: sunPos.clone().normalize() },
+    uFogColor:     { value: new THREE.Color(realm.fogColor) },
+    uFogNear:      { value: realm.fogNear },
+    uFogFar:       { value: realm.fogFar }
+  };
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: WATER_VERT,
+    fragmentShader: WATER_FRAG,
+    transparent: true,
+    depthWrite: false
+  });
+
+  const geo = new THREE.PlaneGeometry(54, 780, 28, 64);
+  geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, -19.2, -325);
+  mesh.userData.waterUniforms = uniforms;
+  return mesh;
+}

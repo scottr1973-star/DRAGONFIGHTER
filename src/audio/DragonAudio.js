@@ -1,13 +1,20 @@
 /**
- * DRAGON FIGHTER v4.2 — Organic Dragon Fire-Breath & Fantasy Audio Engine
- * Plays real roaring dragon fire-breath whoosh WAVs (zero sci-fi laser/explosion pops)
- * with a noise-swept flame-whoosh WebAudio fallback while buffers preload.
+ * DRAGON FIGHTER v5.1 — Continuous Roaring Dragon Fire-Breath & Fantasy Audio Engine
+ * Uses a seamless looping roaring flamethrower-whoosh stream (setBreathActive) with
+ * silky fade-in/fade-out envelopes so holding FLAME sounds like a real dragon exhaling
+ * a continuous roaring sheet of fire — ZERO percussive machine-gun re-triggering.
  */
 export class DragonAudio {
   constructor() {
     this.ctx = null;
     this.buffers = new Map();
     this.noiseBuffer = null;
+
+    // Continuous looping dragon fire-breath stream nodes
+    this.breathNode = null;
+    this.breathGain = null;
+    this.breathFilter = null;
+    this.breathActive = false;
   }
 
   start() {
@@ -21,7 +28,7 @@ export class DragonAudio {
   }
 
   _buildNoiseBuffer() {
-    const len = this.ctx.sampleRate * 1.2;
+    const len = this.ctx.sampleRate * 2.0;
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
     let b0 = 0, b1 = 0, b2 = 0;
@@ -57,6 +64,66 @@ export class DragonAudio {
     }));
   }
 
+  _ensureBreathStream() {
+    if (!this.ctx || this.breathGain) return;
+    const buf = this.buffers.get('breath') || this.noiseBuffer;
+    if (!buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1800;
+    filter.Q.value = 0.7;
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0.0001;
+
+    src.connect(filter).connect(gain).connect(this.ctx.destination);
+    src.start(0);
+    this.breathNode = src;
+    this.breathFilter = filter;
+    this.breathGain = gain;
+  }
+
+  /**
+   * Smoothly opens or closes the continuous roaring dragon fire-breath jet (ZERO percussive clicks).
+   */
+  setBreathActive(active, intensity = 0.56) {
+    if (!this.ctx) return;
+    if (active && !this.breathGain) this._ensureBreathStream();
+    if (!this.breathGain) return;
+
+    // Upgrade from fallback noise to studio WAV once preloaded
+    const wav = this.buffers.get('breath');
+    if (wav && this.breathNode && this.breathNode.buffer !== wav && !this.breathActive && active) {
+      try { this.breathNode.stop(); } catch {}
+      this.breathNode = null;
+      this.breathGain.disconnect();
+      this.breathGain = null;
+      this.breathFilter = null;
+      this._ensureBreathStream();
+    }
+
+    if (active === this.breathActive) return;
+    this.breathActive = active;
+    const now = this.ctx.currentTime;
+    this.breathGain.gain.cancelScheduledValues(now);
+    this.breathFilter.frequency.cancelScheduledValues(now);
+
+    if (active) {
+      // Silky 90ms flame-ignition swell & resonant whoosh sweep
+      this.breathGain.gain.setTargetAtTime(intensity, now, 0.055);
+      this.breathFilter.frequency.setValueAtTime(520, now);
+      this.breathFilter.frequency.setTargetAtTime(2200, now, 0.085);
+    } else {
+      // Smooth 180ms airy furnace exhale tail
+      this.breathGain.gain.setTargetAtTime(0.0001, now, 0.085);
+      this.breathFilter.frequency.setTargetAtTime(420, now, 0.09);
+    }
+  }
+
   play(key, volume = 0.5, rate = 1.0) {
     if (!this.ctx) return;
     const buf = this.buffers.get(key);
@@ -71,20 +138,19 @@ export class DragonAudio {
       return;
     }
     const t = this.ctx.currentTime;
-    // Authentic swept-noise flame-whoosh fallback for dragonfire & nova
-    if ((key === 'breath' || key === 'nova') && this.noiseBuffer) {
-      const dur = key === 'nova' ? 0.9 : 0.42;
+    if (key === 'nova' && this.noiseBuffer) {
+      const dur = 1.05;
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.Q.value = 1.2;
+      bp.Q.value = 1.0;
       bp.frequency.setValueAtTime(240, t);
-      bp.frequency.exponentialRampToValueAtTime(key === 'nova' ? 1050 : 820, t + dur * 0.35);
+      bp.frequency.exponentialRampToValueAtTime(1100, t + 0.35);
       bp.frequency.exponentialRampToValueAtTime(220, t + dur);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(volume * 0.9, t + 0.04);
+      g.gain.linearRampToValueAtTime(volume * 0.85, t + 0.12);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       src.connect(bp).connect(g).connect(this.ctx.destination);
       src.start(t);
