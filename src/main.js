@@ -1,9 +1,12 @@
 /**
- * DRAGON FIGHTER v2 — Real Sculpted 3D Dragon GLBs & 4 Cultural Realms
- * Lean Moonskai Game Engine v1.3 runtime (zero editor UI, zero sci-fi HUD).
- * Loads real anatomical GLB dragons (European, Chinese Lung, Norse Frost-Wyrm,
- * South American Quetzal) and real GLB cultural landmarks (Medieval Castles,
- * Chinese Pagodas, Viking Stave Fortresses, Aztec/Inca Step-Pyramids).
+ * DRAGON FIGHTER v4 — Realism & Moonskai Game Machine v1.16 Showcase
+ * Built with the Moonskai Game Machine (lean runtime, zero editor UI, zero sci-fi HUD).
+ *
+ * v4 Upgrades:
+ * - Organic displaced 3D canyon cliffs, rolling valley/fjord floor, and sculpted stone arch viaducts (zero blocky walls).
+ * - Expanded dragon flight envelope (wide left/right ±42, deep gorge dive to -13.5, high climb to +34 OVER every bridge!).
+ * - Instant mid-flight Realm Switcher (top bar + Pause menu + keys 1–4) without backing out of the app.
+ * - Bright sunlit European Highlands daylight, real glacial Frostspire cliffs, sculpted dragon heads & branching imperial antlers.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -52,6 +55,8 @@ const btnStart = document.getElementById('btnStart');
 const btnResume = document.getElementById('btnResume');
 const btnRestart = document.getElementById('btnRestart');
 const btnRetry = document.getElementById('btnRetry');
+const btnRealm = document.getElementById('btnRealm');
+const realmBar = document.getElementById('realmBar');
 const btnCam = document.getElementById('btnCam');
 const btnGfx = document.getElementById('btnGfx');
 const btnPause = document.getElementById('btnPause');
@@ -71,19 +76,19 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.14;
+renderer.toneMappingExposure = 1.18;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.15, 1600);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 1650);
 scene.add(camera);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.58,
+  0.38,
   0.42,
-  0.58
+  0.64
 );
 composer.addPass(bloomPass);
 const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
@@ -98,14 +103,153 @@ let nebulaField = null;
 let warpStreaks = null;
 let keyStarFlare = null;
 
-/* ===== Dramatic Cinematic Lighting ===== */
-const hemiLight = new THREE.HemisphereLight(0xffe0b8, 0x4a2010, 1.75);
-const sunLight = new THREE.DirectionalLight(0xffc67a, 2.8);
-sunLight.position.set(48, 80, 52);
-const headLight = new THREE.PointLight(0xffe2b4, 3.6, 220);
-const rimLight = new THREE.PointLight(0xff6b28, 2.2, 180);
-rimLight.position.set(-28, 22, -35);
+/* ===== Dramatic Natural Daylight & Cinematic Lighting ===== */
+const hemiLight = new THREE.HemisphereLight(0xeaf4ff, 0x5c704a, 1.65);
+const sunLight = new THREE.DirectionalLight(0xfff5dc, 3.1);
+sunLight.position.set(55, 95, 48);
+const headLight = new THREE.PointLight(0xffe8c8, 3.0, 240);
+const rimLight = new THREE.DirectionalLight(0xaad6ff, 1.05);
+rimLight.position.set(-45, 38, -60);
 scene.add(hemiLight, sunLight, headLight, rimLight);
+
+/* ===== Organic Displaced 3D Terrain & Sculpted Stone Viaduct Builders ===== */
+// Seamless periodic-Z rolling gorge/valley/fjord floor (zero flat plane look)
+function buildOrganicFloorGeometry(width = 230, length = 200, segX = 36, segZ = 28) {
+  const geo = new THREE.PlaneGeometry(width, length, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const twoPiOverL = (Math.PI * 2) / length;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(x);
+    // Carved central river/valley channel + gently rising organic foothills toward the cliffs
+    const bankRise = Math.pow(Math.max(0, (ax - 18) / 85), 1.85) * 18.0;
+    const zAng = z * twoPiOverL;
+    const ridge1 = Math.sin(x * 0.065 + zAng * 2.0) * Math.cos(zAng * 1.0 - x * 0.04) * 2.4;
+    const ridge2 = Math.sin(x * 0.16 - zAng * 3.0) * 0.95;
+    const ridge3 = Math.cos(x * 0.31 + zAng * 5.0) * 0.38;
+    const channelDip = -Math.exp(-(x * x) / 360) * 2.6;
+    pos.setY(i, bankRise + channelDip + ridge1 + ridge2 + ridge3);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Seamless periodic-Z sculpted 3D canyon cliff face with strata ledges & craggy ridges
+function buildOrganicCliffGeometry(segLen = 68, height = 96, depth = 38, segY = 22, segZ = 24, sideSign = 1) {
+  // Build a sculpted thick cliff face facing inward toward the canyon (-sideSign X)
+  const geo = new THREE.PlaneGeometry(segLen, height, segZ, segY);
+  // PlaneGeometry lies in XY (x = along Z length, y = height). Rotate so face points inward.
+  if (sideSign > 0) {
+    geo.rotateY(-Math.PI / 2); // Right cliff: normal points -X
+  } else {
+    geo.rotateY(Math.PI / 2);  // Left cliff: normal points +X
+  }
+  const pos = geo.attributes.position;
+  const twoPiOverL = (Math.PI * 2) / segLen;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i); // -height/2 .. +height/2
+    const z = pos.getZ(i); // -segLen/2 .. +segLen/2
+    const zAng = z * twoPiOverL;
+    const yNorm = (y + height * 0.5) / height; // 0 bottom .. 1 top
+
+    // Natural terraced canyon slope: wider footing at bottom, craggy overhangs, tapering mountain crest at top
+    const footing = Math.pow(1 - yNorm, 2.1) * 11.5;
+    const crestRecede = Math.pow(Math.max(0, yNorm - 0.72) / 0.28, 1.6) * 14.0;
+    // Multi-octave rock strata + vertical buttress ribs (strictly periodic in Z!)
+    const buttress = Math.sin(zAng * 2.0 + sideSign * 1.1) * 4.2 + Math.cos(zAng * 3.0 - y * 0.06) * 2.8;
+    const strata = Math.sin(y * 0.24 + Math.sin(zAng * 2.0) * 1.2) * 1.9;
+    const crag = Math.sin(zAng * 5.0 + y * 0.19) * 1.15 + Math.cos(zAng * 7.0 - y * 0.31) * 0.65;
+
+    // Push inward toward canyon center (-sideSign) for protrusion, or outward (+sideSign) for recess
+    const inwardOffset = footing - crestRecede + buttress + strata + crag;
+    pos.setX(i, pos.getX(i) - sideSign * inwardOffset);
+
+    // Organic jagged mountain ridgeline along top edge
+    if (yNorm > 0.88) {
+      const peakLift = (Math.sin(zAng * 2.0 + sideSign) * 6.5 + Math.cos(zAng * 4.0) * 3.2) * ((yNorm - 0.88) / 0.12);
+      pos.setY(i, y + peakLift);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Real sculpted 3D Stone Arch Viaduct Bridge (curved semicircular arches + battlements + piers)
+// Positioned at y = 20 so dragons can fly UNDER the huge arches (y < 16) OR soar OVER the bridge deck (y > 24)!
+function buildSculptedViaduct(archMat) {
+  const group = new THREE.Group();
+  const halfSpan = 66;
+  const deckTop = 2.6;
+  const archBase = -9.5;
+
+  // Build bridge elevation profile with 3 graceful semicircular arches cut through
+  const shape = new THREE.Shape();
+  shape.moveTo(-halfSpan, archBase);
+  shape.lineTo(halfSpan, archBase);
+  shape.lineTo(halfSpan, deckTop);
+  shape.lineTo(-halfSpan, deckTop);
+  shape.closePath();
+
+  const archSpecs = [
+    { cx: -34, r: 12.5 },
+    { cx: 0,   r: 15.5 },
+    { cx: 34,  r: 12.5 }
+  ];
+  for (const a of archSpecs) {
+    const hole = new THREE.Path();
+    hole.moveTo(a.cx - a.r, archBase - 0.5);
+    hole.lineTo(a.cx + a.r, archBase - 0.5);
+    hole.lineTo(a.cx + a.r, -3.5);
+    hole.absarc(a.cx, -3.5, a.r, 0, Math.PI, false);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+
+  const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 7.2,
+    bevelEnabled: true,
+    bevelThickness: 0.45,
+    bevelSize: 0.35,
+    bevelSegments: 2,
+    curveSegments: 18
+  });
+  extrudeGeo.translate(0, 0, -3.6);
+  // Normalize UVs so stonework tiles cleanly
+  const uv = extrudeGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * 0.06, uv.getY(i) * 0.08);
+  }
+  const body = new THREE.Mesh(extrudeGeo, archMat);
+  group.add(body);
+
+  // Raised stone parapet curbs & crenellated battlements along both edges of the viaduct deck
+  const parapetGeo = new THREE.BoxGeometry(halfSpan * 2, 1.15, 0.9);
+  for (const pz of [-3.4, 3.4]) {
+    const parapet = new THREE.Mesh(parapetGeo, archMat);
+    parapet.position.set(0, deckTop + 0.55, pz);
+    group.add(parapet);
+  }
+  const merlonGeo = new THREE.BoxGeometry(2.4, 1.0, 1.0);
+  for (let mx = -48; mx <= 48; mx += 6.0) {
+    for (const pz of [-3.4, 3.4]) {
+      const m = new THREE.Mesh(merlonGeo, archMat);
+      m.position.set(mx, deckTop + 1.45, pz);
+      group.add(m);
+    }
+  }
+
+  // Tapered vertical stone piers anchoring the bridge down into the gorge
+  const pierGeo = new THREE.CylinderGeometry(2.6, 4.2, 34, 8);
+  for (const px of [-49, -18.5, 18.5, 49]) {
+    const pier = new THREE.Mesh(pierGeo, archMat);
+    pier.position.set(px, archBase - 16, 0);
+    group.add(pier);
+  }
+
+  return group;
+}
 
 /* ===== GLB Asset Cache ===== */
 const glbCache = new Map();
@@ -119,7 +263,7 @@ function loadGlb(url) {
             obj.material.map.anisotropy = 8;
             obj.material.map.colorSpace = THREE.SRGBColorSpace;
           }
-          obj.material.envMapIntensity = 1.35;
+          obj.material.envMapIntensity = 1.4;
         }
       });
       resolve(gltf.scene);
@@ -175,6 +319,11 @@ let heroMawFlash = null;
 let heroFireRecoil = 0;
 let enemyDragonTemplates = [];
 
+// Prebuild shared organic terrain geometries once (fast seamless realm hot-swap!)
+const organicFloorGeo = buildOrganicFloorGeometry(230, 200, 36, 28);
+const organicCliffRightGeo = buildOrganicCliffGeometry(68, 96, 38, 22, 24, 1);
+const organicCliffLeftGeo = buildOrganicCliffGeometry(68, 96, 38, 22, 24, -1);
+
 function syncCameraMode() {
   if (btnCam) {
     btnCam.textContent = firstPerson ? '1ST' : '3RD';
@@ -182,8 +331,13 @@ function syncCameraMode() {
   }
 }
 
+function syncRealmButtons(realmId) {
+  document.querySelectorAll('#skinRow .chip').forEach((b) => b.classList.toggle('active', b.dataset.skin === realmId));
+  document.querySelectorAll('#realmBar .r-chip').forEach((b) => b.classList.toggle('active', b.dataset.realm === realmId));
+  document.querySelectorAll('#pauseRealmRow .chip').forEach((b) => b.classList.toggle('active', b.dataset.realm === realmId));
+}
 
-/* ===== Fantasy Props, Banners & Floating Relic Pickups (v3) ===== */
+/* ===== Fantasy Props, Banners & Floating Relic Pickups ===== */
 const fantasyTexCache = new Map();
 function loadFantasyTex(url) {
   if (fantasyTexCache.has(url)) return fantasyTexCache.get(url);
@@ -232,8 +386,8 @@ function spawnRelic(posOverride = null) {
     group.position.copy(posOverride);
   } else {
     group.position.set(
-      (Math.random() - 0.5) * 34,
-      (Math.random() - 0.5) * 16 + 1,
+      (Math.random() - 0.5) * 62,
+      -8 + Math.random() * 34,
       -210
     );
   }
@@ -241,49 +395,54 @@ function spawnRelic(posOverride = null) {
   relicPickups.push({ group, ring, spec, baseY: group.position.y, phase: Math.random() * Math.PI * 2 });
 }
 
-async function buildWorld(realm) {
+async function buildWorld(realm, isMidFlightSwap = false) {
   const genId = ++worldGenId;
   currentRealm = realm;
+  syncRealmButtons(realm.id);
   if (titleHeading) titleHeading.textContent = realm.title;
   document.documentElement.style.setProperty('--accent', realm.accentCss);
 
   scene.fog = new THREE.Fog(realm.fogColor, realm.fogNear, realm.fogFar);
   hemiLight.color.setHex(realm.hemiTop);
   hemiLight.groundColor.setHex(realm.hemiBottom);
+  hemiLight.intensity = realm.hemiIntensity ?? 1.5;
   sunLight.color.setHex(realm.sunColor);
-  bloomPass.strength = realm.bloomStrength;
+  sunLight.intensity = realm.sunIntensity ?? 2.8;
+  renderer.toneMappingExposure = realm.exposure ?? 1.16;
+  bloomPass.strength = ultraGfx ? realm.bloomStrength : (realm.bloomStrength * 0.5);
 
   if (envRT) envRT.dispose();
   envRT = buildProceduralEnvMap(renderer, { ...realm, laserColor: realm.breathColor });
   scene.environment = ultraGfx ? envRT.texture : null;
 
-  // Dedicated Cultural Skybox
+  // Dedicated Cultural 2K Skybox
   if (skySphere) scene.remove(skySphere);
   const skyTex = texLoader.load(realm.skyTexture);
   skyTex.colorSpace = THREE.SRGBColorSpace;
   skySphere = new THREE.Mesh(
-    new THREE.SphereGeometry(950, 32, 22),
+    new THREE.SphereGeometry(980, 32, 22),
     new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
   );
   scene.add(skySphere);
 
-  // Scrolling Gorge Floor
+  // Scrolling Organic 3D Valley / Fjord / Gorge Floor
   for (const t of floorTiles) scene.remove(t);
   floorTiles = [];
   const floorMat = loadPbrMat(texLoader, realm.floorTexture, {
-    rx: 6, ry: 10, roughness: 0.42, metalness: 0.35,
-    emissive: realm.floorEmissive, emissiveIntensity: realm.floorEmissiveIntensity
+    rx: 8, ry: 10,
+    roughness: realm.floorRoughness ?? 0.65,
+    metalness: realm.floorMetalness ?? 0.1,
+    emissive: realm.floorEmissive,
+    emissiveIntensity: realm.floorEmissiveIntensity
   });
-  const tileGeo = new THREE.PlaneGeometry(180, 200);
   for (let i = 0; i < 4; i++) {
-    const tile = new THREE.Mesh(tileGeo, floorMat);
-    tile.rotation.x = -Math.PI / 2;
-    tile.position.set(0, -18, -i * 200 + 40);
+    const tile = new THREE.Mesh(organicFloorGeo, floorMat);
+    tile.position.set(0, -19.5, -i * 200 + 40);
     scene.add(tile);
     floorTiles.push(tile);
   }
 
-  // Load real GLB Dragon + GLB Cultural Landmark Kit + Enemy Dragon GLBs
+  // Load real sculpted GLB Dragon + GLB Cultural Landmark Kit + Enemy Dragon GLBs
   const [heroSrc, landmarkSrc, ...enemySrcs] = await Promise.all([
     loadGlb(realm.dragonGlb),
     loadGlb(realm.landmarkGlb),
@@ -308,12 +467,12 @@ async function buildWorld(realm) {
     })
   );
   if (heroDragonRig.head) {
-    heroMawFlash.position.set(0, -0.05, -1.35);
+    heroMawFlash.position.set(0, -0.05, -1.48);
     heroDragonRig.head.add(heroMawFlash);
   }
   scene.add(heroDragonRig.root);
 
-  // Towering Canyon Cliffs + Real GLB Cultural Landmarks (Castles / Pagodas / Viking Stave / Step-Pyramids)
+  // Sculpted Organic 3D Canyon Cliffs + Real GLB Cultural Landmarks + Arched Stone Viaducts
   for (const seg of canyonSegments) scene.remove(seg);
   canyonSegments = [];
   swayingBanners = [];
@@ -335,54 +494,63 @@ async function buildWorld(realm) {
     alphaTest: 0.15,
     side: THREE.DoubleSide
   }) : null;
-  const bannerGeo = new THREE.PlaneGeometry(7.2, 13.5);
-  const gargoyleGeo = new THREE.PlaneGeometry(8.5, 8.5);
+  const bannerGeo = new THREE.PlaneGeometry(6.8, 12.6);
+  const gargoyleGeo = new THREE.PlaneGeometry(8.0, 8.0);
   const towerGeo = new THREE.PlaneGeometry(24, 34);
   const wallMat = loadPbrMat(texLoader, realm.wallTexture, {
-    rx: 2, ry: 2, roughness: 0.62, metalness: 0.16,
-    emissive: realm.wallEmissive, emissiveIntensity: realm.wallEmissiveIntensity
+    rx: 3, ry: 3,
+    roughness: realm.wallRoughness ?? 0.78,
+    metalness: realm.wallMetalness ?? 0.08,
+    emissive: realm.wallEmissive,
+    emissiveIntensity: realm.wallEmissiveIntensity
   });
   const archMat = loadPbrMat(texLoader, realm.archTexture, {
-    rx: 3, ry: 1, roughness: 0.54, metalness: 0.22,
-    emissive: realm.wallEmissive, emissiveIntensity: realm.wallEmissiveIntensity * 0.7
+    rx: 4, ry: 2,
+    roughness: 0.62,
+    metalness: 0.14,
+    emissive: realm.wallEmissive,
+    emissiveIntensity: realm.wallEmissiveIntensity * 0.65
   });
-  const cliffGeo = new THREE.BoxGeometry(22, 72, 64);
-  const bridgeGeo = new THREE.BoxGeometry(108, 4.2, 7.5);
 
   for (let i = 0; i < 12; i++) {
     const segGroup = new THREE.Group();
     segGroup.position.set(0, 0, -i * 68);
 
-    for (const sx of [-1, 1]) {
-      const cliff = new THREE.Mesh(cliffGeo, wallMat);
-      cliff.position.set(sx * 56, 8, 0);
-      segGroup.add(cliff);
+    // Wide organic sculpted canyon cliffs (inner face around ±54 so dragon has wide ±42 flight freedom!)
+    const cliffR = new THREE.Mesh(organicCliffRightGeo, wallMat);
+    cliffR.position.set(66, 22, 0);
+    segGroup.add(cliffR);
 
-      // Place real sculpted GLB Cultural Landmark (Castle Keep / Pagoda / Stave Hall / Step-Pyramid) perched on cliff!
+    const cliffL = new THREE.Mesh(organicCliffLeftGeo, wallMat);
+    cliffL.position.set(-66, 22, 0);
+    segGroup.add(cliffL);
+
+    // Place real sculpted GLB Cultural Landmark (Castle Keep / Pagoda / Stave Hall / Step-Pyramid) perched on cliff ledges!
+    for (const sx of [-1, 1]) {
       if ((i + (sx > 0 ? 1 : 0)) % 2 === 0) {
         const lm = landmarkSrc.clone(true);
-        lm.position.set(sx * 44, -2, -6);
+        lm.position.set(sx * 54, -2, -6);
         lm.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-        lm.scale.setScalar(1.15);
+        lm.scale.setScalar(1.25);
         segGroup.add(lm);
       }
     }
 
-    // Scenic Overhead Stone Viaduct / Bridge Arch every 3rd segment + Heraldry Banners & Perched Gargoyles
+    // Real Sculpted 3D Stone Arch Viaduct Bridge every 3rd segment (at y = 20 so you can fly UNDER or OVER!)
     if (i % 3 === 1) {
-      const bridge = new THREE.Mesh(bridgeGeo, archMat);
-      bridge.position.set(0, 36, 0);
-      segGroup.add(bridge);
+      const viaduct = buildSculptedViaduct(archMat);
+      viaduct.position.set(0, 20, 0);
+      segGroup.add(viaduct);
 
-      for (const bx of [-24, 0, 24]) {
+      for (const bx of [-34, 0, 34]) {
         const banner = new THREE.Mesh(bannerGeo, bannerMat);
-        banner.position.set(bx, 27.2, 4.1);
+        banner.position.set(bx, 13.5, 4.3);
         segGroup.add(banner);
         swayingBanners.push({ mesh: banner, phase: i * 1.1 + bx * 0.15 });
       }
-      for (const gx of [-32, 32]) {
+      for (const gx of [-18.5, 18.5]) {
         const garg = new THREE.Mesh(gargoyleGeo, gargoyleMat);
-        garg.position.set(gx, 41.2, 3.8);
+        garg.position.set(gx, 26.2, 3.8);
         segGroup.add(garg);
       }
     }
@@ -391,14 +559,14 @@ async function buildWorld(realm) {
     if (i % 2 === 0) {
       for (const sx of [-1, 1]) {
         const cliffBanner = new THREE.Mesh(bannerGeo, bannerMat);
-        cliffBanner.position.set(sx * 44.5, 16, 12);
+        cliffBanner.position.set(sx * 53.5, 18, 12);
         cliffBanner.rotation.y = sx > 0 ? -Math.PI * 0.45 : Math.PI * 0.45;
         segGroup.add(cliffBanner);
         swayingBanners.push({ mesh: cliffBanner, phase: i * 0.9 + sx });
 
         if (castleTowerMat && i % 4 === 0) {
           const tower = new THREE.Mesh(towerGeo, castleTowerMat);
-          tower.position.set(sx * 52, 46, -12);
+          tower.position.set(sx * 64, 54, -12);
           tower.rotation.y = sx > 0 ? -Math.PI * 0.22 : Math.PI * 0.22;
           segGroup.add(tower);
         }
@@ -412,7 +580,7 @@ async function buildWorld(realm) {
   // Atmospheric Clouds, Wind Streaks & Blazing Sun Lens Flare
   const fxSkin = { ...realm, laserColor: realm.breathColor };
   if (nebulaField) scene.remove(nebulaField.group);
-  nebulaField = createVolumetricNebulaField(fxSkin, 26);
+  nebulaField = createVolumetricNebulaField(fxSkin, 24);
   scene.add(nebulaField.group);
 
   if (warpStreaks) scene.remove(warpStreaks.lines);
@@ -427,19 +595,33 @@ async function buildWorld(realm) {
     const count = 650;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 320;
-      pos[i * 3 + 1] = (Math.random() - 0.3) * 160;
+      pos[i * 3] = (Math.random() - 0.5) * 340;
+      pos[i * 3 + 1] = (Math.random() - 0.25) * 180;
       pos[i * 3 + 2] = -Math.random() * 480 + 20;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     emberPoints = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ color: realm.breathColor, size: 1.05, transparent: true, opacity: 0.78 })
+      new THREE.PointsMaterial({ color: realm.breathColor, size: 1.0, transparent: true, opacity: 0.72 })
     );
     scene.add(emberPoints);
   } else {
     emberPoints.material.color.setHex(realm.breathColor);
+  }
+
+  // If switching realms mid-flight, smoothly swap active enemy wave to the new realm's dragons!
+  if (isMidFlightSwap && started && !gameOver) {
+    for (const e of enemies) scene.remove(e.group);
+    for (const s of enemyShots) scene.remove(s.mesh);
+    enemies = [];
+    enemyShots = [];
+    activeBoss = null;
+    spawnTimer = 0.35;
+    showWarning(`ENTERING ${realm.subtitle}`);
+    audio.play('roar', 0.48, 1.02);
+    spawnRivalDragon(false);
+    spawnRivalDragon(false);
   }
 
   syncCameraMode();
@@ -450,6 +632,13 @@ buildWorld(REALMS.european);
 /* ===== Game State ===== */
 const MAX_HP = 100;
 const MAX_NOVAS = 3;
+
+// Expanded Dragon Flight Envelope: wide left/right (±42), low gorge dive (-13.5), high climb (+34 OVER bridges!)
+const FLIGHT_MIN_X = -42.0;
+const FLIGHT_MAX_X =  42.0;
+const FLIGHT_MIN_Y = -13.5;
+const FLIGHT_MAX_Y =  34.0;
+const FLIGHT_CENTER_Y = 7.5; // neutral cruise altitude
 
 let started = false;
 let paused = false;
@@ -473,7 +662,8 @@ let shakeMag = 0;
 let warningTimer = 0;
 let toastTimer = 0;
 
-const playerPos = new THREE.Vector3(0, 0, 0);
+const playerPos = new THREE.Vector3(0, FLIGHT_CENTER_Y, 0);
+const targetPos = new THREE.Vector2(0, FLIGHT_CENTER_Y);
 const aimInput = { x: 0, y: 0 };
 const joyInput = { x: 0, y: 0, active: false };
 let controlMode = 'neutral';
@@ -500,25 +690,24 @@ function showKill(text) {
   toastTimer = 1.8;
 }
 
-/* ===== Spawn Real Sculpted GLB Rival Dragons Flying Straight At You! ===== */
+/* ===== Spawn Real Sculpted GLB Rival Dragons Across Full Canyon Altitude ===== */
 function spawnRivalDragon(isBoss = false) {
   if (!enemyDragonTemplates.length) return;
   const tpl = enemyDragonTemplates[(Math.random() * enemyDragonTemplates.length) | 0];
   const clone = tpl.clone(true);
-  // Rotate 180 deg around Y so the rival dragon's head & jaws face STRAIGHT AT YOU!
   clone.rotation.y = Math.PI;
   const scale = isBoss ? 3.5 : (1.65 + Math.random() * 0.45);
   clone.scale.setScalar(scale);
 
-  const spreadX = isBoss ? 12 : 24;
-  const spreadY = isBoss ? 5 : 9;
+  const spreadX = isBoss ? 18 : 34;
+  const minY = isBoss ? 4 : -8;
+  const maxY = isBoss ? 22 : 28;
   clone.position.set(
     (Math.random() - 0.5) * spreadX * 2,
-    (Math.random() - 0.45) * spreadY * 2 + 2,
-    isBoss ? -165 : -135 - Math.random() * 40
+    minY + Math.random() * (maxY - minY),
+    isBoss ? -175 : -145 - Math.random() * 45
   );
 
-  // Bright hit-flash aura
   const hitShell = new THREE.Mesh(
     new THREE.SphereGeometry(2.4, 10, 8),
     new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -544,8 +733,8 @@ function spawnRivalDragon(isBoss = false) {
     age: Math.random() * 10,
     anchorX: clone.position.x,
     anchorY: clone.position.y,
-    swayAmpX: isBoss ? 15 : 7 + Math.random() * 8,
-    swayAmpY: isBoss ? 4.5 : 2.8 + Math.random() * 3.5,
+    swayAmpX: isBoss ? 22 : 9 + Math.random() * 9,
+    swayAmpY: isBoss ? 6.5 : 3.5 + Math.random() * 4.5,
     swayFreq: isBoss ? 0.65 : 1.0 + Math.random() * 0.8,
     fireTimer: 0.9 + Math.random() * 1.4,
     jawOpen: 0
@@ -567,8 +756,8 @@ const novaGeo = new THREE.IcosahedronGeometry(0.75, 1);
 function findBestTarget() {
   let bestT = null, bestMetric = Infinity;
   for (const e of enemies) {
-    if (e.dead || e.group.position.z > -4 || e.group.position.z < -200) continue;
-    const d = Math.hypot(e.group.position.x - playerPos.x, e.group.position.y - playerPos.y) * 2.8 + Math.abs(e.group.position.z) * 0.45;
+    if (e.dead || e.group.position.z > -4 || e.group.position.z < -220) continue;
+    const d = Math.hypot(e.group.position.x - playerPos.x, e.group.position.y - playerPos.y) * 2.5 + Math.abs(e.group.position.z) * 0.42;
     if (d < bestMetric) { bestMetric = d; bestT = e; }
   }
   return bestT;
@@ -583,15 +772,15 @@ function fireBreath() {
 
   const origin = new THREE.Vector3(playerPos.x, playerPos.y - 0.15, playerPos.z - 3.6);
   const locked = findBestTarget();
-  let vel = new THREE.Vector3(0, 0, -205);
+  let vel = new THREE.Vector3(0, 0, -210);
   if (locked) {
     const dir = new THREE.Vector3().subVectors(locked.group.position, origin);
-    if (Math.hypot(dir.x, dir.y) < 18) vel = dir.normalize().multiplyScalar(210);
+    if (Math.hypot(dir.x, dir.y) < 24) vel = dir.normalize().multiplyScalar(215);
   }
   const bolt = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: currentRealm.breathColor }));
   bolt.position.copy(origin);
   scene.add(bolt);
-  playerShots.push({ mesh: bolt, vel, dmg: 1.5, homing: false, target: null, life: 1.5 });
+  playerShots.push({ mesh: bolt, vel, dmg: 1.5, homing: false, target: null, life: 1.6 });
 }
 
 function fireNova() {
@@ -608,7 +797,7 @@ function fireNova() {
   orb.add(halo);
   orb.position.set(playerPos.x, playerPos.y - 0.1, playerPos.z - 3.8);
   scene.add(orb);
-  playerShots.push({ mesh: orb, vel: new THREE.Vector3(0, 0, -135), dmg: 7, homing: true, target, life: 2.8 });
+  playerShots.push({ mesh: orb, vel: new THREE.Vector3(0, 0, -140), dmg: 7, homing: true, target, life: 2.8 });
 }
 
 function triggerWingRoll() {
@@ -620,10 +809,10 @@ function triggerWingRoll() {
 }
 
 const enemyBoltGeo = new THREE.SphereGeometry(0.55, 10, 8);
-function spawnEnemyFireball(origin, targetPos, colorHex, speed = 74, dmg = 14) {
+function spawnEnemyFireball(origin, targetPosVec, colorHex, speed = 74, dmg = 14) {
   const mesh = new THREE.Mesh(enemyBoltGeo, new THREE.MeshBasicMaterial({ color: colorHex }));
   mesh.position.copy(origin);
-  const dir = new THREE.Vector3().subVectors(targetPos, origin).normalize();
+  const dir = new THREE.Vector3().subVectors(targetPosVec, origin).normalize();
   scene.add(mesh);
   enemyShots.push({ mesh, vel: dir.multiplyScalar(speed), dmg, life: 4.0 });
 }
@@ -660,13 +849,13 @@ function resetRun() {
   rollTimer = 0; rollCooldown = 0;
   spawnTimer = 0.2; bossCooldown = 28;
   gameOver = false; paused = false;
-  playerPos.set(0, 0, 0);
+  playerPos.set(0, FLIGHT_CENTER_Y, 0);
+  targetPos.set(0, FLIGHT_CENTER_Y);
   aimInput.x = 0; aimInput.y = 0;
   joyInput.x = 0; joyInput.y = 0; joyInput.active = false;
   controlMode = 'neutral';
   if (pauseOverlay) pauseOverlay.style.display = 'none';
   if (gameOverOverlay) gameOverOverlay.style.display = 'none';
-  // Immediately spawn 2 rival dragons right ahead so the sky is alive on frame 1!
   spawnRivalDragon(false);
   spawnRivalDragon(false);
 }
@@ -679,12 +868,24 @@ function launchGame() {
   resetRun();
 }
 
+function selectRealm(realmId, isMidFlight = true) {
+  const next = REALMS[realmId];
+  if (!next || next.id === currentRealm.id) return;
+  buildWorld(next, isMidFlight);
+}
+
 /* ===== Controls Binding ===== */
 btnStart?.addEventListener('click', launchGame);
 btnResume?.addEventListener('click', () => { paused = false; pauseOverlay.style.display = 'none'; });
 btnRestart?.addEventListener('click', () => resetRun());
 btnRetry?.addEventListener('click', () => resetRun());
 btnCam?.addEventListener('click', () => { firstPerson = !firstPerson; syncCameraMode(); });
+
+btnRealm?.addEventListener('click', () => {
+  if (!realmBar) return;
+  const open = realmBar.classList.toggle('open');
+  btnRealm.classList.toggle('on', open);
+});
 
 function toggleUltraGfx() {
   ultraGfx = !ultraGfx;
@@ -705,11 +906,25 @@ btnFull?.addEventListener('click', () => {
   else document.exitFullscreen?.().catch(() => {});
 });
 
+// Start-screen Realm Chips
 document.querySelectorAll('#skinRow .chip').forEach((btn) => {
+  btn.addEventListener('click', () => selectRealm(btn.dataset.skin, false));
+});
+// Instant Mid-Flight Realm Bar Chips
+document.querySelectorAll('#realmBar .r-chip').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectRealm(btn.dataset.realm, true);
+  });
+});
+// Pause-menu Realm Chips
+document.querySelectorAll('#pauseRealmRow .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('#skinRow .chip').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    buildWorld(REALMS[btn.dataset.skin] || REALMS.european);
+    selectRealm(btn.dataset.realm, true);
+    if (paused) {
+      paused = false;
+      pauseOverlay.style.display = 'none';
+    }
   });
 });
 
@@ -723,13 +938,13 @@ window.addEventListener('pointerdown', (e) => {
 window.addEventListener('mousemove', (e) => {
   if (!started || paused || joyInput.active) return;
   if (Date.now() - lastTouchMs < 900) return;
-  if (e.target && e.target.closest && e.target.closest('button, .overlay, #joypad, #actionCluster, #topBar')) return;
+  if (e.target && e.target.closest && e.target.closest('button, .overlay, #joypad, #actionCluster, #topBar, #realmBar')) return;
   controlMode = 'mouse';
   aimInput.x = (e.clientX / window.innerWidth) * 2 - 1;
   aimInput.y = -((e.clientY / window.innerHeight) * 2 - 1);
 });
 window.addEventListener('mousedown', (e) => {
-  if (!started || paused || gameOver || e.target.closest('button, .overlay, #joypad, #actionCluster')) return;
+  if (!started || paused || gameOver || e.target.closest('button, .overlay, #joypad, #actionCluster, #realmBar')) return;
   if (e.button === 2) fireNova();
   else firingBreath = true;
 });
@@ -743,6 +958,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyV') { firstPerson = !firstPerson; syncCameraMode(); }
   if (e.code === 'KeyG') toggleUltraGfx();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerWingRoll();
+  if (e.code === 'Digit1') selectRealm('european', started);
+  if (e.code === 'Digit2') selectRealm('chinese', started);
+  if (e.code === 'Digit3') selectRealm('nordic', started);
+  if (e.code === 'Digit4') selectRealm('aztec', started);
   if (e.code === 'KeyP' && started && !gameOver) {
     paused = !paused;
     pauseOverlay.style.display = paused ? 'grid' : 'none';
@@ -807,7 +1026,7 @@ function animate(now) {
   lastTime = now;
   const t = now * 0.001;
 
-  const scrollSpeed = started && !paused && !gameOver ? 72 : 30;
+  const scrollSpeed = started && !paused && !gameOver ? 74 : 30;
   for (const tile of floorTiles) {
     tile.position.z += scrollSpeed * dt;
     if (tile.position.z > 160) tile.position.z -= 800;
@@ -836,12 +1055,12 @@ function animate(now) {
 
   if (!started) {
     if (heroDragonRig) {
-      heroDragonRig.root.position.set(0, -0.5, -2.5);
+      heroDragonRig.root.position.set(0, 2.5, -2.5);
       heroDragonRig.root.rotation.set(0, 0, Math.sin(t * 0.8) * 0.14);
       animateDragonRig(heroDragonRig, t, 4.6, 0.42, 0.1, Math.sin(t * 0.8) * 0.2);
     }
-    camera.position.set(Math.sin(t * 0.6) * 2.2, 2.2 + Math.cos(t * 0.9) * 0.5, 4.5);
-    camera.lookAt(0, 0.2, -32);
+    camera.position.set(Math.sin(t * 0.6) * 2.4, 5.2 + Math.cos(t * 0.9) * 0.5, 4.8);
+    camera.lookAt(0, 3.2, -32);
     composer.render();
     return;
   }
@@ -875,24 +1094,37 @@ function animate(now) {
     if (toastTimer <= 0 && killToast) killToast.textContent = '';
   }
 
-  // Dead-center HOTAS steering
-  let ix = joyInput.active ? joyInput.x : (controlMode === 'mouse' ? aimInput.x : 0);
-  let iy = joyInput.active ? joyInput.y : (controlMode === 'mouse' ? aimInput.y : 0);
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) { ix = -1; controlMode = 'keys'; }
-  if (keys.has('KeyD') || keys.has('ArrowRight')) { ix = 1; controlMode = 'keys'; }
-  if (keys.has('KeyW') || keys.has('ArrowUp')) { iy = 1; controlMode = 'keys'; }
-  if (keys.has('KeyS') || keys.has('ArrowDown')) { iy = -1; controlMode = 'keys'; }
+  // Expanded Free-Flight Steering (Soar high OVER bridges, dive low into the gorge, bank wide left/right!)
+  let kx = 0, ky = 0;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) kx -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) kx += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) ky += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) ky -= 1;
 
-  const targetX = THREE.MathUtils.clamp(ix * 28, -28, 28);
-  const targetY = THREE.MathUtils.clamp(iy * 12.5, -9.5, 14.0);
-  playerPos.x = THREE.MathUtils.lerp(playerPos.x, targetX, Math.min(1, dt * 10.0));
-  playerPos.y = THREE.MathUtils.lerp(playerPos.y, targetY, Math.min(1, dt * 10.0));
+  if (kx !== 0 || ky !== 0) {
+    controlMode = 'keys';
+    targetPos.x = THREE.MathUtils.clamp(targetPos.x + kx * 58 * dt, FLIGHT_MIN_X, FLIGHT_MAX_X);
+    targetPos.y = THREE.MathUtils.clamp(targetPos.y + ky * 38 * dt, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
+  } else if (joyInput.active) {
+    // Touch Reins: smooth velocity steering so you can climb high over bridges or hold any lane/altitude!
+    targetPos.x = THREE.MathUtils.clamp(targetPos.x + joyInput.x * 64 * dt, FLIGHT_MIN_X, FLIGHT_MAX_X);
+    targetPos.y = THREE.MathUtils.clamp(targetPos.y + joyInput.y * 42 * dt, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
+  } else if (controlMode === 'mouse') {
+    targetPos.x = THREE.MathUtils.clamp(aimInput.x * FLIGHT_MAX_X, FLIGHT_MIN_X, FLIGHT_MAX_X);
+    const mouseY = aimInput.y >= 0
+      ? FLIGHT_CENTER_Y + aimInput.y * (FLIGHT_MAX_Y - FLIGHT_CENTER_Y)
+      : FLIGHT_CENTER_Y + aimInput.y * (FLIGHT_CENTER_Y - FLIGHT_MIN_Y);
+    targetPos.y = THREE.MathUtils.clamp(mouseY, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
+  }
 
-  const bankZ = THREE.MathUtils.clamp((playerPos.x - targetX) * 0.08, -0.68, 0.68);
-  const pitchX = THREE.MathUtils.clamp((targetY - playerPos.y) * 0.055, -0.36, 0.36);
+  playerPos.x = THREE.MathUtils.lerp(playerPos.x, targetPos.x, Math.min(1, dt * 10.5));
+  playerPos.y = THREE.MathUtils.lerp(playerPos.y, targetPos.y, Math.min(1, dt * 10.5));
+
+  const bankZ = THREE.MathUtils.clamp((playerPos.x - targetPos.x) * 0.085, -0.72, 0.72);
+  const pitchX = THREE.MathUtils.clamp((targetPos.y - playerPos.y) * 0.06, -0.42, 0.42);
   const rollAngle = rollTimer > 0 ? rollDir * (1 - rollTimer / 0.65) * Math.PI * 2 : 0;
 
-  headLight.position.set(playerPos.x, playerPos.y + 4, playerPos.z - 28);
+  headLight.position.set(playerPos.x, playerPos.y + 5, playerPos.z - 28);
 
   let sx = 0, sy = 0;
   if (shakeTime > 0) {
@@ -901,7 +1133,7 @@ function animate(now) {
     sy = (Math.random() - 0.5) * shakeMag;
   }
 
-  const targetFov = rollTimer > 0 ? 78 : 66;
+  const targetFov = rollTimer > 0 ? 79 : 68;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 11));
     camera.updateProjectionMatrix();
@@ -926,14 +1158,14 @@ function animate(now) {
   }
 
   if (firstPerson) {
-    // True Dragon-Back Rider View: sit right on the dragon's shoulders looking over its sculpted neck, horns & sweeping wings!
+    // True Dragon-Back Rider View: sit right on the dragon's shoulders looking over its sculpted head, horns & sweeping wings!
     camera.position.set(playerPos.x + sx, playerPos.y + 1.55 + sy, playerPos.z + 1.35);
-    camera.rotation.set(pitchX * 0.32 - 0.04, 0, bankZ * 0.28 + rollAngle);
+    camera.rotation.set(pitchX * 0.34 - 0.04, 0, bankZ * 0.28 + rollAngle);
   } else {
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, playerPos.x * 0.72, dt * 6) + sx;
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, playerPos.y * 0.68 + 3.4, dt * 6) + sy;
-    camera.position.z = 11.2;
-    camera.lookAt(playerPos.x * 0.35, playerPos.y * 0.35, -45);
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, playerPos.x * 0.86, dt * 7.5) + sx;
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, playerPos.y * 0.90 + 3.6, dt * 7.5) + sy;
+    camera.position.z = 11.4;
+    camera.lookAt(playerPos.x * 0.65, playerPos.y * 0.72, -48);
   }
 
   if (firingBreath) fireBreath();
@@ -943,7 +1175,7 @@ function animate(now) {
     b.mesh.rotation.x = Math.sin(elapsed * 2.8 + b.phase) * 0.12;
   }
 
-  // Mid-air Fantasy Relic pickups (Vitality Chalice, Mana Crystal, Inferno Signet)
+  // Mid-air Fantasy Relic pickups
   fireSurgeTimer = Math.max(0, fireSurgeTimer - dt);
   relicSpawnTimer -= dt;
   if (relicSpawnTimer <= 0 && relicPickups.length < 3) {
@@ -956,7 +1188,7 @@ function animate(now) {
     r.group.position.y = r.baseY + Math.sin(elapsed * 3.2 + r.phase) * 1.1;
     r.ring.rotation.z += dt * 2.2;
     r.ring.rotation.y += dt * 1.4;
-    if (r.group.position.distanceTo(playerPos) < 5.2) {
+    if (r.group.position.distanceTo(playerPos) < 5.5) {
       if (r.spec.id === 'vitality') hp = Math.min(MAX_HP, hp + 28);
       else if (r.spec.id === 'dragonfire') { fireEnergy = 100; fireSurgeTimer = 4.5; }
       else if (r.spec.id === 'inferno') { novas = Math.min(MAX_NOVAS, novas + 1); score += 350; }
@@ -992,17 +1224,17 @@ function animate(now) {
     const pos = e.group.position;
 
     if (e.isBoss) {
-      if (pos.z < -58) pos.z += e.speed * 1.4 * dt;
-      else pos.z = -58 + Math.sin(e.age * 0.7) * 10;
+      if (pos.z < -62) pos.z += e.speed * 1.4 * dt;
+      else pos.z = -62 + Math.sin(e.age * 0.7) * 10;
       const prevX = pos.x;
       pos.x = Math.sin(e.age * e.swayFreq) * e.swayAmpX;
-      pos.y = 2.0 + Math.sin(e.age * e.swayFreq * 1.5) * e.swayAmpY;
+      pos.y = 10.0 + Math.sin(e.age * e.swayFreq * 1.5) * e.swayAmpY;
       e.group.rotation.z = THREE.MathUtils.clamp((prevX - pos.x) * 0.35, -0.45, 0.45);
     } else {
       pos.z += e.speed * dt;
       const prevX = pos.x;
-      pos.x = THREE.MathUtils.clamp(e.anchorX + Math.sin(e.age * e.swayFreq) * e.swayAmpX, -25, 25);
-      pos.y = THREE.MathUtils.clamp(e.anchorY + Math.cos(e.age * e.swayFreq * 1.2) * e.swayAmpY, -7, 13);
+      pos.x = THREE.MathUtils.clamp(e.anchorX + Math.sin(e.age * e.swayFreq) * e.swayAmpX, -38, 38);
+      pos.y = THREE.MathUtils.clamp(e.anchorY + Math.cos(e.age * e.swayFreq * 1.2) * e.swayAmpY, -10, 30);
       e.group.rotation.z = THREE.MathUtils.clamp((prevX - pos.x) * 0.42, -0.7, 0.7);
     }
 
@@ -1013,7 +1245,7 @@ function animate(now) {
       e.hitShell.material.opacity = e.hitFlash * 0.55;
     }
 
-    if (pos.z > -150 && pos.z < -16) {
+    if (pos.z > -160 && pos.z < -16) {
       e.fireTimer -= dt;
       if (e.fireTimer < 0.55 && e.fireTimer > 0) {
         e.jawOpen = 1 - e.fireTimer / 0.55;
@@ -1053,7 +1285,7 @@ function animate(now) {
     const s = playerShots[i];
     s.life -= dt;
     if (s.homing && s.target && !s.target.dead) {
-      const desired = new THREE.Vector3().subVectors(s.target.group.position, s.mesh.position).normalize().multiplyScalar(148);
+      const desired = new THREE.Vector3().subVectors(s.target.group.position, s.mesh.position).normalize().multiplyScalar(152);
       s.vel.lerp(desired, Math.min(1, dt * 8.5));
     }
     s.mesh.position.addScaledVector(s.vel, dt);

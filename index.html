@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER — Photorealistic Aerial Dragon Combat</title>
+  <title>DRAGON FIGHTER — Built with the Moonskai Game Machine</title>
   <link rel="stylesheet" href="./src/styles/hud.css" />
   <script type="importmap">
   {
@@ -29,11 +29,20 @@
       <span class="s-item streak"><small>STREAK</small><strong id="combo">x1</strong></span>
     </div>
     <div class="top-actions">
+      <button id="btnRealm" class="f-pill on" type="button">REALMS</button>
       <button id="btnCam" class="f-pill on" type="button">1ST</button>
       <button id="btnGfx" class="f-pill on" type="button">ULTRA</button>
       <button id="btnPause" class="f-pill" type="button">PAUSE</button>
       <button id="btnFull" class="f-pill" type="button">FULL</button>
     </div>
+  </div>
+
+  <!-- Instant Mid-Flight World / Realm Switcher Bar -->
+  <div id="realmBar" class="open" aria-label="Switch Realm">
+    <button class="r-chip active" data-realm="european" type="button">Highlands</button>
+    <button class="r-chip" data-realm="chinese" type="button">Jade Sky</button>
+    <button class="r-chip" data-realm="nordic" type="button">Frostspire</button>
+    <button class="r-chip" data-realm="aztec" type="button">Quetzal</button>
   </div>
 
   <!-- Boss Health Bar & Incoming Elder Warning -->
@@ -47,7 +56,7 @@
   <div id="aimDot"></div>
   <div id="killToast"></div>
 
-  <!-- Minimal Forged-Iron Vitality & Dragonfire Bars (Matches Approved Mockup) -->
+  <!-- Minimal Forged-Iron Vitality & Dragonfire Bars -->
   <div id="vitalWrap">
     <div class="bar-row">
       <span class="bar-lbl">VITALITY</span>
@@ -80,31 +89,41 @@
     </div>
   </div>
 
+  <!-- Subtle Engine Attribution Badge -->
+  <div id="engineBadge">BUILT WITH THE MOONSKAI GAME MACHINE</div>
+
   <!-- Start / Realm Selection Overlay -->
   <div id="startOverlay" class="overlay">
     <div class="card">
-      <div class="kicker">MOONSKAI ENGINE v1.3 • REAL 3D DRAGON &amp; REALM ASSETS</div>
+      <div class="kicker">BUILT WITH THE MOONSKAI GAME MACHINE • v1.16 ENGINE</div>
       <h1 id="titleHeading">DRAGON FIGHTER</h1>
-      <p class="subtitle">Choose your mythological dragon and realm. Every world features its own sculpted 3D dragon, cultural architecture, and sky.</p>
+      <p class="subtitle">Choose your mythological dragon and realm — or hot-swap worlds anytime mid-flight. Soar under or over stone viaducts across sculpted 3D canyons.</p>
 
       <div class="section-lbl">SELECT DRAGON CULTURE &amp; REALM</div>
       <div class="chip-row" id="skinRow">
-        <button class="chip active" data-skin="european" type="button">European Highlands (Castles)</button>
+        <button class="chip active" data-skin="european" type="button">European Highlands (Daylight)</button>
         <button class="chip" data-skin="chinese" type="button">Imperial Jade Sky (Pagodas)</button>
-        <button class="chip" data-skin="nordic" type="button">Frostspire Fjord (Norse)</button>
+        <button class="chip" data-skin="nordic" type="button">Frostspire Fjord (Glacier)</button>
         <button class="chip" data-skin="aztec" type="button">Solar Quetzal (Pyramids)</button>
       </div>
 
       <button id="btnStart" class="cta" type="button">MOUNT DRAGON</button>
-      <p class="hint">Drag Reins / Mouse / WASD to Fly • Space / Flame = Dragonfire • M / Nova = Homing Fireball • Shift / Roll = Wing Roll • V = 1ST/3RD View</p>
+      <p class="hint">Drag Reins / Mouse / WASD to Fly (High Over Bridges &amp; Low Through Gorges) • Space / Flame = Dragonfire • M / Nova = Homing Fireball • Shift / Roll = Wing Roll • V = 1ST/3RD • 1–4 = Switch Realm</p>
     </div>
   </div>
 
-  <!-- Pause Overlay -->
+  <!-- Pause Overlay (with Direct Realm Switcher) -->
   <div id="pauseOverlay" class="overlay" style="display:none">
     <div class="card compact">
-      <div class="kicker">FLIGHT PAUSED</div>
+      <div class="kicker">FLIGHT PAUSED • MOONSKAI GAME MACHINE</div>
       <h2>SADDLE HOLD</h2>
+      <div class="section-lbl">SWITCH REALM MID-FLIGHT</div>
+      <div class="chip-row" id="pauseRealmRow">
+        <button class="chip active" data-realm="european" type="button">Highlands</button>
+        <button class="chip" data-realm="chinese" type="button">Jade Sky</button>
+        <button class="chip" data-realm="nordic" type="button">Frostspire</button>
+        <button class="chip" data-realm="aztec" type="button">Quetzal</button>
+      </div>
       <div class="btn-row">
         <button id="btnResume" class="cta" type="button">RESUME FLIGHT</button>
         <button id="btnRestart" class="chip" type="button">RESTART REALM</button>

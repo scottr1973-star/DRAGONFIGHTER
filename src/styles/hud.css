@@ -1,4 +1,4 @@
-/* DRAGON FIGHTER v2 — Minimal Forged-Iron & Ember Fantasy UI (Zero Sci-Fi HUD) */
+/* DRAGON FIGHTER v4 — Minimal Forged-Iron & Ember Fantasy UI (Built with the Moonskai Game Machine) */
 :root {
   --accent: #ff8a2a;
   --gold: #e6b85c;
@@ -44,7 +44,7 @@ html, body {
 .s-item.streak strong { color: var(--accent); }
 .s-div { width: 1px; height: 22px; background: rgba(215, 172, 110, 0.25); }
 
-.top-actions { display: flex; gap: 6px; pointer-events: auto; }
+.top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto; }
 .f-pill {
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 10px; font-weight: 700; letter-spacing: 1.1px;
@@ -58,9 +58,52 @@ html, body {
   background: rgba(54, 30, 14, 0.78);
 }
 
+/* Instant Mid-Flight Realm Switcher Bar */
+#realmBar {
+  position: fixed;
+  top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+  right: 12px;
+  display: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  z-index: 21;
+  pointer-events: auto;
+}
+#realmBar.open { display: flex; }
+.r-chip {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.9px;
+  padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  color: rgba(246, 232, 210, 0.86);
+  background: rgba(16, 12, 10, 0.74);
+  border: 1px solid rgba(196, 152, 92, 0.36);
+  backdrop-filter: blur(6px);
+  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.1s;
+}
+.r-chip:active { transform: scale(0.95); }
+.r-chip.active {
+  color: #fffaf0;
+  border-color: var(--accent);
+  background: rgba(88, 44, 14, 0.86);
+  box-shadow: 0 0 12px rgba(255, 138, 42, 0.32);
+}
+
+/* Subtle Moonskai Game Machine Attribution */
+#engineBadge {
+  position: fixed; bottom: max(6px, env(safe-area-inset-bottom)); left: 50%;
+  transform: translateX(-50%);
+  z-index: 18; pointer-events: none;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 8.5px; font-weight: 700; letter-spacing: 1.8px;
+  color: rgba(245, 224, 190, 0.56);
+  text-shadow: 0 1px 6px rgba(0,0,0,0.85);
+  white-space: nowrap;
+}
+
 /* Boss Bar & Warning */
 #bossBarWrap {
-  position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
   width: min(380px, 78vw); z-index: 22; display: none; pointer-events: none;
 }
 .boss-hdr {
@@ -77,7 +120,7 @@ html, body {
   transition: width 0.14s ease-out;
 }
 #warningBanner {
-  position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 118px; left: 50%; transform: translateX(-50%);
   padding: 7px 18px; border-radius: 4px; z-index: 23;
   font-size: 12px; font-weight: 700; letter-spacing: 2.2px;
   color: #ffe8c2; background: rgba(120, 22, 10, 0.84);
@@ -95,7 +138,7 @@ html, body {
   opacity: 0.72; pointer-events: none; z-index: 15;
 }
 #killToast {
-  position: fixed; top: 100px; right: 16px; z-index: 20; pointer-events: none;
+  position: fixed; top: 112px; right: 16px; z-index: 20; pointer-events: none;
   font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700;
   letter-spacing: 1px; color: #ffe0a8; text-align: right;
   text-shadow: 0 2px 6px rgba(0,0,0,0.9);
@@ -137,7 +180,7 @@ html, body {
 
 /* Organic Translucent Touch Controls */
 #touchWrap {
-  position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom));
+  position: fixed; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom));
   display: flex; align-items: flex-end; justify-content: space-between;
   padding: 0 16px; z-index: 25; pointer-events: none;
 }
@@ -197,25 +240,25 @@ html, body {
   backdrop-filter: blur(5px);
 }
 .card {
-  width: min(520px, 94vw); padding: 26px 24px; border-radius: 12px; text-align: center;
+  width: min(540px, 94vw); padding: 26px 24px; border-radius: 12px; text-align: center;
   background: linear-gradient(180deg, rgba(26, 19, 14, 0.94), rgba(14, 10, 8, 0.96));
   border: 1px solid rgba(216, 168, 98, 0.48);
   box-shadow: 0 20px 60px rgba(0,0,0,0.78);
 }
-.card.compact { width: min(380px, 90vw); }
+.card.compact { width: min(400px, 92vw); }
 .kicker {
   font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700;
-  letter-spacing: 2.2px; color: var(--accent); margin-bottom: 6px;
+  letter-spacing: 2px; color: var(--accent); margin-bottom: 6px;
 }
 .card h1 { margin: 0 0 8px; font-size: clamp(26px, 6vw, 38px); letter-spacing: 2px; color: #fff5e4; }
-.card h2 { margin: 0 0 16px; font-size: 24px; letter-spacing: 1.5px; color: #fff5e4; }
+.card h2 { margin: 0 0 12px; font-size: 24px; letter-spacing: 1.5px; color: #fff5e4; }
 .subtitle {
   font-family: system-ui, sans-serif; font-size: 13px; line-height: 1.45;
   color: rgba(238, 222, 198, 0.82); margin: 0 0 18px;
 }
 .section-lbl {
   font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700;
-  letter-spacing: 1.8px; color: rgba(224, 188, 134, 0.72); margin: 12px 0 8px;
+  letter-spacing: 1.8px; color: rgba(224, 188, 134, 0.72); margin: 10px 0 8px;
 }
 .chip-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
 .chip {
@@ -248,4 +291,11 @@ html, body {
   position: fixed; bottom: 8px; left: 8px; right: 8px; z-index: 99; display: none;
   padding: 10px; border-radius: 6px; background: rgba(120, 12, 12, 0.94);
   border: 1px solid #ff6666; color: #ffecec; font-family: monospace; font-size: 11px; white-space: pre-wrap;
+}
+
+@media (max-width: 560px) {
+  .score-banner { padding: 5px 10px; gap: 8px; }
+  .s-item strong { font-size: 14px; }
+  .f-pill { padding: 5px 8px; font-size: 9.5px; }
+  .r-chip { padding: 4px 8px; font-size: 9.5px; }
 }
