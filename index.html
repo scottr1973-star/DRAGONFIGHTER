@@ -3,8 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER — Built with the Moonskai Game Machine</title>
-  <link rel="stylesheet" href="./src/styles/hud.css" />
+  <title>DRAGON FIGHTER — 2026 Arcade &amp; Open World PWA</title>
+  <meta name="theme-color" content="#0b1116" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dragon Fighter" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./src/styles/hud.css?v=9.0" />
   <script type="importmap">
   {
     "imports": {
@@ -93,10 +100,14 @@
   <!-- Subtle Engine Attribution Badge -->
   <div id="engineBadge">BUILT WITH THE MOONSKAI GAME MACHINE</div>
 
-  <!-- Start / Realm Selection Overlay -->
+  <!-- Start / Realm Selection Overlay with Clickable 2026 Splash Image -->
   <div id="startOverlay" class="overlay">
-    <div class="card">
-      <div class="kicker">BUILT WITH THE MOONSKAI GAME MACHINE • v1.16 ENGINE</div>
+    <div class="card splash-card">
+      <div class="splash-hero-wrap" id="arcadeSplashHero" onclick="document.getElementById('btnStart').click()" title="Click to Mount Dragon">
+        <img src="./assets/dragon_fighter_splash.jpg" alt="Dragon Fighter 2026" />
+        <div class="splash-play-badge">▶ CLICK TO MOUNT DRAGON</div>
+      </div>
+      <div class="kicker">DRAGON FIGHTER v9.0 • MOONSKAI GAME MACHINE PWA</div>
       <h1 id="titleHeading">DRAGON FIGHTER</h1>
       <p class="subtitle">Choose your mythological dragon and realm — or hot-swap worlds anytime mid-flight. Soar under or over stone viaducts across sculpted 3D canyons.</p>
 
@@ -151,6 +162,11 @@
 
   <div id="err"></div>
 </div>
-<script type="module" src="./src/main.js?v=8.2"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}
+</script>
+<script type="module" src="./src/main.js?v=9.0"></script>
 </body>
 </html>

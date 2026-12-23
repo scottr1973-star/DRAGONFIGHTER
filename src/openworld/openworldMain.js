@@ -1,4 +1,9 @@
-// DRAGON FIGHTER v8.0 — Open World Realm Controller (Free Flight, Land & Crawl, On-Foot Rider, Wild Taming, Dragon & Accessory Market)
+// DRAGON FIGHTER v9.0 — 2026 Unified Open World Realm Controller
+// Extends the original 2026 Arcade Dragon Fighter into a 2.2 km Open World:
+// Volumetric FireballVfxManager dragonfire & Inferno Nova comets, VolumetricExplosionManager impacts,
+// 1st-Person Dragon-Rider Flight Camera (V / 1ST-3RD), Wing Barrel Roll (R / ROLL),
+// Live 4-Realm Atmosphere Switcher (1-4), Land & Crawl (L), On-Foot Exploration (F),
+// Wild Dragon Taming (E), Dragon & Accessory Market (B), and Installable PWA support.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -7,9 +12,18 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 
 import { DragonAudio } from '../audio/DragonAudio.js';
 import { createPhotoGradePass } from '../graphics/photoGradePass.js';
+import { FireballVfxManager } from '../graphics/fireballFx.js';
+import { VolumetricExplosionManager } from '../graphics/explosionFx.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=8.4';
-import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=8.4';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=9.0';
+import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=9.0';
+
+// Register PWA Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
 
 // DOM Elements
 const canvas = document.getElementById('game');
@@ -28,22 +42,24 @@ const mkGoldEl = document.getElementById('mkGold');
 const tabDragons = document.getElementById('tabDragons');
 const tabAccessories = document.getElementById('tabAccessories');
 const welcomeOverlay = document.getElementById('welcomeOverlay');
+const btnCam = document.getElementById('btnCam');
+const realmChips = Array.from(document.querySelectorAll('#realmBar .r-chip'));
 
 // Three.js Renderer + Feature-Film Post-Processing
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.28;
+renderer.toneMappingExposure = 1.26;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 2200);
+const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.25, 2200);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.55, 0.86);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.55, 0.84);
 composer.addPass(bloomPass);
 const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
 photoGradePass.uniforms.uVignette.value = 0.08;
@@ -58,6 +74,10 @@ const gltfLoader = new GLTFLoader();
 const world = new OpenWorldBuilder(scene, texLoader, gltfLoader, renderer);
 const actorFactory = new DragonActorFactory(gltfLoader, texLoader);
 const wildManager = new WildDragonManager(scene, actorFactory);
+
+// Real 2026 Arcade Volumetric Fireball & Explosion VFX Managers!
+const fireballVfx = new FireballVfxManager(scene);
+const explosions = new VolumetricExplosionManager(scene, null);
 
 // Persistent Player Profile (saved locally in browser)
 const SAVE_KEY = 'dragon_fighter_openworld_v8';
@@ -85,14 +105,19 @@ const state = {
   marketOpen: false,
   marketTab: 'dragons',
   touchVisible: false,
+  firstPerson: false,
+  realmId: 'european',
   mode: 'FLY', // 'FLY' | 'CRAWL' | 'FOOT'
   camYaw: 0,
-  camPitch: 0.22,
+  camPitch: 0.20,
   dragonPos: new THREE.Vector3(185, 36, 230),
   dragonYaw: Math.PI,
   dragonPitch: 0,
   dragonRoll: 0,
   dragonSpeed: 0,
+  rollTimer: 0,
+  rollDuration: 0.65,
+  rollDir: 1,
   riderPos: new THREE.Vector3(185, 14, 210),
   riderYaw: Math.PI,
   riderVelY: 0,
@@ -101,6 +126,7 @@ const state = {
   breathing: false,
   fireballs: [],
   fireCd: 0,
+  novaCd: 0,
   keys: Object.create(null),
   stickMove: { x: 0, y: 0 },
   stickLook: { x: 0, y: 0 },
@@ -119,6 +145,14 @@ let activeDragonRig = null;
 const walkableRider = actorFactory.createWalkableRider();
 walkableRider.root.visible = false;
 scene.add(walkableRider.root);
+
+// Reusable math temporaries
+const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _tmpQuat = new THREE.Quaternion();
+const _tmpVec = new THREE.Vector3();
+const _tmpFwd = new THREE.Vector3();
+const _tmpCamPos = new THREE.Vector3();
+const _tmpLook = new THREE.Vector3();
 
 // Toast Helper
 let toastTimer = null;
@@ -150,6 +184,13 @@ function getEffectiveStats() {
   };
 }
 
+function syncFirstPersonVisibility() {
+  if (activeDragonRig && activeDragonRig.riderSeatMesh) {
+    activeDragonRig.riderSeatMesh.visible = (state.mode !== 'FOOT') && !state.firstPerson;
+  }
+  walkableRider.root.visible = (state.mode === 'FOOT') && !state.firstPerson;
+}
+
 async function mountDragonSpecies(speciesId) {
   const prevPos = activeDragonRig ? activeDragonRig.root.position.clone() : state.dragonPos.clone();
   const prevYaw = state.dragonYaw;
@@ -161,9 +202,7 @@ async function mountDragonSpecies(speciesId) {
   activeDragonRig = await actorFactory.createDragonInstance(speciesId, profile.equippedAccessories);
   activeDragonRig.root.position.copy(prevPos);
   activeDragonRig.root.rotation.y = prevYaw;
-  if (activeDragonRig.riderSeatMesh) {
-    activeDragonRig.riderSeatMesh.visible = (state.mode !== 'FOOT');
-  }
+  syncFirstPersonVisibility();
   scene.add(activeDragonRig.root);
   mountNameEl.textContent = getSpeciesById(speciesId).name;
 }
@@ -172,28 +211,77 @@ async function mountDragonSpecies(speciesId) {
 mountDragonSpecies(profile.activeDragonId);
 wildManager.spawnWildDragons();
 
-// --- DRAGONFIRE BREATH PROJECTILES ---
-const fbGeo = new THREE.SphereGeometry(0.75, 12, 10);
-function spawnDragonFireball() {
+// --- LIVE 4-REALM ATMOSPHERE SWITCHER ---
+function switchRealm(realmId) {
+  const realm = world.applyRealm(realmId);
+  state.realmId = realm.id;
+  realmChips.forEach((chip) => {
+    chip.classList.toggle('active', chip.dataset.realm === realm.id);
+  });
+  showToast(`Realm Shifted: ${realm.name}`);
+}
+
+// --- 1ST-PERSON / 3RD-PERSON CAMERA TOGGLE ---
+function toggleCameraView() {
+  state.firstPerson = !state.firstPerson;
+  syncFirstPersonVisibility();
+  if (btnCam) {
+    btnCam.textContent = state.firstPerson ? '1ST POV' : '3RD CAM';
+    btnCam.classList.toggle('on', state.firstPerson);
+  }
+  showToast(state.firstPerson ? '1st-Person Dragon-Rider View (Press V for 3rd-Person)' : '3rd-Person Chase Camera');
+}
+
+// --- WING BARREL ROLL (from Arcade Mode!) ---
+function triggerBarrelRoll() {
+  if (state.mode !== 'FLY' || state.rollTimer > 0) return;
+  const moveR = (state.keys['KeyD'] ? 1 : 0) - (state.keys['KeyA'] ? 1 : 0) + state.stickMove.x;
+  state.rollDir = moveR < -0.1 ? 1 : -1;
+  state.rollTimer = state.rollDuration;
+  state.dragonSpeed += 18;
+  audio.play('flap', 0.68, 1.18);
+  showToast('Wing Barrel Roll!');
+}
+
+// --- REAL 2026 VOLUMETRIC DRAGONFIRE & INFERNO NOVA COMETS ---
+function spawnDragonFireball(kind = 'breath') {
   if (!activeDragonRig) return;
   const { spec, firePower } = getEffectiveStats();
+  const isNova = kind === 'nova';
   const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(state.dragonPitch, state.dragonYaw, 0, 'YXZ')).normalize();
-  const start = state.dragonPos.clone().addScaledVector(fwd, 4.2);
-  start.y += 0.7;
+  const start = state.dragonPos.clone().addScaledVector(fwd, isNova ? 5.5 : 4.8);
+  start.y += 0.9;
 
-  const mat = new THREE.MeshBasicMaterial({
-    color: spec.breathColor, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const mesh = new THREE.Mesh(fbGeo, mat);
+  const mesh = fireballVfx.createFireball(isNova ? 'nova' : 'breath', state.realmId, spec.breathColor);
   mesh.position.copy(start);
-  mesh.scale.setScalar(0.85 * Math.sqrt(firePower));
+  const scaleMult = (isNova ? 1.55 : 0.92) * Math.sqrt(firePower);
+  mesh.scale.setScalar(scaleMult);
+  mesh.lookAt(start.clone().add(fwd));
   scene.add(mesh);
 
   state.fireballs.push({
     mesh,
-    vel: fwd.multiplyScalar(78 + state.dragonSpeed),
-    life: 1.35,
+    kind,
+    colorHex: spec.breathColor,
+    vel: fwd.multiplyScalar((isNova ? 96 : 84) + state.dragonSpeed),
+    life: isNova ? 2.6 : 1.55,
+    scale: isNova ? 2.1 : 1.05,
   });
+
+  if (isNova) {
+    audio.play('nova', 0.62, 1.0);
+  }
+}
+
+function triggerInfernoNova() {
+  if (state.mode === 'FOOT') {
+    showToast('Mount your dragon to unleash Inferno Nova!');
+    return;
+  }
+  if (state.novaCd > 0) return;
+  state.novaCd = 0.75;
+  spawnDragonFireball('nova');
+  showToast('Inferno Nova Unleashed!');
 }
 
 // --- MODE TRANSITIONS: FLY <-> CRAWL <-> ON FOOT ---
@@ -204,35 +292,32 @@ function toggleLandOrTakeoff() {
   }
   const groundY = Math.max(WATER_LEVEL + 0.8, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
   if (state.mode === 'FLY') {
-    if (state.dragonPos.y - groundY > 42) {
-      // Glide swiftly down toward ground landing height
-      state.dragonPos.y = groundY + 1.4;
-    } else {
-      state.dragonPos.y = groundY + 1.4;
-    }
+    state.dragonPos.y = groundY + 1.4;
     state.mode = 'CRAWL';
     state.dragonPitch = 0;
     state.dragonRoll = 0;
+    state.rollTimer = 0;
     audio.play('flap', 0.45, 0.75);
     showToast('Landed — Dragon Ground Crawl Mode (Press F to Dismount on Foot)');
   } else if (state.mode === 'CRAWL') {
     state.mode = 'FLY';
     state.dragonPos.y = Math.max(state.dragonPos.y + 4.5, groundY + 6.0);
-    state.dragonSpeed = 24;
+    state.dragonSpeed = 26;
     audio.play('roar', 0.48, 1.0);
     audio.play('flap', 0.55, 1.05);
     showToast('Airborne — Free Open-World Flight');
   }
+  syncFirstPersonVisibility();
   updateHudLabels();
 }
 
 function toggleDismountOrMount() {
   if (state.mode === 'FLY') {
-    // Auto-land cleanly if near ground, otherwise instruct to land
     const groundY = Math.max(WATER_LEVEL + 0.8, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
     if (state.dragonPos.y - groundY < 24) {
       state.dragonPos.y = groundY + 1.3;
       state.mode = 'CRAWL';
+      state.rollTimer = 0;
     } else {
       showToast('Press [L] to Land before dismounting your dragon!');
       return;
@@ -240,18 +325,15 @@ function toggleDismountOrMount() {
   }
 
   if (state.mode === 'CRAWL') {
-    // Dismount onto foot right beside the parked dragon
     state.mode = 'FOOT';
     const side = new THREE.Vector3(Math.cos(state.dragonYaw), 0, -Math.sin(state.dragonYaw));
     state.riderPos.copy(state.dragonPos).addScaledVector(side, 4.6);
     state.riderPos.y = Math.max(WATER_LEVEL + 0.3, getTerrainHeight(state.riderPos.x, state.riderPos.z));
     state.riderYaw = state.dragonYaw;
     walkableRider.root.position.copy(state.riderPos);
-    walkableRider.root.visible = true;
-    if (activeDragonRig && activeDragonRig.riderSeatMesh) activeDragonRig.riderSeatMesh.visible = false;
-    showToast('Dismounted — Exploring on Foot! Walk to villages, castles, or wild dragons.');
+    syncFirstPersonVisibility();
+    showToast('Dismounted — Exploring on Foot! Walk to sanctuaries, markets, or wild dragons.');
   } else if (state.mode === 'FOOT') {
-    // Check if near parked dragon OR near a wild dragon!
     const distOwn = state.riderPos.distanceTo(state.dragonPos);
     const nearWild = wildManager.findNearestWild(state.riderPos, 14);
     if (nearWild && distOwn > 11) {
@@ -260,8 +342,7 @@ function toggleDismountOrMount() {
     }
     if (distOwn < 14) {
       state.mode = 'CRAWL';
-      walkableRider.root.visible = false;
-      if (activeDragonRig && activeDragonRig.riderSeatMesh) activeDragonRig.riderSeatMesh.visible = true;
+      syncFirstPersonVisibility();
       audio.play('roar', 0.36, 1.08);
       showToast(`Mounted ${getSpeciesById(profile.activeDragonId).name} — Press [L] to Takeoff!`);
     } else {
@@ -302,8 +383,8 @@ async function tameAndRideWild(wild) {
   state.dragonPos.copy(wild.rig.root.position);
   const gy = Math.max(WATER_LEVEL + 1.2, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
   state.mode = (state.dragonPos.y - gy > 10) ? 'FLY' : 'CRAWL';
-  walkableRider.root.visible = false;
   await mountDragonSpecies(wild.speciesId);
+  syncFirstPersonVisibility();
   audio.play('roar', 0.55, 1.04);
   updateHudLabels();
 }
@@ -478,7 +559,7 @@ function drawMinimap(playerPos, yaw) {
   const ctx = mmCtx;
   const W = mmCanvas.width, H = mmCanvas.height;
   const cx = W / 2, cy = H / 2;
-  const scale = 0.085; // ~650m radar radius
+  const scale = 0.085;
 
   ctx.clearRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(242,193,78,0.22)';
@@ -495,28 +576,24 @@ function drawMinimap(playerPos, yaw) {
     return [cx + dx * cl, cy + dz * cl];
   };
 
-  // Landmarks (Villages & Castles)
   for (const lm of LANDMARKS) {
     const [lx, ly] = toMap(lm.x, lm.z);
     ctx.fillStyle = lm.color;
     ctx.beginPath(); ctx.arc(lx, ly, 4.2, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Wild Dragons (cyan/emerald dots)
   for (const w of wildManager.wilds) {
     const [wx, wy] = toMap(w.rig.root.position.x, w.rig.root.position.z);
     ctx.fillStyle = '#4ef2ff';
     ctx.beginPath(); ctx.arc(wx, wy, 3.0, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Parked Player Dragon when on foot
   if (state.mode === 'FOOT') {
     const [dx, dy] = toMap(state.dragonPos.x, state.dragonPos.z);
     ctx.fillStyle = '#ff6a24';
     ctx.beginPath(); ctx.arc(dx, dy, 4.0, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Player directional arrow
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(-yaw);
@@ -539,6 +616,7 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) setTouchVisible(tr
 function bindJoystick(zoneId, knobId, outObj) {
   const zone = document.getElementById(zoneId);
   const knob = document.getElementById(knobId);
+  if (!zone || !knob) return;
   let activeId = null, cx = 0, cy = 0;
   const maxR = 38;
   const upd = (x, y) => {
@@ -575,9 +653,16 @@ bindHold('tBoost', 'touchBoost');
 bindHold('tFireL', 'touchFireL');
 bindHold('tFireR', 'touchFireR');
 
-document.getElementById('tLand').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleLandOrTakeoff(); });
-document.getElementById('tDismount').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleDismountOrMount(); });
-document.getElementById('tUse').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerContextualInteract(); });
+document.getElementById('tLand')?.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleLandOrTakeoff(); });
+document.getElementById('tDismount')?.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleDismountOrMount(); });
+document.getElementById('tUse')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerContextualInteract(); });
+document.getElementById('tRoll')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerBarrelRoll(); });
+document.getElementById('tNova')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerInfernoNova(); });
+
+btnCam?.addEventListener('click', toggleCameraView);
+realmChips.forEach((chip) => {
+  chip.addEventListener('click', () => switchRealm(chip.dataset.realm));
+});
 
 document.getElementById('btnMarket').addEventListener('click', () => openMarket(!state.marketOpen));
 document.getElementById('btnCloseMarket').addEventListener('click', () => openMarket(false));
@@ -591,7 +676,8 @@ tabDragons.addEventListener('click', () => { state.marketTab = 'dragons'; render
 tabAccessories.addEventListener('click', () => { state.marketTab = 'accessories'; renderMarket(); });
 interactPrompt.addEventListener('click', triggerContextualInteract);
 
-document.getElementById('btnEnterWorld').addEventListener('click', () => {
+function startOpenWorld() {
+  if (state.started) return;
   welcomeOverlay.classList.add('hidden');
   state.started = true;
   try {
@@ -601,7 +687,9 @@ document.getElementById('btnEnterWorld').addEventListener('click', () => {
     console.warn('Audio init warning:', err);
   }
   updateHudLabels();
-});
+}
+document.getElementById('btnEnterWorld')?.addEventListener('click', startOpenWorld);
+document.getElementById('splashHeroImg')?.addEventListener('click', startOpenWorld);
 
 // Keyboard & Mouse Look
 window.addEventListener('keydown', (e) => {
@@ -616,6 +704,13 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') toggleDismountOrMount();
   if (e.code === 'KeyC') callDragonToRider();
   if (e.code === 'KeyE') triggerContextualInteract();
+  if (e.code === 'KeyV') toggleCameraView();
+  if (e.code === 'KeyR') triggerBarrelRoll();
+  if (e.code === 'KeyM') triggerInfernoNova();
+  if (e.code === 'Digit1') switchRealm('european');
+  if (e.code === 'Digit2') switchRealm('chinese');
+  if (e.code === 'Digit3') switchRealm('nordic');
+  if (e.code === 'Digit4') switchRealm('aztec');
 });
 window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
 
@@ -660,11 +755,11 @@ function animate(now) {
   const time = now * 0.001;
 
   const activePos = state.mode === 'FOOT' ? state.riderPos : state.dragonPos;
+  let rollExtra = 0;
 
   if (state.started && !state.marketOpen) {
     const { flySpeed, crawlSpeed, goldMult } = getEffectiveStats();
 
-    // Look Stick / Arrow Keys
     const lookX = state.stickLook.x + (state.keys['ArrowRight'] ? 1 : 0) - (state.keys['ArrowLeft'] ? 1 : 0);
     const lookY = state.stickLook.y + (state.keys['ArrowDown'] ? 1 : 0) - (state.keys['ArrowUp'] ? 1 : 0);
     state.camYaw -= lookX * 2.1 * dt;
@@ -674,35 +769,41 @@ function animate(now) {
     const moveR = (state.keys['KeyD'] ? 1 : 0) - (state.keys['KeyA'] ? 1 : 0) + state.stickMove.x;
     const boost = Boolean(state.keys['ShiftLeft'] || state.keys['ShiftRight'] || state.touchBoost);
 
+    // Update Barrel Roll Timer
+    if (state.rollTimer > 0) {
+      state.rollTimer = Math.max(0, state.rollTimer - dt);
+      const t = 1 - state.rollTimer / state.rollDuration;
+      // Smooth ease-in-out 360° roll
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      rollExtra = ease * Math.PI * 2 * state.rollDir;
+    }
+
     // 1. DRAGON FLIGHT MODE
     if (state.mode === 'FLY') {
       state.dragonYaw -= moveR * 1.65 * dt;
-      // Gently align camera behind dragon when turning
       if (!state.draggingLook && Math.abs(lookX) < 0.05) {
         const diff = Math.atan2(Math.sin(state.dragonYaw - state.camYaw), Math.cos(state.dragonYaw - state.camYaw));
-        state.camYaw += diff * Math.min(1, dt * 3.0);
+        state.camYaw += diff * Math.min(1, dt * 3.2);
       }
 
-      // Intuitive joystick flight: Left Stick Up/Down (or W/S / Space/X) climbs & dives directly!
       const climb = THREE.MathUtils.clamp(
         -state.stickMove.y
         + (state.keys['KeyW'] || state.keys['Space'] ? 1 : 0)
         - (state.keys['KeyS'] || state.keys['KeyX'] || state.keys['ControlLeft'] ? 1 : 0),
         -1, 1
       );
-      const targetSpeed = flySpeed * (boost ? 1.52 : (climb < -0.25 ? 1.15 : 0.92));
+      const targetSpeed = flySpeed * (boost ? 1.54 : (climb < -0.25 ? 1.15 : 0.94));
       state.dragonSpeed += (targetSpeed - state.dragonSpeed) * Math.min(1, dt * 3.2);
 
       const targetPitch = climb * 0.48;
       state.dragonPitch += (targetPitch - state.dragonPitch) * Math.min(1, dt * 5.0);
-      const targetRoll = -moveR * 0.52;
+      const targetRoll = -moveR * 0.54;
       state.dragonRoll += (targetRoll - state.dragonRoll) * Math.min(1, dt * 5.2);
 
       const fwd = new THREE.Vector3(-Math.sin(state.dragonYaw), Math.sin(state.dragonPitch), -Math.cos(state.dragonYaw)).normalize();
       state.dragonPos.addScaledVector(fwd, state.dragonSpeed * dt);
       state.dragonPos.y += climb * 16 * dt;
 
-      // Clamp world boundaries & auto-transition to ground crawl if descending gently onto terrain!
       state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -940, 940);
       state.dragonPos.z = THREE.MathUtils.clamp(state.dragonPos.z, -940, 940);
       const groundY = Math.max(WATER_LEVEL + 1.0, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
@@ -712,6 +813,8 @@ function animate(now) {
           state.mode = 'CRAWL';
           state.dragonPitch = 0;
           state.dragonRoll = 0;
+          state.rollTimer = 0;
+          syncFirstPersonVisibility();
           updateHudLabels();
           showToast('Touched Down — Dragon Crawl Mode');
         }
@@ -721,7 +824,7 @@ function animate(now) {
       if (activeDragonRig) {
         activeDragonRig.root.position.copy(state.dragonPos);
         activeDragonRig.root.rotation.order = 'YXZ';
-        activeDragonRig.root.rotation.set(state.dragonPitch, state.dragonYaw, state.dragonRoll);
+        activeDragonRig.root.rotation.set(state.dragonPitch, state.dragonYaw, state.dragonRoll + rollExtra);
       }
     }
     // 2. DRAGON GROUND CRAWL MODE
@@ -743,7 +846,6 @@ function animate(now) {
       const groundY = Math.max(WATER_LEVEL + 0.6, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
       state.dragonPos.y = groundY + 1.3;
 
-      // Press Space while crawling to leap into the sky!
       if (state.keys['Space'] || state.touchUp) {
         toggleLandOrTakeoff();
       }
@@ -797,37 +899,43 @@ function animate(now) {
       walkableRider.root.rotation.y = state.riderYaw + Math.PI;
     }
 
-    // Dragonfire Breath (available in FLY and CRAWL modes)
+    // Real 2026 Volumetric Dragonfire Breath & Inferno Nova
     const wantFlame = state.mode !== 'FOOT' && Boolean(state.keys['KeyQ'] || state.breathing || state.touchFireL || state.touchFireR);
     audio.setBreathActive(wantFlame, 0.45);
     if (state.fireCd > 0) state.fireCd -= dt;
+    if (state.novaCd > 0) state.novaCd -= dt;
     if (wantFlame && state.fireCd <= 0) {
-      state.fireCd = 0.085;
-      spawnDragonFireball();
+      state.fireCd = 0.14;
+      spawnDragonFireball('breath');
     }
 
-    // Animate Player Dragon Rig
     if (activeDragonRig) {
       const rigMode = state.mode === 'FOOT' ? 'IDLE' : state.mode;
       const speedNorm = Math.min(1, state.dragonSpeed / Math.max(1, flySpeed));
-      animateOpenWorldDragon(activeDragonRig, time, rigMode, speedNorm, wantFlame ? 1 : 0, state.dragonRoll);
+      animateOpenWorldDragon(activeDragonRig, time, rigMode, speedNorm, wantFlame ? 1 : 0, state.dragonRoll + rollExtra);
     }
 
-    // Update Fireballs
+    // Update Volumetric Fireballs + Terrain/Water Impact Explosions
     for (let i = state.fireballs.length - 1; i >= 0; i--) {
       const fb = state.fireballs[i];
       fb.life -= dt;
       fb.mesh.position.addScaledVector(fb.vel, dt);
-      fb.mesh.scale.addScalar(dt * 1.4);
-      fb.mesh.material.opacity = Math.max(0, fb.life / 1.35);
-      if (fb.life <= 0) {
+      const groundH = Math.max(WATER_LEVEL, getTerrainHeight(fb.mesh.position.x, fb.mesh.position.z));
+      const hitGround = fb.mesh.position.y <= groundH + 0.8;
+      if (hitGround || fb.life <= 0) {
+        if (hitGround || fb.kind === 'nova') {
+          try {
+            explosions.spawn(fb.mesh.position.clone(), fb.colorHex, fb.scale, true);
+            audio.play('explosion', fb.kind === 'nova' ? 0.55 : 0.28, fb.kind === 'nova' ? 0.9 : 1.15);
+          } catch {}
+        }
+        fireballVfx.release(fb.mesh);
         scene.remove(fb.mesh);
-        fb.mesh.material.dispose();
         state.fireballs.splice(i, 1);
       }
     }
 
-    // Collect Golden Relics & Sky Rings
+    // Collect Painted Relics & Sky Rings
     for (const r of world.relics) {
       if (!r.collected && activePos.distanceTo(r.mesh.position) < r.pickupRadius) {
         r.collected = true;
@@ -841,7 +949,7 @@ function animate(now) {
       }
     }
 
-    // Contextual Interact Prompts (Market Stall, Wild Dragon Taming, Own Dragon Mounting)
+    // Contextual Interact Prompts
     let prompt = null;
     for (const mz of world.marketZones) {
       if (Math.hypot(activePos.x - mz.x, activePos.z - mz.z) < mz.r + (state.mode === 'FOOT' ? 2 : 6)) {
@@ -866,7 +974,6 @@ function animate(now) {
       interactPrompt.classList.add('hidden');
     }
 
-    // Nearest Landmark & Altitude Display
     let nearestLm = LANDMARKS[0];
     let nearestD = Infinity;
     for (const lm of LANDMARKS) {
@@ -878,21 +985,39 @@ function animate(now) {
     locInfoEl.textContent = `${nearestLm.name} (${Math.round(nearestD)}m) • Alt ${alt}m`;
   }
 
-  // Smooth Cinematic 3rd-Person Chase Camera
-  const camDist = state.mode === 'FOOT' ? 6.8 : (state.mode === 'CRAWL' ? 14.5 : 19.5);
-  const camLift = state.mode === 'FOOT' ? 2.6 : (state.mode === 'CRAWL' ? 4.8 : 5.8);
-  const targetLook = activePos.clone().add(new THREE.Vector3(0, state.mode === 'FOOT' ? 1.5 : 2.2, 0));
-  const desiredCam = new THREE.Vector3(
-    targetLook.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * camDist,
-    targetLook.y + camLift + Math.sin(state.camPitch) * camDist,
-    targetLook.z + Math.cos(state.camYaw) * Math.cos(state.camPitch) * camDist
-  );
-  const camGround = Math.max(WATER_LEVEL + 1.2, getTerrainHeight(desiredCam.x, desiredCam.z) + 1.4);
-  if (desiredCam.y < camGround) desiredCam.y = camGround;
-  camera.position.lerp(desiredCam, Math.min(1, dt * 8.5));
-  camera.lookAt(targetLook);
+  // --- CAMERA: 1ST-PERSON DRAGON-RIDER POV OR CINEMATIC 3RD-PERSON CHASE ---
+  if (state.firstPerson) {
+    if (state.mode === 'FOOT') {
+      camera.position.set(state.riderPos.x, state.riderPos.y + 1.75, state.riderPos.z);
+      _tmpEuler.set(-state.camPitch * 0.75, state.camYaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(_tmpEuler);
+    } else {
+      // True Dragon-Rider Saddle POV: mounted above shoulders looking forward over horns & wings!
+      _tmpEuler.set(state.dragonPitch, state.dragonYaw, state.dragonRoll + rollExtra, 'YXZ');
+      _tmpQuat.setFromEuler(_tmpEuler);
+      _tmpVec.set(0, 2.35, -1.55).applyQuaternion(_tmpQuat);
+      _tmpCamPos.copy(state.dragonPos).add(_tmpVec);
+      camera.position.copy(_tmpCamPos);
+      camera.quaternion.copy(_tmpQuat);
+    }
+  } else {
+    const camDist = state.mode === 'FOOT' ? 6.8 : (state.mode === 'CRAWL' ? 14.5 : 19.5);
+    const camLift = state.mode === 'FOOT' ? 2.6 : (state.mode === 'CRAWL' ? 4.8 : 5.8);
+    _tmpLook.copy(activePos).add(_tmpVec.set(0, state.mode === 'FOOT' ? 1.5 : 2.2, 0));
+    _tmpCamPos.set(
+      _tmpLook.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * camDist,
+      _tmpLook.y + camLift + Math.sin(state.camPitch) * camDist,
+      _tmpLook.z + Math.cos(state.camYaw) * Math.cos(state.camPitch) * camDist
+    );
+    const camGround = Math.max(WATER_LEVEL + 1.2, getTerrainHeight(_tmpCamPos.x, _tmpCamPos.z) + 1.4);
+    if (_tmpCamPos.y < camGround) _tmpCamPos.y = camGround;
+    camera.position.lerp(_tmpCamPos, Math.min(1, dt * 8.5));
+    camera.lookAt(_tmpLook);
+  }
 
   try {
+    fireballVfx.update(dt, time, true);
+    explosions.update(dt);
     world.update(dt, time, activePos);
     wildManager.update(dt, time);
     drawMinimap(activePos, state.mode === 'FOOT' ? state.camYaw : state.dragonYaw);

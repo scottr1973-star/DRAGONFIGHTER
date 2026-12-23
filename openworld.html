@@ -3,8 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER — Open World Realm Edition</title>
-  <link rel="stylesheet" href="./src/openworld/openworld.css?v=8.4" />
+  <title>DRAGON FIGHTER — 2026 Open World Realm Edition</title>
+  <meta name="theme-color" content="#0b1116" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dragon Fighter" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./src/openworld/openworld.css?v=9.0" />
   <script type="importmap">
   {
     "imports": {
@@ -31,11 +38,12 @@
           <span class="mode-pill" id="modeBadge">SOARING</span>
           <span class="gold-pill">⚜ <b id="goldVal">600</b> GOLD</span>
         </div>
-        <div class="loc-line" id="locInfo">Emberhearth Valley • Alt 28m</div>
+        <div class="loc-line" id="locInfo">Emberhearth Bastion • Alt 28m</div>
       </div>
     </div>
 
     <div class="top-right">
+      <button id="btnCam" class="f-btn" type="button">3RD CAM</button>
       <button id="btnMarket" class="f-btn gold" type="button">MARKET &amp; STABLE</button>
       <button id="btnCall" class="f-btn" type="button">CALL DRAGON</button>
       <button id="btnTouch" class="f-btn" type="button">PAD</button>
@@ -44,16 +52,28 @@
     </div>
   </div>
 
+  <!-- LIVE 4-REALM ATMOSPHERE SWITCHER -->
+  <div id="realmBar" aria-label="Switch Realm Atmosphere">
+    <button class="r-chip active" data-realm="european" type="button">1 · Highlands</button>
+    <button class="r-chip" data-realm="chinese" type="button">2 · Jade Sky</button>
+    <button class="r-chip" data-realm="nordic" type="button">3 · Frostspire</button>
+    <button class="r-chip" data-realm="aztec" type="button">4 · Quetzal</button>
+  </div>
+
   <!-- CONTEXTUAL INTERACT PROMPT & TOAST -->
   <button id="interactPrompt" class="hidden" type="button">PRESS [E] TO INTERACT</button>
   <div id="toast"></div>
 
-  <!-- STREAMLINED DUAL-STICK TOUCH CONTROLS (Joystick handles Climb/Dive/Turn!) -->
+  <!-- STREAMLINED DUAL-STICK TOUCH CONTROLS (Joystick handles Climb/Dive/Turn + Roll & Nova!) -->
   <div id="touchControls" class="hidden">
     <div class="stick-cluster left-cluster">
       <div class="btn-col">
         <button id="tFireL" class="hex-btn fire-btn" type="button"><span class="ico">🔥</span>FLAME</button>
-        <button id="tLand" class="hex-btn" type="button"><span class="ico">⤓</span>LAND/FLY</button>
+        <button id="tNova" class="hex-btn nova-btn" type="button"><span class="ico">☄️</span>NOVA</button>
+      </div>
+      <div class="btn-col">
+        <button id="tRoll" class="hex-btn" type="button"><span class="ico">↻</span>ROLL</button>
+        <button id="tLand" class="hex-btn" type="button"><span class="ico">⤓</span>LAND</button>
       </div>
       <div id="stickMove" class="stick-zone">
         <div class="stick-ring">FLY / MOVE</div>
@@ -78,7 +98,7 @@
   </div>
 
   <div id="desktopHint">
-    <b>W/S</b> Climb/Dive (or Walk) • <b>A/D</b> Turn/Bank • <b>Mouse Drag / Arrows</b> Look • <b>Shift</b> Boost/Sprint • <b>L</b> Land/Takeoff • <b>F</b> Dismount/Mount • <b>E</b> Tame/Market • <b>Q / Right-Click</b> Flame • <b>B</b> Market
+    <b>W/S</b> Climb/Dive • <b>A/D</b> Turn • <b>V</b> 1st/3rd POV • <b>R</b> Barrel Roll • <b>Q/RMB</b> Flame • <b>M</b> Inferno Nova • <b>1–4</b> Realms • <b>L</b> Land • <b>F</b> Dismount • <b>E</b> Tame/Market • <b>B</b> Market
   </div>
 
   <!-- DRAGON MARKET & STABLE MODAL -->
@@ -102,27 +122,30 @@
     </div>
   </div>
 
-  <!-- WELCOME OVERLAY -->
+  <!-- CLICKABLE 2026 OPENING SPLASH SCREEN -->
   <div id="welcomeOverlay">
-    <div class="welcome-card">
-      <div class="welcome-kicker">DRAGON FIGHTER v8.4 • PHOTOREALISTIC OPEN WORLD</div>
+    <div class="welcome-card splash-card">
+      <div class="splash-hero-wrap" id="splashHeroImg" title="Click to Enter Open World">
+        <img src="./assets/dragon_fighter_splash.jpg" alt="Dragon Fighter 2026 Open World" />
+        <div class="splash-play-badge">▶ CLICK TO MOUNT DRAGON</div>
+      </div>
+      <div class="welcome-kicker">DRAGON FIGHTER v9.0 • 2026 UNIFIED OPEN WORLD PWA</div>
       <h1>SKIES OF VALDORIA</h1>
       <p class="welcome-sub">
-        Soar across a sunlit 2.2 km kingdom of Tudor villages, lakeside docks, waterfalls, windmills, castles, ancient pyramids, and snow-capped peaks.
-        Steer, climb, and dive directly with the joystick, land to crawl or explore on foot, tame wild dragons, and trade 3D gear at village markets.
+        The full 2026 Dragon Fighter engine unleashed in a 2.2 km Open World: volumetric dragonfire &amp; Inferno Nova comets, 1st-person rider view, wing barrel rolls, live 4-realm skies, stone viaducts, wild dragon taming, and Royal Dragon Markets.
       </p>
       <div class="welcome-btns">
         <button id="btnEnterWorld" class="cta-primary" type="button">ENTER OPEN WORLD</button>
         <a href="./index.html" class="cta-sec">PLAY ARCADE CANYON MODE</a>
       </div>
       <div class="welcome-hint">
-        <b>FLIGHT:</b> Push Joystick <b>Up/Down</b> to Climb &amp; Dive, <b>Left/Right</b> to Bank &amp; Turn • <b>L</b> Land/Takeoff • <b>F</b> Dismount on Foot • <b>C</b> Call Dragon<br/>
-        <b>EXPLORE &amp; TRADE:</b> Collect golden relics &amp; sky rings, tame wild dragons with <b>E</b>, open Market &amp; Stable anytime with <b>B</b>
+        <b>FLIGHT:</b> <b>W/S</b> or Joystick Climb/Dive • <b>V</b> 1st-Person Saddle POV • <b>R</b> Barrel Roll • <b>Q/M</b> Volumetric Flame &amp; Nova • <b>1–4</b> Live Realm Switch<br/>
+        <b>EXPLORE &amp; TRADE:</b> <b>L</b> Land/Takeoff • <b>F</b> Dismount on Foot • <b>E</b> Tame Wild Dragons • <b>B</b> Dragon Market &amp; Stable
       </div>
     </div>
   </div>
 </div>
 
-<script type="module" src="./src/openworld/openworldMain.js?v=8.4"></script>
+<script type="module" src="./src/openworld/openworldMain.js?v=9.0"></script>
 </body>
 </html>
