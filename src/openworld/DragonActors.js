@@ -1,7 +1,7 @@
 // Dragon Fighter v8.4 — Photorealistic PBR Dragon GLB Loader, Scale Normal/ORM Maps, 3D Accessories, Flight/Crawl Rigging, Rider Avatar & Wild Dragons
 import * as THREE from 'three';
 import { DRAGON_SPECIES, getSpeciesById } from './DragonCatalog.js';
-import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=9.0';
+import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.0';
 
 const SPECIES_SCALE_PBR = {
   crimson_highland:   'tex_crimson_scales',
@@ -297,42 +297,134 @@ export class WildDragonManager {
     this.scene = scene;
     this.factory = factory;
     this.wilds = [];
+    this.skyBolts = [];
+    this.spawnSeq = 0;
+    this._boltGeo = new THREE.SphereGeometry(0.95, 10, 8);
+    this._foeBoltMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+    this._allyBoltMat = new THREE.MeshBasicMaterial({ color: 0x38ff9c });
   }
 
-  async spawnWildDragons() {
+  clearWilds() {
+    for (const w of this.wilds) {
+      this.scene.remove(w.rig.root);
+    }
+    this.wilds = [];
+    for (const b of this.skyBolts) {
+      this.scene.remove(b.mesh);
+    }
+    this.skyBolts = [];
+  }
+
+  _buildFactionCrest(faction) {
+    const g = new THREE.Group();
+    const isAlly = faction === 'ally';
+    const color = isAlly ? 0x2eff8a : 0xff263b;
+    const beacon = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.62, 0),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    beacon.position.set(0, 2.35, -0.15);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.85, 0.08, 8, 18),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.78 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0, 2.35, -0.15);
+
+    // Distinct rider cloak tint for Friend (Emerald/Gold) vs Foe (Crimson/Obsidian)
+    const banner = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.75, 1.85),
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    banner.position.set(0, 1.35, 1.05);
+    banner.rotation.x = 0.55;
+    g.add(beacon, ring, banner);
+    return { group: g, beacon, ring };
+  }
+
+  async spawnWildDragons(realmId = 'european') {
+    this.clearWilds();
+    const mySeq = ++this.spawnSeq;
+
+    const realmSpecies = {
+      european: ['crimson_highland', 'aurelian_sovereign', 'obsidian_ashwing'],
+      chinese:  ['imperial_jade', 'aurelian_sovereign', 'crimson_highland'],
+      nordic:   ['frostspire_drake', 'obsidian_ashwing', 'aurelian_sovereign'],
+      aztec:    ['solar_quetzal', 'aurelian_sovereign', 'crimson_highland'],
+    };
+    const pool = realmSpecies[realmId] || realmSpecies.european;
+
+    const realmRiderTitles = {
+      european: { ally: 'Highland Dragon-Knight', foe: 'Black-Iron Raider Rider' },
+      chinese:  { ally: 'Imperial Sky-Lancer',    foe: 'Crimson Lotus Warlord' },
+      nordic:   { ally: 'Valkyrie Storm-Rider',   foe: 'Frost-Reaver Marauder' },
+      aztec:    { ally: 'Sun-Eagle Sky-Guard',    foe: 'Obsidian Eclipse Raider' },
+    };
+    const titles = realmRiderTitles[realmId] || realmRiderTitles.european;
+
+    // 2 Allied Dragon Riders + 3 Hostile Enemy Dragon Riders + 2 Wild Soaring + 2 Wild Perched
     const spawns = [
-      { speciesId: 'imperial_jade',      x: 340,  z: -60,  perched: true,  radius: 55 },
-      { speciesId: 'frostspire_drake',   x: -330, z: -210, perched: true,  radius: 65 },
-      { speciesId: 'solar_quetzal',      x: -290, z: 245,  perched: true,  radius: 60 },
-      { speciesId: 'obsidian_ashwing',   x: -110, z: -420, perched: false, radius: 95 },
-      { speciesId: 'imperial_jade',      x: 245,  z: 145,  perched: true,  radius: 45 },
-      { speciesId: 'aurelian_sovereign', x: 35,   z: -245, perched: true,  radius: 50 },
+      { speciesId: pool[0], faction: 'ally', name: titles.ally, x: 55,   z: 50,   perched: false, radius: 130, alt: 46, speed: 0.24 },
+      { speciesId: pool[1], faction: 'ally', name: titles.ally, x: -75,  z: -140, perched: false, radius: 145, alt: 58, speed: -0.22 },
+      { speciesId: pool[2], faction: 'foe',  name: titles.foe,  x: 165,  z: -80,  perched: false, radius: 125, alt: 52, speed: 0.27 },
+      { speciesId: pool[2], faction: 'foe',  name: titles.foe,  x: -175, z: 130,  perched: false, radius: 135, alt: 48, speed: -0.26 },
+      { speciesId: pool[2], faction: 'foe',  name: titles.foe,  x: 15,   z: -280, perched: false, radius: 115, alt: 68, speed: 0.24 },
+      { speciesId: pool[0], faction: 'wild', name: 'Wild Dragon', x: 250, z: 200, perched: false, radius: 110, alt: 54, speed: -0.25 },
+      { speciesId: pool[1], faction: 'wild', name: 'Wild Dragon', x: -120, z: 265, perched: false, radius: 125, alt: 56, speed: 0.23 },
+      { speciesId: pool[1], faction: 'wild', name: 'Wild Dragon', x: 225, z: 165, perched: true,  radius: 40,  alt: 0,  speed: 0 },
+      { speciesId: pool[0], faction: 'wild', name: 'Wild Dragon', x: 35,  z: -248, perched: true, radius: 40,  alt: 0,  speed: 0 },
     ];
 
     for (let i = 0; i < spawns.length; i++) {
+      if (mySeq !== this.spawnSeq) return;
       const sp = spawns[i];
       try {
-        const rig = await this.factory.createDragonInstance(sp.speciesId, []);
-        if (rig.riderSeatMesh) rig.riderSeatMesh.visible = false;
+        const gear = sp.faction === 'ally'
+          ? ['royal_saddle', 'wing_guards']
+          : (sp.faction === 'foe' ? ['royal_saddle', 'ember_crown', 'tail_banner'] : []);
+        const rig = await this.factory.createDragonInstance(sp.speciesId, gear);
+        if (mySeq !== this.spawnSeq) return;
+
+        // Show armored rider on Allied and Hostile mounted dragons; hide on Wild dragons
+        if (rig.riderSeatMesh) {
+          rig.riderSeatMesh.visible = (sp.faction !== 'wild');
+        }
+        let crest = null;
+        if (sp.faction !== 'wild') {
+          crest = this._buildFactionCrest(sp.faction);
+          rig.root.add(crest.group);
+        }
 
         const groundY = Math.max(WATER_LEVEL + 2, getTerrainHeight(sp.x, sp.z));
-        const y = sp.perched ? groundY + 1.2 : groundY + 38;
+        const y = sp.perched ? groundY + 1.2 : groundY + sp.alt;
         rig.root.position.set(sp.x, y, sp.z);
         this.scene.add(rig.root);
 
         this.wilds.push({
-          id: `wild_${i}`,
+          id: `dragon_${sp.faction}_${i}`,
+          faction: sp.faction,
+          riderTitle: sp.name,
           speciesId: sp.speciesId,
           spec: getSpeciesById(sp.speciesId),
           rig,
+          crest,
           homeX: sp.x,
           homeZ: sp.z,
           perched: sp.perched,
           radius: sp.radius,
-          phase: i * 1.4,
+          alt: sp.alt,
+          speed: sp.speed,
+          phase: i * 1.15,
+          hp: sp.faction === 'foe' ? 140 : 180,
+          maxHp: sp.faction === 'foe' ? 140 : 180,
+          alive: true,
+          respawnTimer: 0,
+          engageTimer: 0,
+          fireCd: 1.8 + Math.random() * 2.0,
+          jawOpen: 0,
         });
       } catch (err) {
-        console.warn('Wild dragon spawn skipped:', sp.speciesId, err);
+        console.warn('Dragon actor spawn skipped:', sp.speciesId, err);
       }
     }
   }
@@ -341,6 +433,7 @@ export class WildDragonManager {
     let best = null;
     let bestD = maxDist;
     for (const w of this.wilds) {
+      if (!w.alive || w.faction !== 'wild') continue;
       const d = pos.distanceTo(w.rig.root.position);
       if (d < bestD) {
         bestD = d;
@@ -350,22 +443,177 @@ export class WildDragonManager {
     return best;
   }
 
-  update(dt, time) {
+  checkProjectileHit(pos, radius, dmg, onFoeDown) {
     for (const w of this.wilds) {
+      if (!w.alive || w.faction !== 'foe') continue;
+      if (w.rig.root.position.distanceTo(pos) < radius + 5.5) {
+        w.hp -= dmg;
+        w.engageTimer = 90; // Lock into 1.5-minute battle when struck!
+        if (w.hp <= 0) {
+          w.alive = false;
+          w.respawnTimer = 45;
+          w.rig.root.visible = false;
+          if (onFoeDown) onFoeDown(w);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  getActiveFoeBattleStatus() {
+    let engagedCount = 0;
+    let maxTimer = 0;
+    for (const w of this.wilds) {
+      if (w.alive && w.faction === 'foe' && w.engageTimer > 0) {
+        engagedCount++;
+        if (w.engageTimer > maxTimer) maxTimer = w.engageTimer;
+      }
+    }
+    return { engagedCount, maxTimer };
+  }
+
+  _spawnSkyBolt(origin, targetPos, faction) {
+    const mesh = new THREE.Mesh(
+      this._boltGeo,
+      faction === 'foe' ? this._foeBoltMat : this._allyBoltMat
+    );
+    mesh.position.copy(origin);
+    const dir = targetPos.clone().sub(origin).normalize();
+    this.scene.add(mesh);
+    this.skyBolts.push({
+      mesh,
+      vel: dir.multiplyScalar(faction === 'foe' ? 74 : 86),
+      faction,
+      life: 3.2,
+    });
+  }
+
+  update(dt, time, playerPos = null, onPlayerHit = null, onFoeDown = null) {
+    const foes = this.wilds.filter(w => w.alive && w.faction === 'foe');
+
+    for (const w of this.wilds) {
+      if (!w.alive) {
+        w.respawnTimer -= dt;
+        if (w.respawnTimer <= 0) {
+          w.alive = true;
+          w.hp = w.maxHp;
+          w.engageTimer = 0;
+          w.rig.root.visible = true;
+        }
+        continue;
+      }
+
+      if (w.crest) {
+        w.crest.beacon.rotation.y += dt * 2.4;
+      }
+      w.jawOpen = Math.max(0, w.jawOpen - dt * 2.2);
+      w.fireCd = Math.max(0, w.fireCd - dt);
+
       if (w.perched) {
         const gy = Math.max(WATER_LEVEL + 1.5, getTerrainHeight(w.homeX, w.homeZ));
         w.rig.root.position.set(w.homeX, gy + 1.1, w.homeZ);
         w.rig.root.rotation.y = Math.sin(time * 0.25 + w.phase) * 0.6;
         animateOpenWorldDragon(w.rig, time + w.phase, 'IDLE', 0, 0, 0);
+        continue;
+      }
+
+      let targetX, targetY, targetZ, bank = w.speed > 0 ? -0.32 : 0.32;
+
+      if (w.faction === 'foe' && playerPos) {
+        const distP = w.rig.root.position.distanceTo(playerPos);
+        if (distP < 165) {
+          w.engageTimer = Math.max(w.engageTimer, 90); // 1.5-minute persistent aerial battle
+        }
+        if (w.engageTimer > 0) {
+          w.engageTimer = Math.max(0, w.engageTimer - dt);
+          const orbitAng = time * 0.62 + w.phase;
+          targetX = playerPos.x + Math.cos(orbitAng) * 58;
+          targetZ = playerPos.z + Math.sin(orbitAng) * 58;
+          const gy = Math.max(WATER_LEVEL + 6, getTerrainHeight(targetX, targetZ));
+          targetY = Math.max(gy + 16, playerPos.y + 12 + Math.sin(time * 1.4 + w.phase) * 9);
+          bank = -0.45;
+          if (distP < 150 && w.fireCd <= 0) {
+            w.fireCd = 2.8 + Math.random() * 1.6;
+            w.jawOpen = 1.0;
+            this._spawnSkyBolt(w.rig.root.position.clone().add(new THREE.Vector3(0, 1, 0)), playerPos, 'foe');
+          }
+        } else {
+          const ang = time * w.speed + w.phase;
+          targetX = w.homeX + Math.cos(ang) * w.radius;
+          targetZ = w.homeZ + Math.sin(ang) * w.radius;
+          const gy = Math.max(WATER_LEVEL + 4, getTerrainHeight(targetX, targetZ));
+          targetY = gy + w.alt + Math.sin(time * 0.85 + w.phase) * 8;
+        }
+      } else if (w.faction === 'ally' && foes.length > 0) {
+        // Allied Dragon Riders intercept nearby hostile Dragon Riders!
+        let nearFoe = null;
+        let nearD = 260;
+        for (const f of foes) {
+          const d = w.rig.root.position.distanceTo(f.rig.root.position);
+          if (d < nearD) { nearD = d; nearFoe = f; }
+        }
+        if (nearFoe) {
+          const orbitAng = time * 0.55 + w.phase;
+          targetX = nearFoe.rig.root.position.x + Math.cos(orbitAng) * 48;
+          targetZ = nearFoe.rig.root.position.z + Math.sin(orbitAng) * 48;
+          const gy = Math.max(WATER_LEVEL + 6, getTerrainHeight(targetX, targetZ));
+          targetY = Math.max(gy + 20, nearFoe.rig.root.position.y + 8);
+          if (nearD < 135 && w.fireCd <= 0) {
+            w.fireCd = 2.6 + Math.random() * 1.4;
+            w.jawOpen = 1.0;
+            this._spawnSkyBolt(w.rig.root.position.clone(), nearFoe.rig.root.position, 'ally');
+          }
+        } else {
+          const ang = time * w.speed + w.phase;
+          targetX = w.homeX + Math.cos(ang) * w.radius;
+          targetZ = w.homeZ + Math.sin(ang) * w.radius;
+          const gy = Math.max(WATER_LEVEL + 4, getTerrainHeight(targetX, targetZ));
+          targetY = gy + w.alt + Math.sin(time * 0.85 + w.phase) * 8;
+        }
       } else {
-        const ang = time * 0.28 + w.phase;
-        const nx = w.homeX + Math.cos(ang) * w.radius;
-        const nz = w.homeZ + Math.sin(ang) * w.radius;
-        const gy = Math.max(WATER_LEVEL + 4, getTerrainHeight(nx, nz));
-        const ny = gy + 34 + Math.sin(time * 0.9 + w.phase) * 7;
-        w.rig.root.rotation.y = Math.atan2(nx - w.rig.root.position.x, nz - w.rig.root.position.z) + Math.PI;
-        w.rig.root.position.set(nx, ny, nz);
-        animateOpenWorldDragon(w.rig, time + w.phase, 'FLY', 0.6, 0, 0.25);
+        const ang = time * w.speed + w.phase;
+        targetX = w.homeX + Math.cos(ang) * w.radius;
+        targetZ = w.homeZ + Math.sin(ang) * w.radius;
+        const gy = Math.max(WATER_LEVEL + 4, getTerrainHeight(targetX, targetZ));
+        targetY = gy + w.alt + Math.sin(time * 0.85 + w.phase) * 8;
+      }
+
+      const prevX = w.rig.root.position.x;
+      const prevZ = w.rig.root.position.z;
+      const blend = Math.min(1, dt * (w.engageTimer > 0 ? 1.85 : 2.6));
+      const nx = prevX + (targetX - prevX) * blend;
+      const ny = w.rig.root.position.y + (targetY - w.rig.root.position.y) * blend;
+      const nz = prevZ + (targetZ - prevZ) * blend;
+
+      w.rig.root.rotation.order = 'YXZ';
+      if (Math.hypot(nx - prevX, nz - prevZ) > 0.01) {
+        w.rig.root.rotation.y = Math.atan2(nx - prevX, nz - prevZ) + Math.PI;
+      }
+      w.rig.root.rotation.z = bank;
+      w.rig.root.position.set(nx, ny, nz);
+      animateOpenWorldDragon(w.rig, time + w.phase, 'FLY', 0.78, w.jawOpen, bank);
+    }
+
+    // Update Allied & Hostile Sky Fireballs
+    for (let i = this.skyBolts.length - 1; i >= 0; i--) {
+      const b = this.skyBolts[i];
+      b.life -= dt;
+      b.mesh.position.addScaledVector(b.vel, dt);
+      let remove = b.life <= 0;
+
+      if (!remove && b.faction === 'foe' && playerPos && b.mesh.position.distanceTo(playerPos) < 6.2) {
+        remove = true;
+        if (onPlayerHit) onPlayerHit(10, b.mesh.position);
+      } else if (!remove && b.faction === 'ally') {
+        if (this.checkProjectileHit(b.mesh.position, 4.5, 22, onFoeDown)) {
+          remove = true;
+        }
+      }
+
+      if (remove) {
+        this.scene.remove(b.mesh);
+        this.skyBolts.splice(i, 1);
       }
     }
   }

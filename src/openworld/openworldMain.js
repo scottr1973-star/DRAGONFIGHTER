@@ -1,9 +1,10 @@
-// DRAGON FIGHTER v9.0 — 2026 Unified Open World Realm Controller
-// Extends the original 2026 Arcade Dragon Fighter into a 2.2 km Open World:
-// Volumetric FireballVfxManager dragonfire & Inferno Nova comets, VolumetricExplosionManager impacts,
-// 1st-Person Dragon-Rider Flight Camera (V / 1ST-3RD), Wing Barrel Roll (R / ROLL),
-// Live 4-Realm Atmosphere Switcher (1-4), Land & Crawl (L), On-Foot Exploration (F),
-// Wild Dragon Taming (E), Dragon & Accessory Market (B), and Installable PWA support.
+// DRAGON FIGHTER v10.0 — Realm-Pure Streaming Open World, Close-Quarters Combat & PWA Edition
+// - Fixed Right Joystick in BOTH 1st-Person (free-look & foot turn) and 3rd-Person
+// - Strict 1-theme-per-world architecture (ZERO cross-pollination) with memory-saving Realm Border Transition Scene
+// - Dynamic ROLL <-> JUMP button (Roll in flight, Jump on foot/crawl)
+// - Photorealistic Realm Warrior NPCs, 90-second (1.5 min) persistent battles, gruesome close-up blood/splatter VFX
+// - Photorealistic Melee Weapons + Discoverable Realm-Matched Bows & 3D Arrows
+// - 7 actively soaring sky dragons + 2 perched dragons per realm
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -15,8 +16,9 @@ import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { FireballVfxManager } from '../graphics/fireballFx.js';
 import { VolumetricExplosionManager } from '../graphics/explosionFx.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=9.0';
-import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=9.0';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=10.0';
+import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=10.0';
+import { CombatSystem } from './CombatSystem.js?v=10.0';
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
@@ -44,13 +46,22 @@ const tabAccessories = document.getElementById('tabAccessories');
 const welcomeOverlay = document.getElementById('welcomeOverlay');
 const btnCam = document.getElementById('btnCam');
 const realmChips = Array.from(document.querySelectorAll('#realmBar .r-chip'));
+const weaponHandWrap = document.getElementById('weaponHandWrap');
+const weaponHandImg = document.getElementById('weaponHandImg');
+const weaponHudPill = document.getElementById('weaponHudPill');
+const battleBanner = document.getElementById('battleBanner');
+const bloodFlash = document.getElementById('bloodFlash');
+const footCrosshair = document.getElementById('footCrosshair');
+const realmTransition = document.getElementById('realmTransition');
+const rtTitle = document.getElementById('rtTitle');
+const rtSub = document.getElementById('rtSub');
 
-// Three.js Renderer + Feature-Film Post-Processing
+// Three.js Renderer + Post-Processing
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.26;
+renderer.toneMappingExposure = 1.24;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -59,7 +70,7 @@ const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerH
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.55, 0.84);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.26, 0.55, 0.85);
 composer.addPass(bloomPass);
 const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
 photoGradePass.uniforms.uVignette.value = 0.08;
@@ -75,11 +86,10 @@ const world = new OpenWorldBuilder(scene, texLoader, gltfLoader, renderer);
 const actorFactory = new DragonActorFactory(gltfLoader, texLoader);
 const wildManager = new WildDragonManager(scene, actorFactory);
 
-// Real 2026 Arcade Volumetric Fireball & Explosion VFX Managers!
 const fireballVfx = new FireballVfxManager(scene);
 const explosions = new VolumetricExplosionManager(scene, null);
 
-// Persistent Player Profile (saved locally in browser)
+// Persistent Profile
 const SAVE_KEY = 'dragon_fighter_openworld_v8';
 function loadSave() {
   try {
@@ -102,6 +112,7 @@ function saveProfile() {
 // Game State
 const state = {
   started: false,
+  transitioning: false,
   marketOpen: false,
   marketTab: 'dragons',
   touchVisible: false,
@@ -110,6 +121,8 @@ const state = {
   mode: 'FLY', // 'FLY' | 'CRAWL' | 'FOOT'
   camYaw: 0,
   camPitch: 0.20,
+  fpLookYaw: 0,   // 1st-person free-look offset while riding dragon!
+  fpLookPitch: 0,
   dragonPos: new THREE.Vector3(185, 36, 230),
   dragonYaw: Math.PI,
   dragonPitch: 0,
@@ -130,8 +143,6 @@ const state = {
   keys: Object.create(null),
   stickMove: { x: 0, y: 0 },
   stickLook: { x: 0, y: 0 },
-  touchUp: false,
-  touchDown: false,
   touchBoost: false,
   touchFireL: false,
   touchFireR: false,
@@ -139,6 +150,7 @@ const state = {
   lastMouseX: 0,
   lastMouseY: 0,
   currentInteract: null,
+  portalCooldown: 0,
 };
 
 let activeDragonRig = null;
@@ -146,11 +158,9 @@ const walkableRider = actorFactory.createWalkableRider();
 walkableRider.root.visible = false;
 scene.add(walkableRider.root);
 
-// Reusable math temporaries
 const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _tmpQuat = new THREE.Quaternion();
 const _tmpVec = new THREE.Vector3();
-const _tmpFwd = new THREE.Vector3();
 const _tmpCamPos = new THREE.Vector3();
 const _tmpLook = new THREE.Vector3();
 
@@ -160,14 +170,70 @@ function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2900);
+}
+
+let bloodFlashTimer = null;
+function triggerBloodFlash() {
+  if (!bloodFlash) return;
+  bloodFlash.classList.add('show');
+  if (bloodFlashTimer) clearTimeout(bloodFlashTimer);
+  bloodFlashTimer = setTimeout(() => bloodFlash.classList.remove('show'), 260);
+}
+
+// Close-Quarters Combat System (Photorealistic NPCs, 90s Battles, Weapons, Bows & Arrows, Gore VFX)
+const combat = new CombatSystem(scene, texLoader, audio, {
+  showToast,
+  addGold: (amt) => {
+    profile.gold += amt;
+    saveProfile();
+    goldValEl.textContent = profile.gold;
+  },
+  onPlayerDamaged: () => {
+    triggerBloodFlash();
+    updateWeaponHud();
+  },
+  onWeaponChanged: () => updateWeaponHud(),
+  onBattleStatus: (engagedCount, remainSec) => {
+    if (!battleBanner) return;
+    if (engagedCount > 0 && remainSec > 0.5) {
+      const m = Math.floor(remainSec / 60);
+      const s = Math.floor(remainSec % 60).toString().padStart(2, '0');
+      battleBanner.textContent = `⚔️ BATTLE ACTIVE • ${engagedCount} ENEM${engagedCount > 1 ? 'IES' : 'Y'} • ${m}:${s}`;
+      battleBanner.classList.remove('hidden');
+    } else {
+      battleBanner.classList.add('hidden');
+    }
+  },
+});
+
+function updateWeaponHud() {
+  const ws = combat.getWeaponHudState();
+  const onFoot = state.mode === 'FOOT';
+  if (weaponHandWrap && weaponHandImg) {
+    weaponHandWrap.classList.toggle('hidden', !onFoot);
+    const src = (ws.equippedSlot === 'bow' && ws.hasBow) ? ws.bowTex : ws.meleeTex;
+    if (weaponHandImg.getAttribute('src') !== src) weaponHandImg.setAttribute('src', src);
+  }
+  if (footCrosshair) {
+    footCrosshair.classList.toggle('hidden', !onFoot);
+  }
+  if (weaponHudPill) {
+    if (onFoot) {
+      const wLabel = ws.equippedSlot === 'bow' && ws.hasBow
+        ? `🏹 ${ws.bowName} (${ws.arrowsCount})`
+        : `⚔️ ${ws.meleeName}`;
+      weaponHudPill.textContent = `♥ ${ws.playerHp} • ${wLabel}`;
+      weaponHudPill.classList.remove('hidden');
+    } else {
+      weaponHudPill.classList.add('hidden');
+    }
+  }
 }
 
 function getEffectiveStats() {
   const spec = getSpeciesById(profile.activeDragonId);
-  let speedBonus = 0;
-  let fireBonus = 0;
-  let goldMult = 1.0;
+  let speedBonus = 0, fireBonus = 0, goldMult = 1.0;
   for (const accId of profile.equippedAccessories) {
     const a = getAccessoryById(accId);
     if (!a) continue;
@@ -194,9 +260,7 @@ function syncFirstPersonVisibility() {
 async function mountDragonSpecies(speciesId) {
   const prevPos = activeDragonRig ? activeDragonRig.root.position.clone() : state.dragonPos.clone();
   const prevYaw = state.dragonYaw;
-  if (activeDragonRig) {
-    scene.remove(activeDragonRig.root);
-  }
+  if (activeDragonRig) scene.remove(activeDragonRig.root);
   profile.activeDragonId = speciesId;
   saveProfile();
   activeDragonRig = await actorFactory.createDragonInstance(speciesId, profile.equippedAccessories);
@@ -207,34 +271,87 @@ async function mountDragonSpecies(speciesId) {
   mountNameEl.textContent = getSpeciesById(speciesId).name;
 }
 
-// Initialize starter dragon & wild dragons
+// Initialize starter realm encounters & soaring sky dragons
 mountDragonSpecies(profile.activeDragonId);
-wildManager.spawnWildDragons();
+wildManager.spawnWildDragons('european');
+combat.spawnRealmEncounters('european', REALM_WORLD_DEFS.european.landmarks);
 
-// --- LIVE 4-REALM ATMOSPHERE SWITCHER ---
-function switchRealm(realmId) {
-  const realm = world.applyRealm(realmId);
-  state.realmId = realm.id;
-  realmChips.forEach((chip) => {
-    chip.classList.toggle('active', chip.dataset.realm === realm.id);
-  });
-  showToast(`Realm Shifted: ${realm.name}`);
+// --- CINEMATIC MEMORY-SAVING REALM TRANSITION SCENE ---
+function transitionToRealm(realmId) {
+  if (state.transitioning || realmId === state.realmId) return;
+  const targetDef = REALM_WORLD_DEFS[realmId] || REALM_WORLD_DEFS.european;
+  state.transitioning = true;
+  state.portalCooldown = 4.0;
+
+  if (rtTitle) rtTitle.textContent = targetDef.title.toUpperCase();
+  if (rtSub) rtSub.textContent = `Loading ${targetDef.subtitle}…`;
+  realmTransition?.classList.remove('hidden');
+  requestAnimationFrame(() => realmTransition?.classList.add('active'));
+
+  setTimeout(() => {
+    // Unload previous world (frees RAM/VRAM!) and build theme-pure destination world
+    const def = world.loadRealmWorld(realmId);
+    state.realmId = def.id;
+    realmChips.forEach((chip) => chip.classList.toggle('active', chip.dataset.realm === def.id));
+
+    // Respawn player cleanly above the new realm's valley settlement
+    state.dragonPos.set(185, 38, 235);
+    state.dragonYaw = Math.PI;
+    state.dragonPitch = 0;
+    state.dragonRoll = 0;
+    state.fpLookYaw = 0;
+    state.fpLookPitch = 0;
+    if (state.mode === 'FOOT') {
+      const gy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(185, 225));
+      state.riderPos.set(185, gy, 225);
+      state.dragonPos.set(192, gy + 1.3, 222);
+    }
+
+    // Stream realm-pure wild sky dragons & warrior NPCs + bow/arrows
+    wildManager.spawnWildDragons(def.id);
+    combat.spawnRealmEncounters(def.id, def.landmarks);
+    updateWeaponHud();
+
+    setTimeout(() => {
+      realmTransition?.classList.remove('active');
+      setTimeout(() => {
+        realmTransition?.classList.add('hidden');
+        state.transitioning = false;
+        showToast(`Arrived in ${def.title}`);
+      }, 360);
+    }, 450);
+  }, 380);
 }
 
 // --- 1ST-PERSON / 3RD-PERSON CAMERA TOGGLE ---
 function toggleCameraView() {
   state.firstPerson = !state.firstPerson;
+  state.fpLookYaw = 0;
+  state.fpLookPitch = 0;
   syncFirstPersonVisibility();
   if (btnCam) {
     btnCam.textContent = state.firstPerson ? '1ST POV' : '3RD CAM';
     btnCam.classList.toggle('on', state.firstPerson);
   }
-  showToast(state.firstPerson ? '1st-Person Dragon-Rider View (Press V for 3rd-Person)' : '3rd-Person Chase Camera');
+  showToast(state.firstPerson ? '1st-Person POV (Right Stick looks around!)' : '3rd-Person Chase Camera');
 }
 
-// --- WING BARREL ROLL (from Arcade Mode!) ---
-function triggerBarrelRoll() {
-  if (state.mode !== 'FLY' || state.rollTimer > 0) return;
+// --- DYNAMIC ROLL (IN FLIGHT) / JUMP (ON FOOT OR CRAWL) ---
+function triggerRollOrJump() {
+  if (state.mode === 'FOOT') {
+    if (state.riderGrounded) {
+      state.riderVelY = 9.2;
+      state.riderGrounded = false;
+      audio.play('flap', 0.35, 1.55);
+    }
+    return;
+  }
+  if (state.mode === 'CRAWL') {
+    toggleLandOrTakeoff();
+    return;
+  }
+  // FLY mode -> 360° Wing Barrel Roll!
+  if (state.rollTimer > 0) return;
   const moveR = (state.keys['KeyD'] ? 1 : 0) - (state.keys['KeyA'] ? 1 : 0) + state.stickMove.x;
   state.rollDir = moveR < -0.1 ? 1 : -1;
   state.rollTimer = state.rollDuration;
@@ -243,19 +360,20 @@ function triggerBarrelRoll() {
   showToast('Wing Barrel Roll!');
 }
 
-// --- REAL 2026 VOLUMETRIC DRAGONFIRE & INFERNO NOVA COMETS ---
+// --- VOLUMETRIC DRAGONFIRE & INFERNO NOVA ---
 function spawnDragonFireball(kind = 'breath') {
   if (!activeDragonRig) return;
   const { spec, firePower } = getEffectiveStats();
   const isNova = kind === 'nova';
-  const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(state.dragonPitch, state.dragonYaw, 0, 'YXZ')).normalize();
+  const yaw = state.dragonYaw + (state.firstPerson ? state.fpLookYaw : 0);
+  const pitch = state.dragonPitch + (state.firstPerson ? state.fpLookPitch : 0);
+  const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).normalize();
   const start = state.dragonPos.clone().addScaledVector(fwd, isNova ? 5.5 : 4.8);
   start.y += 0.9;
 
   const mesh = fireballVfx.createFireball(isNova ? 'nova' : 'breath', state.realmId, spec.breathColor);
   mesh.position.copy(start);
-  const scaleMult = (isNova ? 1.55 : 0.92) * Math.sqrt(firePower);
-  mesh.scale.setScalar(scaleMult);
+  mesh.scale.setScalar((isNova ? 1.55 : 0.92) * Math.sqrt(firePower));
   mesh.lookAt(start.clone().add(fwd));
   scene.add(mesh);
 
@@ -268,20 +386,24 @@ function spawnDragonFireball(kind = 'breath') {
     scale: isNova ? 2.1 : 1.05,
   });
 
-  if (isNova) {
-    audio.play('nova', 0.62, 1.0);
-  }
+  if (isNova) audio.play('nova', 0.62, 1.0);
 }
 
-function triggerInfernoNova() {
+function triggerNovaOrSwitchWeapon() {
   if (state.mode === 'FOOT') {
-    showToast('Mount your dragon to unleash Inferno Nova!');
+    combat.toggleWeapon();
     return;
   }
   if (state.novaCd > 0) return;
   state.novaCd = 0.75;
   spawnDragonFireball('nova');
   showToast('Inferno Nova Unleashed!');
+}
+
+function triggerOnFootAttack() {
+  if (state.mode !== 'FOOT') return;
+  const aimDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  combat.triggerAttack(state.riderPos, aimDir);
 }
 
 // --- MODE TRANSITIONS: FLY <-> CRAWL <-> ON FOOT ---
@@ -298,7 +420,7 @@ function toggleLandOrTakeoff() {
     state.dragonRoll = 0;
     state.rollTimer = 0;
     audio.play('flap', 0.45, 0.75);
-    showToast('Landed — Dragon Ground Crawl Mode (Press F to Dismount on Foot)');
+    showToast('Landed — Dragon Crawl Mode (Press F to Dismount on Foot)');
   } else if (state.mode === 'CRAWL') {
     state.mode = 'FLY';
     state.dragonPos.y = Math.max(state.dragonPos.y + 4.5, groundY + 6.0);
@@ -330,9 +452,11 @@ function toggleDismountOrMount() {
     state.riderPos.copy(state.dragonPos).addScaledVector(side, 4.6);
     state.riderPos.y = Math.max(WATER_LEVEL + 0.3, getTerrainHeight(state.riderPos.x, state.riderPos.z));
     state.riderYaw = state.dragonYaw;
+    state.camYaw = state.dragonYaw;
+    state.camPitch = 0.08;
     walkableRider.root.position.copy(state.riderPos);
     syncFirstPersonVisibility();
-    showToast('Dismounted — Exploring on Foot! Walk to sanctuaries, markets, or wild dragons.');
+    showToast(`On Foot with ${combat.theme.meleeName}! Strike with Q/Click/⚔️, Jump with Space/JUMP.`);
   } else if (state.mode === 'FOOT') {
     const distOwn = state.riderPos.distanceTo(state.dragonPos);
     const nearWild = wildManager.findNearestWild(state.riderPos, 14);
@@ -350,6 +474,7 @@ function toggleDismountOrMount() {
     }
   }
   updateHudLabels();
+  updateWeaponHud();
 }
 
 function callDragonToRider() {
@@ -387,6 +512,7 @@ async function tameAndRideWild(wild) {
   syncFirstPersonVisibility();
   audio.play('roar', 0.55, 1.04);
   updateHudLabels();
+  updateWeaponHud();
 }
 
 // --- DRAGON MARKET & STABLE UI ---
@@ -433,7 +559,6 @@ function renderMarket() {
           renderMarket();
         };
         actions.appendChild(rideBtn);
-
         if (profile.ownedDragons.length > 1) {
           const sellBtn = document.createElement('button');
           sellBtn.className = 'mk-btn sell'; sellBtn.textContent = `SELL +${sp.sellValue}g`;
@@ -451,10 +576,7 @@ function renderMarket() {
         const buyBtn = document.createElement('button');
         buyBtn.className = 'mk-btn buy'; buyBtn.textContent = `BUY • ${sp.price} GOLD`;
         buyBtn.onclick = async () => {
-          if (profile.gold < sp.price) {
-            showToast(`Need ${sp.price - profile.gold} more Gold! Collect relics or sell a dragon.`);
-            return;
-          }
+          if (profile.gold < sp.price) { showToast(`Need ${sp.price - profile.gold} more Gold!`); return; }
           profile.gold -= sp.price;
           profile.ownedDragons.push(sp.id);
           await mountDragonSpecies(sp.id);
@@ -486,41 +608,20 @@ function renderMarket() {
         eqBtn.className = 'mk-btn ride';
         eqBtn.textContent = equipped ? 'UNEQUIP' : 'EQUIP ON DRAGON';
         eqBtn.onclick = () => {
-          if (equipped) {
-            profile.equippedAccessories = profile.equippedAccessories.filter((id) => id !== acc.id);
-          } else {
-            profile.equippedAccessories.push(acc.id);
-          }
+          profile.equippedAccessories = equipped
+            ? profile.equippedAccessories.filter((id) => id !== acc.id)
+            : [...profile.equippedAccessories, acc.id];
           saveProfile();
           actorFactory.applyAccessories(activeDragonRig, profile.equippedAccessories);
           showToast(equipped ? `Unequipped ${acc.name}` : `Equipped ${acc.name}!`);
           renderMarket();
         };
         actions.appendChild(eqBtn);
-
-        const sellBtn = document.createElement('button');
-        sellBtn.className = 'mk-btn sell';
-        sellBtn.textContent = `SELL +${acc.sellValue}g`;
-        sellBtn.onclick = () => {
-          profile.ownedAccessories = profile.ownedAccessories.filter((id) => id !== acc.id);
-          profile.equippedAccessories = profile.equippedAccessories.filter((id) => id !== acc.id);
-          profile.gold += acc.sellValue;
-          saveProfile();
-          actorFactory.applyAccessories(activeDragonRig, profile.equippedAccessories);
-          audio.play('relic', 0.45, 0.95);
-          showToast(`Sold ${acc.name} for ${acc.sellValue} Gold!`);
-          renderMarket();
-        };
-        actions.appendChild(sellBtn);
       } else {
         const buyBtn = document.createElement('button');
-        buyBtn.className = 'mk-btn buy';
-        buyBtn.textContent = `BUY • ${acc.price} GOLD`;
+        buyBtn.className = 'mk-btn buy'; buyBtn.textContent = `BUY • ${acc.price} GOLD`;
         buyBtn.onclick = () => {
-          if (profile.gold < acc.price) {
-            showToast(`Need ${acc.price - profile.gold} more Gold!`);
-            return;
-          }
+          if (profile.gold < acc.price) { showToast(`Need ${acc.price - profile.gold} more Gold!`); return; }
           profile.gold -= acc.price;
           profile.ownedAccessories.push(acc.id);
           profile.equippedAccessories.push(acc.id);
@@ -538,12 +639,34 @@ function renderMarket() {
 }
 
 function updateHudLabels() {
+  const onFoot = state.mode === 'FOOT';
   modeBadgeEl.textContent = state.mode === 'FLY' ? 'SOARING' : (state.mode === 'CRAWL' ? 'GROUND CRAWL' : 'ON FOOT');
   goldValEl.textContent = profile.gold;
+
   const disBtn = document.getElementById('tDismount');
-  if (disBtn) disBtn.innerHTML = state.mode === 'FOOT' ? '<span class="ico">🐉</span>MOUNT' : '<span class="ico">🚶</span>DISMOUNT';
+  if (disBtn) disBtn.innerHTML = onFoot ? '<span class="ico">🐉</span>MOUNT' : '<span class="ico">🚶</span>DISMOUNT';
+
   const landBtn = document.getElementById('tLand');
   if (landBtn) landBtn.innerHTML = state.mode === 'FLY' ? '<span class="ico">⤓</span>LAND' : '<span class="ico">⤒</span>TAKEOFF';
+
+  // Dynamic ROLL <-> JUMP button!
+  const rollBtn = document.getElementById('tRoll');
+  if (rollBtn) {
+    rollBtn.innerHTML = onFoot
+      ? '<span class="ico">⬆</span>JUMP'
+      : (state.mode === 'CRAWL' ? '<span class="ico">⬆</span>LEAP' : '<span class="ico">↻</span>ROLL');
+  }
+
+  // Dynamic FLAME <-> STRIKE & NOVA <-> BOW/WEAPON buttons!
+  const fireL = document.getElementById('tFireL');
+  const fireR = document.getElementById('tFireR');
+  const novaBtn = document.getElementById('tNova');
+  const fireLbl = onFoot ? '<span class="ico">⚔️</span>STRIKE' : '<span class="ico">🔥</span>FLAME';
+  if (fireL) fireL.innerHTML = fireLbl;
+  if (fireR) fireR.innerHTML = fireLbl;
+  if (novaBtn) novaBtn.innerHTML = onFoot ? '<span class="ico">🏹</span>WEAPON' : '<span class="ico">☄️</span>NOVA';
+
+  updateWeaponHud();
 }
 
 function triggerContextualInteract() {
@@ -552,9 +675,10 @@ function triggerContextualInteract() {
   if (ci.type === 'market') openMarket(true);
   else if (ci.type === 'wild') tameAndRideWild(ci.wild);
   else if (ci.type === 'mount_own') toggleDismountOrMount();
+  else if (ci.type === 'portal') transitionToRealm(ci.targetRealm);
 }
 
-// --- MINIMAP ---
+// --- MINIMAP (shows Landmarks, Realm Portals, Sky Dragons, Warriors & Bow Pickup!) ---
 function drawMinimap(playerPos, yaw) {
   const ctx = mmCtx;
   const W = mmCanvas.width, H = mmCanvas.height;
@@ -576,21 +700,38 @@ function drawMinimap(playerPos, yaw) {
     return [cx + dx * cl, cy + dz * cl];
   };
 
-  for (const lm of LANDMARKS) {
+  for (const lm of world.realmDef.landmarks) {
     const [lx, ly] = toMap(lm.x, lm.z);
     ctx.fillStyle = lm.color;
     ctx.beginPath(); ctx.arc(lx, ly, 4.2, 0, Math.PI * 2); ctx.fill();
   }
-
-  for (const w of wildManager.wilds) {
-    const [wx, wy] = toMap(w.rig.root.position.x, w.rig.root.position.z);
-    ctx.fillStyle = '#4ef2ff';
-    ctx.beginPath(); ctx.arc(wx, wy, 3.0, 0, Math.PI * 2); ctx.fill();
+  for (const p of world.portals) {
+    const [px, py] = toMap(p.x, p.z);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2); ctx.stroke();
   }
-
+  for (const pk of combat.pickups) {
+    if (pk.collected) continue;
+    const [bx, by] = toMap(pk.pos.x, pk.pos.z);
+    ctx.fillStyle = pk.type === 'bow' ? '#ffe04a' : '#54f5a8';
+    ctx.beginPath(); ctx.arc(bx, by, pk.type === 'bow' ? 3.5 : 2.2, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const en of combat.enemies) {
+    if (!en.alive) continue;
+    const [ex, ey] = toMap(en.pos.x, en.pos.z);
+    ctx.fillStyle = '#ff3838';
+    ctx.beginPath(); ctx.arc(ex, ey, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const w of wildManager.wilds) {
+    if (!w.alive) continue;
+    const [wx, wy] = toMap(w.rig.root.position.x, w.rig.root.position.z);
+    ctx.fillStyle = w.faction === 'ally' ? '#38ff8c' : (w.faction === 'foe' ? '#ff2e4d' : '#4ef2ff');
+    ctx.beginPath(); ctx.arc(wx, wy, w.faction === 'wild' ? 2.6 : 3.2, 0, Math.PI * 2); ctx.fill();
+  }
   if (state.mode === 'FOOT') {
     const [dx, dy] = toMap(state.dragonPos.x, state.dragonPos.z);
-    ctx.fillStyle = '#ff6a24';
+    ctx.fillStyle = '#ff8c24';
     ctx.beginPath(); ctx.arc(dx, dy, 4.0, 0, Math.PI * 2); ctx.fill();
   }
 
@@ -640,28 +781,32 @@ function bindJoystick(zoneId, knobId, outObj) {
 bindJoystick('stickMove', 'knobMove', state.stickMove);
 bindJoystick('stickLook', 'knobLook', state.stickLook);
 
-function bindHold(id, prop) {
+function bindHold(id, prop, onDownExtra = null) {
   const el = document.getElementById(id);
   if (!el) return;
   let pid = null;
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); pid = e.pointerId; el.classList.add('active'); state[prop] = true; });
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); pid = e.pointerId;
+    el.classList.add('active'); state[prop] = true;
+    if (onDownExtra) onDownExtra();
+  });
   const end = (e) => { if (e.pointerId !== pid) return; pid = null; el.classList.remove('active'); state[prop] = false; };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 }
 bindHold('tBoost', 'touchBoost');
-bindHold('tFireL', 'touchFireL');
-bindHold('tFireR', 'touchFireR');
+bindHold('tFireL', 'touchFireL', () => { if (state.mode === 'FOOT') triggerOnFootAttack(); });
+bindHold('tFireR', 'touchFireR', () => { if (state.mode === 'FOOT') triggerOnFootAttack(); });
 
 document.getElementById('tLand')?.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleLandOrTakeoff(); });
 document.getElementById('tDismount')?.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleDismountOrMount(); });
 document.getElementById('tUse')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerContextualInteract(); });
-document.getElementById('tRoll')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerBarrelRoll(); });
-document.getElementById('tNova')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerInfernoNova(); });
+document.getElementById('tRoll')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerRollOrJump(); });
+document.getElementById('tNova')?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerNovaOrSwitchWeapon(); });
 
 btnCam?.addEventListener('click', toggleCameraView);
 realmChips.forEach((chip) => {
-  chip.addEventListener('click', () => switchRealm(chip.dataset.realm));
+  chip.addEventListener('click', () => transitionToRealm(chip.dataset.realm));
 });
 
 document.getElementById('btnMarket').addEventListener('click', () => openMarket(!state.marketOpen));
@@ -694,7 +839,7 @@ document.getElementById('splashHeroImg')?.addEventListener('click', startOpenWor
 // Keyboard & Mouse Look
 window.addEventListener('keydown', (e) => {
   state.keys[e.code] = true;
-  if (!state.started) return;
+  if (!state.started || state.transitioning) return;
   if (e.code === 'KeyB') { openMarket(!state.marketOpen); return; }
   if (state.marketOpen) {
     if (e.code === 'Escape') openMarket(false);
@@ -705,23 +850,25 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') callDragonToRider();
   if (e.code === 'KeyE') triggerContextualInteract();
   if (e.code === 'KeyV') toggleCameraView();
-  if (e.code === 'KeyR') triggerBarrelRoll();
-  if (e.code === 'KeyM') triggerInfernoNova();
-  if (e.code === 'Digit1') switchRealm('european');
-  if (e.code === 'Digit2') switchRealm('chinese');
-  if (e.code === 'Digit3') switchRealm('nordic');
-  if (e.code === 'Digit4') switchRealm('aztec');
+  if (e.code === 'KeyR') triggerRollOrJump();
+  if (e.code === 'KeyM' || e.code === 'KeyG' || e.code === 'Tab') { e.preventDefault(); triggerNovaOrSwitchWeapon(); }
+  if (e.code === 'KeyQ' && state.mode === 'FOOT') triggerOnFootAttack();
+  if (e.code === 'Digit1') transitionToRealm('european');
+  if (e.code === 'Digit2') transitionToRealm('chinese');
+  if (e.code === 'Digit3') transitionToRealm('nordic');
+  if (e.code === 'Digit4') transitionToRealm('aztec');
 });
 window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
 
 canvas.addEventListener('mousedown', (e) => {
-  if (!state.started || state.marketOpen) return;
+  if (!state.started || state.marketOpen || state.transitioning) return;
   if (e.button === 0) {
     state.draggingLook = true;
     state.lastMouseX = e.clientX;
     state.lastMouseY = e.clientY;
   } else if (e.button === 2) {
-    state.breathing = true;
+    if (state.mode === 'FOOT') triggerOnFootAttack();
+    else state.breathing = true;
   }
 });
 window.addEventListener('mousemove', (e) => {
@@ -730,8 +877,13 @@ window.addEventListener('mousemove', (e) => {
   const dy = e.clientY - state.lastMouseY;
   state.lastMouseX = e.clientX;
   state.lastMouseY = e.clientY;
-  state.camYaw -= dx * 0.0055;
-  state.camPitch = Math.max(-0.55, Math.min(0.85, state.camPitch + dy * 0.0045));
+  if (state.firstPerson && state.mode !== 'FOOT') {
+    state.fpLookYaw = THREE.MathUtils.clamp(state.fpLookYaw - dx * 0.0055, -1.85, 1.85);
+    state.fpLookPitch = THREE.MathUtils.clamp(state.fpLookPitch - dy * 0.0045, -0.75, 0.75);
+  } else {
+    state.camYaw -= dx * 0.0055;
+    state.camPitch = Math.max(-0.55, Math.min(0.85, state.camPitch + dy * 0.0045));
+  }
 });
 window.addEventListener('mouseup', (e) => {
   if (e.button === 0) state.draggingLook = false;
@@ -757,23 +909,43 @@ function animate(now) {
   const activePos = state.mode === 'FOOT' ? state.riderPos : state.dragonPos;
   let rollExtra = 0;
 
-  if (state.started && !state.marketOpen) {
+  if (state.portalCooldown > 0) state.portalCooldown = Math.max(0, state.portalCooldown - dt);
+
+  if (state.started && !state.marketOpen && !state.transitioning) {
     const { flySpeed, crawlSpeed, goldMult } = getEffectiveStats();
 
+    // FIXED RIGHT JOYSTICK: Works smoothly in BOTH 1st-Person & 3rd-Person!
     const lookX = state.stickLook.x + (state.keys['ArrowRight'] ? 1 : 0) - (state.keys['ArrowLeft'] ? 1 : 0);
     const lookY = state.stickLook.y + (state.keys['ArrowDown'] ? 1 : 0) - (state.keys['ArrowUp'] ? 1 : 0);
-    state.camYaw -= lookX * 2.1 * dt;
-    state.camPitch = Math.max(-0.5, Math.min(0.85, state.camPitch + lookY * 1.4 * dt));
+
+    if (state.firstPerson && state.mode !== 'FOOT') {
+      // 1st-Person Dragon-Rider: Right Stick freely looks around + turns dragon smoothly!
+      if (Math.abs(lookX) > 0.04 || Math.abs(lookY) > 0.04) {
+        state.fpLookYaw = THREE.MathUtils.clamp(state.fpLookYaw - lookX * 2.35 * dt, -1.85, 1.85);
+        state.fpLookPitch = THREE.MathUtils.clamp(state.fpLookPitch - lookY * 1.65 * dt, -0.75, 0.75);
+        // Gentle yaw assist when looking far left/right
+        if (Math.abs(state.fpLookYaw) > 0.65) {
+          state.dragonYaw -= lookX * 0.85 * dt;
+        }
+      } else if (!state.draggingLook) {
+        // Gently ease head back forward when stick released
+        state.fpLookYaw *= Math.max(0, 1 - dt * 2.2);
+        state.fpLookPitch *= Math.max(0, 1 - dt * 2.2);
+      }
+    } else {
+      // 3rd-Person OR 1st-Person On Foot: Right Stick rotates camera 360° & looks up/down!
+      state.camYaw -= lookX * 2.25 * dt;
+      state.camPitch = Math.max(-0.65, Math.min(0.85, state.camPitch + lookY * 1.55 * dt));
+    }
 
     const moveF = (state.keys['KeyW'] ? 1 : 0) - (state.keys['KeyS'] ? 1 : 0) - state.stickMove.y;
     const moveR = (state.keys['KeyD'] ? 1 : 0) - (state.keys['KeyA'] ? 1 : 0) + state.stickMove.x;
     const boost = Boolean(state.keys['ShiftLeft'] || state.keys['ShiftRight'] || state.touchBoost);
 
-    // Update Barrel Roll Timer
+    // Barrel Roll timer
     if (state.rollTimer > 0) {
       state.rollTimer = Math.max(0, state.rollTimer - dt);
       const t = 1 - state.rollTimer / state.rollDuration;
-      // Smooth ease-in-out 360° roll
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       rollExtra = ease * Math.PI * 2 * state.rollDir;
     }
@@ -846,9 +1018,7 @@ function animate(now) {
       const groundY = Math.max(WATER_LEVEL + 0.6, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
       state.dragonPos.y = groundY + 1.3;
 
-      if (state.keys['Space'] || state.touchUp) {
-        toggleLandOrTakeoff();
-      }
+      if (state.keys['Space']) toggleLandOrTakeoff();
 
       if (activeDragonRig) {
         activeDragonRig.root.position.copy(state.dragonPos);
@@ -856,12 +1026,12 @@ function animate(now) {
         activeDragonRig.root.rotation.set(0, state.dragonYaw, 0);
       }
     }
-    // 3. RIDER ON FOOT EXPLORATION MODE
+    // 3. RIDER ON FOOT EXPLORATION & CLOSE-QUARTERS COMBAT MODE
     else if (state.mode === 'FOOT') {
       const len = Math.hypot(moveF, moveR);
       const nF = len > 1 ? moveF / len : moveF;
       const nR = len > 1 ? moveR / len : moveR;
-      const walkSpd = boost ? 13.5 : 7.8;
+      const walkSpd = boost ? 13.5 : 8.2;
 
       const sinY = Math.sin(state.camYaw);
       const cosY = Math.cos(state.camYaw);
@@ -872,9 +1042,10 @@ function animate(now) {
       state.riderPos.z = THREE.MathUtils.clamp(state.riderPos.z + vz * dt, -940, 940);
       world.resolveGroundCollision(state.riderPos, 0.7);
 
-      if ((state.keys['Space'] || state.touchUp) && state.riderGrounded) {
-        state.riderVelY = 8.4;
+      if (state.keys['Space'] && state.riderGrounded) {
+        state.riderVelY = 9.2;
         state.riderGrounded = false;
+        audio.play('flap', 0.35, 1.55);
       }
       state.riderVelY -= 21 * dt;
       state.riderPos.y += state.riderVelY * dt;
@@ -897,9 +1068,23 @@ function animate(now) {
       walkableRider.cloak.rotation.x = 0.14 + (len > 0.08 ? (boost ? 0.45 : 0.25) : 0) + Math.sin(time * 4) * 0.04;
       walkableRider.root.position.copy(state.riderPos);
       walkableRider.root.rotation.y = state.riderYaw + Math.PI;
+
+      // Animate 1st/3rd-person weapon hand swing & walking bob
+      if (weaponHandImg) {
+        const bobY = len > 0.08 ? Math.sin(state.riderWalkPhase * 2) * 8 : Math.sin(time * 2.2) * 3;
+        const slashRot = -combat.swingAnim * 48;
+        const slashX = -combat.swingAnim * 55;
+        const slashY = combat.swingAnim * 24;
+        weaponHandImg.style.transform = `translate3d(${slashX}px, ${bobY + slashY}px, 0) rotate(${slashRot}deg)`;
+      }
+
+      // Repeat melee/bow attack if holding touch strike button
+      if ((state.touchFireL || state.touchFireR) && combat.attackCd <= 0) {
+        triggerOnFootAttack();
+      }
     }
 
-    // Real 2026 Volumetric Dragonfire Breath & Inferno Nova
+    // Dragonfire Breath (in FLY and CRAWL modes)
     const wantFlame = state.mode !== 'FOOT' && Boolean(state.keys['KeyQ'] || state.breathing || state.touchFireL || state.touchFireR);
     audio.setBreathActive(wantFlame, 0.45);
     if (state.fireCd > 0) state.fireCd -= dt;
@@ -915,18 +1100,48 @@ function animate(now) {
       animateOpenWorldDragon(activeDragonRig, time, rigMode, speedNorm, wantFlame ? 1 : 0, state.dragonRoll + rollExtra);
     }
 
-    // Update Volumetric Fireballs + Terrain/Water Impact Explosions
+    // Update Volumetric Fireballs + Impact Explosions + Enemy Scorch Damage
     for (let i = state.fireballs.length - 1; i >= 0; i--) {
       const fb = state.fireballs[i];
       fb.life -= dt;
       fb.mesh.position.addScaledVector(fb.vel, dt);
       const groundH = Math.max(WATER_LEVEL, getTerrainHeight(fb.mesh.position.x, fb.mesh.position.z));
+      const onFoeDragonDown = (foe) => {
+        try {
+          explosions.spawn(foe.rig.root.position.clone(), 0xff4518, 2.2, true);
+          audio.play('explosion', 0.72, 0.82);
+        } catch {}
+        profile.gold += 150;
+        saveProfile();
+        updateHudLabels();
+        showToast(`☠️ ${foe.riderTitle} defeated in aerial combat! +150 Gold`);
+      };
+      const isNova = fb.kind === 'nova';
+      const hitStruct = world.checkStructureHit(fb.mesh.position, isNova ? 7.5 : 4.2);
+      const hitEnemy = combat.checkFireballHits(fb.mesh.position, isNova ? 11.5 : 6.8, isNova ? 78 : 36, isNova)
+        || wildManager.checkProjectileHit(fb.mesh.position, isNova ? 10.5 : 6.0, isNova ? 95 : 50, onFoeDragonDown);
       const hitGround = fb.mesh.position.y <= groundH + 0.8;
-      if (hitGround || fb.life <= 0) {
-        if (hitGround || fb.kind === 'nova') {
+      if (hitGround || hitEnemy || hitStruct || fb.life <= 0) {
+        if (hitGround || hitEnemy || hitStruct || isNova) {
+          // Blow through castle walls, ignite buildings & leave roaring ground fire!
+          world.handleFireballImpact(
+            fb.mesh.position,
+            isNova ? 13.0 : 7.5,
+            isNova ? 135 : 46,
+            isNova,
+            (dest) => {
+              profile.gold += 50;
+              saveProfile();
+              updateHudLabels();
+              combat.camShake = Math.max(combat.camShake, isNova ? 1.15 : 0.72);
+              showToast(`💥 ${dest.label} blown apart! +50 Gold`);
+            }
+          );
+          // Ignite any nearby warriors caught in the blast wave!
+          combat.checkFireballHits(fb.mesh.position, isNova ? 13.5 : 8.0, isNova ? 42 : 18, isNova);
           try {
-            explosions.spawn(fb.mesh.position.clone(), fb.colorHex, fb.scale, true);
-            audio.play('explosion', fb.kind === 'nova' ? 0.55 : 0.28, fb.kind === 'nova' ? 0.9 : 1.15);
+            explosions.spawn(fb.mesh.position.clone(), fb.colorHex, isNova ? fb.scale * 1.45 : fb.scale * 1.15, true);
+            audio.play('explosion', isNova ? 0.68 : 0.38, isNova ? 0.82 : 1.08);
           } catch {}
         }
         fireballVfx.release(fb.mesh);
@@ -935,7 +1150,17 @@ function animate(now) {
       }
     }
 
-    // Collect Painted Relics & Sky Rings
+    // Check Realm Border Portal Gates -> automatic smooth Transition Scene!
+    if (state.portalCooldown <= 0) {
+      for (const p of world.portals) {
+        if (Math.hypot(activePos.x - p.x, activePos.z - p.z) < 20) {
+          transitionToRealm(p.targetRealm);
+          break;
+        }
+      }
+    }
+
+    // Collect Relics & Sky Rings
     for (const r of world.relics) {
       if (!r.collected && activePos.distanceTo(r.mesh.position) < r.pickupRadius) {
         r.collected = true;
@@ -958,6 +1183,14 @@ function animate(now) {
       }
     }
     if (!prompt) {
+      for (const p of world.portals) {
+        if (Math.hypot(activePos.x - p.x, activePos.z - p.z) < 42) {
+          prompt = { type: 'portal', targetRealm: p.targetRealm, text: `[E] / FLY THROUGH — ${p.name.toUpperCase()}` };
+          break;
+        }
+      }
+    }
+    if (!prompt) {
       const nearWild = wildManager.findNearestWild(activePos, state.mode === 'FOOT' ? 14 : 22);
       if (nearWild) {
         prompt = { type: 'wild', wild: nearWild, text: `[E] / TAP — TAME & RIDE WILD ${nearWild.spec.name.toUpperCase()}` };
@@ -974,31 +1207,37 @@ function animate(now) {
       interactPrompt.classList.add('hidden');
     }
 
-    let nearestLm = LANDMARKS[0];
+    // Nearest Landmark & Altitude Display
+    let nearestLm = world.realmDef.landmarks[0];
     let nearestD = Infinity;
-    for (const lm of LANDMARKS) {
+    for (const lm of world.realmDef.landmarks) {
       const d = Math.hypot(activePos.x - lm.x, activePos.z - lm.z);
       if (d < nearestD) { nearestD = d; nearestLm = lm; }
     }
     const gy = Math.max(WATER_LEVEL, getTerrainHeight(activePos.x, activePos.z));
     const alt = Math.max(0, Math.round(activePos.y - gy));
-    locInfoEl.textContent = `${nearestLm.name} (${Math.round(nearestD)}m) • Alt ${alt}m`;
+    locInfoEl.textContent = `${world.realmDef.title} • ${nearestLm.name} (${Math.round(nearestD)}m) • Alt ${alt}m`;
   }
 
-  // --- CAMERA: 1ST-PERSON DRAGON-RIDER POV OR CINEMATIC 3RD-PERSON CHASE ---
+  // --- CAMERA: 1ST-PERSON (WITH RIGHT-STICK FREE-LOOK!) OR 3RD-PERSON CHASE ---
+  const shakeX = combat.camShake > 0 ? (Math.random() - 0.5) * combat.camShake : 0;
+  const shakeY = combat.camShake > 0 ? (Math.random() - 0.5) * combat.camShake : 0;
+
   if (state.firstPerson) {
     if (state.mode === 'FOOT') {
-      camera.position.set(state.riderPos.x, state.riderPos.y + 1.75, state.riderPos.z);
-      _tmpEuler.set(-state.camPitch * 0.75, state.camYaw, 0, 'YXZ');
+      camera.position.set(state.riderPos.x + shakeX, state.riderPos.y + 1.78 + shakeY, state.riderPos.z);
+      _tmpEuler.set(-state.camPitch * 0.82, state.camYaw, 0, 'YXZ');
       camera.quaternion.setFromEuler(_tmpEuler);
     } else {
-      // True Dragon-Rider Saddle POV: mounted above shoulders looking forward over horns & wings!
+      // 1st-Person Dragon Saddle POV + Right Joystick Free-Look!
       _tmpEuler.set(state.dragonPitch, state.dragonYaw, state.dragonRoll + rollExtra, 'YXZ');
       _tmpQuat.setFromEuler(_tmpEuler);
       _tmpVec.set(0, 2.35, -1.55).applyQuaternion(_tmpQuat);
       _tmpCamPos.copy(state.dragonPos).add(_tmpVec);
-      camera.position.copy(_tmpCamPos);
-      camera.quaternion.copy(_tmpQuat);
+      camera.position.set(_tmpCamPos.x + shakeX, _tmpCamPos.y + shakeY, _tmpCamPos.z);
+      // Apply rider's right-stick free-look rotation on top of dragon orientation!
+      const lookQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(state.fpLookPitch, state.fpLookYaw, 0, 'YXZ'));
+      camera.quaternion.copy(_tmpQuat).multiply(lookQ);
     }
   } else {
     const camDist = state.mode === 'FOOT' ? 6.8 : (state.mode === 'CRAWL' ? 14.5 : 19.5);
@@ -1012,6 +1251,8 @@ function animate(now) {
     const camGround = Math.max(WATER_LEVEL + 1.2, getTerrainHeight(_tmpCamPos.x, _tmpCamPos.z) + 1.4);
     if (_tmpCamPos.y < camGround) _tmpCamPos.y = camGround;
     camera.position.lerp(_tmpCamPos, Math.min(1, dt * 8.5));
+    camera.position.x += shakeX;
+    camera.position.y += shakeY;
     camera.lookAt(_tmpLook);
   }
 
@@ -1019,7 +1260,45 @@ function animate(now) {
     fireballVfx.update(dt, time, true);
     explosions.update(dt);
     world.update(dt, time, activePos);
-    wildManager.update(dt, time);
+    wildManager.update(
+      dt, time, activePos,
+      (dmg, hitPos) => {
+        try {
+          explosions.spawn(hitPos.clone(), 0xff2a1a, 1.15, true);
+          audio.play('hit', 0.65, 0.85);
+        } catch {}
+        combat.playerHp = Math.max(0, combat.playerHp - dmg);
+        combat.camShake = Math.max(combat.camShake, 0.65);
+        if (bloodFlashEl) {
+          bloodFlashEl.classList.add('hit');
+          setTimeout(() => bloodFlashEl.classList.remove('hit'), 180);
+        }
+        if (combat.playerHp <= 0) {
+          combat.playerHp = combat.playerMaxHp;
+          showToast('🔥 Dragonfire knockback — recovered! Fight back with Q / NOVA!');
+        }
+        updateWeaponHud();
+      },
+      (foe) => {
+        try {
+          explosions.spawn(foe.rig.root.position.clone(), 0xff4518, 2.2, true);
+          audio.play('explosion', 0.72, 0.82);
+        } catch {}
+        profile.gold += 150;
+        saveProfile();
+        updateHudLabels();
+        showToast(`☠️ Allied Dragon Rider helped down ${foe.riderTitle}! +150 Gold`);
+      }
+    );
+    const skyBattle = wildManager.getActiveFoeBattleStatus();
+    if (battleBannerEl && skyBattle.engagedCount > 0 && battleBannerEl.classList.contains('hidden')) {
+      const mins = Math.floor(skyBattle.maxTimer / 60);
+      const secs = Math.floor(skyBattle.maxTimer % 60).toString().padStart(2, '0');
+      battleBannerEl.textContent = `🐉 SKY BATTLE • ${skyBattle.engagedCount} Hostile Dragon Rider${skyBattle.engagedCount > 1 ? 's' : ''} • ${mins}:${secs}`;
+      battleBannerEl.classList.remove('hidden');
+    }
+    combat.checkGroundFireIgnition((pt) => world.isPointInFire(pt));
+    combat.update(dt, time, activePos, state.mode === 'FOOT', camera);
     drawMinimap(activePos, state.mode === 'FOOT' ? state.camYaw : state.dragonYaw);
   } catch (err) {
     console.warn('World update error:', err);

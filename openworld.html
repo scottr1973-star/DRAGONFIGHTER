@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER — 2026 Open World Realm Edition</title>
+  <title>DRAGON FIGHTER v10.1 — Realm-Pure Open World &amp; Combat</title>
   <meta name="theme-color" content="#0b1116" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-  <link rel="stylesheet" href="./src/openworld/openworld.css?v=9.0" />
+  <link rel="stylesheet" href="./src/openworld/openworld.css?v=10.1" />
   <script type="importmap">
   {
     "imports": {
@@ -25,6 +25,18 @@
 <div id="host">
   <canvas id="game"></canvas>
 
+  <!-- GRUESOME CLOSE-UP BLOOD HIT VIGNETTE & ON-FOOT CROSSHAIR -->
+  <div id="bloodFlash" aria-hidden="true"></div>
+  <div id="footCrosshair" class="hidden" aria-hidden="true"></div>
+
+  <!-- ACTIVE BATTLE BANNER (90-SECOND PERSISTENT COMBAT TIMER) -->
+  <div id="battleBanner" class="hidden"></div>
+
+  <!-- ON-FOOT REALM WEAPON / BOW VIEWMODEL -->
+  <div id="weaponHandWrap" class="hidden" aria-hidden="true">
+    <img id="weaponHandImg" src="./assets/combat/wpn_european_sword.png" alt="Equipped Weapon" />
+  </div>
+
   <!-- TOP HUD BAR -->
   <div id="topBar">
     <div class="top-left">
@@ -37,8 +49,9 @@
         <div class="mode-row">
           <span class="mode-pill" id="modeBadge">SOARING</span>
           <span class="gold-pill">⚜ <b id="goldVal">600</b> GOLD</span>
+          <span class="weapon-pill hidden" id="weaponHudPill">❤️ 100 • ⚔️ Royal Steel Longsword</span>
         </div>
-        <div class="loc-line" id="locInfo">Emberhearth Bastion • Alt 28m</div>
+        <div class="loc-line" id="locInfo">Highland Kingdom • Emberhearth Bastion • Alt 28m</div>
       </div>
     </div>
 
@@ -52,8 +65,8 @@
     </div>
   </div>
 
-  <!-- LIVE 4-REALM ATMOSPHERE SWITCHER -->
-  <div id="realmBar" aria-label="Switch Realm Atmosphere">
+  <!-- REALM-PURE STREAMING WORLD SWITCHER -->
+  <div id="realmBar" aria-label="Travel to Realm">
     <button class="r-chip active" data-realm="european" type="button">1 · Highlands</button>
     <button class="r-chip" data-realm="chinese" type="button">2 · Jade Sky</button>
     <button class="r-chip" data-realm="nordic" type="button">3 · Frostspire</button>
@@ -64,7 +77,7 @@
   <button id="interactPrompt" class="hidden" type="button">PRESS [E] TO INTERACT</button>
   <div id="toast"></div>
 
-  <!-- STREAMLINED DUAL-STICK TOUCH CONTROLS (Joystick handles Climb/Dive/Turn + Roll & Nova!) -->
+  <!-- STREAMLINED DUAL-STICK TOUCH CONTROLS (Dynamic ROLL <-> JUMP & FLAME <-> STRIKE) -->
   <div id="touchControls" class="hidden">
     <div class="stick-cluster left-cluster">
       <div class="btn-col">
@@ -98,7 +111,7 @@
   </div>
 
   <div id="desktopHint">
-    <b>W/S</b> Climb/Dive • <b>A/D</b> Turn • <b>V</b> 1st/3rd POV • <b>R</b> Barrel Roll • <b>Q/RMB</b> Flame • <b>M</b> Inferno Nova • <b>1–4</b> Realms • <b>L</b> Land • <b>F</b> Dismount • <b>E</b> Tame/Market • <b>B</b> Market
+    <b>W/S</b> Fly/Walk • <b>Right Stick/Drag</b> Look 1st &amp; 3rd • <b>V</b> 1st/3rd POV • <b>R/Space</b> Roll/Jump • <b>Q/Click</b> Flame/Strike • <b>M/X</b> Nova/Bow • <b>1–4</b> Travel Realms • <b>F</b> Dismount • <b>E</b> Interact
   </div>
 
   <!-- DRAGON MARKET & STABLE MODAL -->
@@ -122,6 +135,15 @@
     </div>
   </div>
 
+  <!-- MEMORY-SAVING REALM BORDER TRANSITION OVERLAY -->
+  <div id="realmTransition" class="hidden">
+    <div class="rt-inner">
+      <div class="rt-kicker">CROSSING REALM BORDER • STREAMING WORLD</div>
+      <h2 id="rtTitle">Highland Kingdom</h2>
+      <p id="rtSub">Loading realm architecture, sky riders &amp; warriors…</p>
+    </div>
+  </div>
+
   <!-- CLICKABLE 2026 OPENING SPLASH SCREEN -->
   <div id="welcomeOverlay">
     <div class="welcome-card splash-card">
@@ -129,23 +151,23 @@
         <img src="./assets/dragon_fighter_splash.jpg" alt="Dragon Fighter 2026 Open World" />
         <div class="splash-play-badge">▶ CLICK TO MOUNT DRAGON</div>
       </div>
-      <div class="welcome-kicker">DRAGON FIGHTER v9.0 • 2026 UNIFIED OPEN WORLD PWA</div>
+      <div class="welcome-kicker">DRAGON FIGHTER v10.1 • REALM-PURE OPEN WORLD &amp; COMBAT PWA</div>
       <h1>SKIES OF VALDORIA</h1>
       <p class="welcome-sub">
-        The full 2026 Dragon Fighter engine unleashed in a 2.2 km Open World: volumetric dragonfire &amp; Inferno Nova comets, 1st-person rider view, wing barrel rolls, live 4-realm skies, stone viaducts, wild dragon taming, and Royal Dragon Markets.
+        Four pure, streaming realms with seamless 360° skies, allied &amp; hostile Dragon Riders, wild dragons to tame, photorealistic realm weapons, discoverable bows &amp; arrows, and fierce 90-second close-quarters warrior battles.
       </p>
       <div class="welcome-btns">
         <button id="btnEnterWorld" class="cta-primary" type="button">ENTER OPEN WORLD</button>
         <a href="./index.html" class="cta-sec">PLAY ARCADE CANYON MODE</a>
       </div>
       <div class="welcome-hint">
-        <b>FLIGHT:</b> <b>W/S</b> or Joystick Climb/Dive • <b>V</b> 1st-Person Saddle POV • <b>R</b> Barrel Roll • <b>Q/M</b> Volumetric Flame &amp; Nova • <b>1–4</b> Live Realm Switch<br/>
-        <b>EXPLORE &amp; TRADE:</b> <b>L</b> Land/Takeoff • <b>F</b> Dismount on Foot • <b>E</b> Tame Wild Dragons • <b>B</b> Dragon Market &amp; Stable
+        <b>FLIGHT:</b> <b>W/S</b> Climb/Dive • <b>Right Stick</b> Look in 1st &amp; 3rd POV • <b>V</b> 1st-Person POV • <b>R</b> Barrel Roll • <b>Q/M</b> Flame &amp; Nova<br/>
+        <b>ON FOOT:</b> <b>F</b> Dismount • <b>Space/JUMP</b> Jump • <b>Q/Click</b> Melee/Bow • <b>X</b> Swap Bow • <b>1–4 / Portal Gates</b> Travel Between Pure Realms
       </div>
     </div>
   </div>
 </div>
 
-<script type="module" src="./src/openworld/openworldMain.js?v=9.0"></script>
+<script type="module" src="./src/openworld/openworldMain.js?v=10.1"></script>
 </body>
 </html>

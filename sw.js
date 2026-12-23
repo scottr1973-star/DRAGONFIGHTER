@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dragon-fighter-v9-0';
+const CACHE_NAME = 'dragon-fighter-v10-1';
 const CORE_ASSETS = [
   './',
   './index.html',
