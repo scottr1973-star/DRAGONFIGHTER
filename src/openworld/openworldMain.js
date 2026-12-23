@@ -8,8 +8,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { DragonAudio } from '../audio/DragonAudio.js';
 import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=8.3';
-import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=8.4';
+import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=8.4';
 
 // DOM Elements
 const canvas = document.getElementById('game');
@@ -56,7 +56,7 @@ const texLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader();
 
 const world = new OpenWorldBuilder(scene, texLoader, gltfLoader, renderer);
-const actorFactory = new DragonActorFactory(gltfLoader);
+const actorFactory = new DragonActorFactory(gltfLoader, texLoader);
 const wildManager = new WildDragonManager(scene, actorFactory);
 
 // Persistent Player Profile (saved locally in browser)
@@ -892,11 +892,19 @@ function animate(now) {
   camera.position.lerp(desiredCam, Math.min(1, dt * 8.5));
   camera.lookAt(targetLook);
 
-  world.update(dt, time, activePos);
-  wildManager.update(dt, time);
-  drawMinimap(activePos, state.mode === 'FOOT' ? state.camYaw : state.dragonYaw);
-  photoGradePass.uniforms.uTime.value = time;
-  composer.render();
+  try {
+    world.update(dt, time, activePos);
+    wildManager.update(dt, time);
+    drawMinimap(activePos, state.mode === 'FOOT' ? state.camYaw : state.dragonYaw);
+  } catch (err) {
+    console.warn('World update error:', err);
+  }
+  try {
+    photoGradePass.uniforms.uTime.value = time;
+    composer.render();
+  } catch (err) {
+    renderer.render(scene, camera);
+  }
 }
 
 requestAnimationFrame(animate);

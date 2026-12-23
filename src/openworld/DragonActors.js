@@ -1,19 +1,50 @@
-// Dragon Fighter v8.0 — Dragon GLB Loader, 3D Accessory Attachments, Flight/Crawl Rigging, Rider Avatar & Wild Dragons
+// Dragon Fighter v8.4 — Photorealistic PBR Dragon GLB Loader, Scale Normal/ORM Maps, 3D Accessories, Flight/Crawl Rigging, Rider Avatar & Wild Dragons
 import * as THREE from 'three';
 import { DRAGON_SPECIES, getSpeciesById } from './DragonCatalog.js';
-import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js';
+import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=8.4';
+
+const SPECIES_SCALE_PBR = {
+  crimson_highland:   'tex_crimson_scales',
+  imperial_jade:      'tex_chinese_scales',
+  frostspire_drake:   'tex_nordic_scales',
+  solar_quetzal:      'tex_aztec_feathers',
+  obsidian_ashwing:   'tex_dragon_scales',
+  aurelian_sovereign: 'tex_nordic_scales',
+};
 
 export class DragonActorFactory {
-  constructor(gltfLoader) {
+  constructor(gltfLoader, texLoader = null) {
     this.gltfLoader = gltfLoader;
+    this.texLoader = texLoader || new THREE.TextureLoader();
     this.cache = new Map();
+    this.pbrCache = new Map();
 
-    this.matGold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.24, metalness: 0.88 });
-    this.matSteel = new THREE.MeshStandardMaterial({ color: 0x9aa6b4, roughness: 0.28, metalness: 0.86 });
-    this.matCrimson = new THREE.MeshStandardMaterial({ color: 0xb81e14, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
+    this.matGold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.22, metalness: 0.90 });
+    this.matSteel = new THREE.MeshStandardMaterial({ color: 0xa6b2c0, roughness: 0.26, metalness: 0.88 });
+    this.matCrimson = new THREE.MeshStandardMaterial({ color: 0xb81e14, roughness: 0.52, metalness: 0.16, side: THREE.DoubleSide });
     this.matEmberGem = new THREE.MeshStandardMaterial({
-      color: 0xff9a2e, emissive: 0xff5a12, emissiveIntensity: 1.4, roughness: 0.15, metalness: 0.2,
+      color: 0xff9a2e, emissive: 0xff5a12, emissiveIntensity: 1.5, roughness: 0.14, metalness: 0.2,
     });
+  }
+
+  _getScaleMaps(speciesId) {
+    const base = SPECIES_SCALE_PBR[speciesId] || 'tex_dragon_scales';
+    if (this.pbrCache.has(base)) return this.pbrCache.get(base);
+    const load = (suf, isColor) => {
+      const t = this.texLoader.load(`./assets/textures/${base}${suf}`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(2.2, 2.2);
+      t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.anisotropy = 8;
+      return t;
+    };
+    const maps = {
+      albedo: load('_albedo.jpg', true),
+      normal: load('_normal.jpg', false),
+      orm:    load('_orm.jpg', false),
+    };
+    this.pbrCache.set(base, maps);
+    return maps;
   }
 
   async loadBaseGlb(url) {
@@ -29,21 +60,36 @@ export class DragonActorFactory {
     const spec = getSpeciesById(speciesId);
     const base = await this.loadBaseGlb(spec.glb);
     const clone = base.clone(true);
+    const pbr = this._getScaleMaps(speciesId);
 
-    // Clone materials so each dragon species gets its own tint/emissive sheen
+    // Upgrade every mesh with crisp PBR scale normal/ORM detail & luminous sunlit speculars
     clone.traverse((o) => {
       if (o.isMesh && o.material) {
         const m = o.material.clone();
         if (m.map) {
           m.map.colorSpace = THREE.SRGBColorSpace;
           m.map.anisotropy = 8;
+        } else {
+          m.map = pbr.albedo;
+        }
+        if (!m.normalMap) {
+          m.normalMap = pbr.normal;
+          m.normalScale = new THREE.Vector2(1.15, 1.15);
+        } else {
+          m.normalScale = new THREE.Vector2(1.25, 1.25);
+        }
+        if (!m.roughnessMap) {
+          m.roughnessMap = pbr.orm;
+          m.aoMap = pbr.orm;
+          m.roughness = Math.min(m.roughness ?? 0.48, 0.52);
+          m.metalness = Math.max(m.metalness ?? 0.22, 0.26);
         }
         m.color.multiply(new THREE.Color(spec.tint));
         if (spec.emissive) {
           m.emissive = new THREE.Color(spec.emissive);
-          m.emissiveIntensity = spec.emissiveIntensity || 0.2;
+          m.emissiveIntensity = (spec.emissiveIntensity || 0.2) * 0.85;
         }
-        m.envMapIntensity = 1.4;
+        m.envMapIntensity = 1.75;
         o.material = m;
         o.castShadow = true;
         o.receiveShadow = true;
@@ -56,10 +102,16 @@ export class DragonActorFactory {
     modelWrap.scale.setScalar(spec.scale * 1.45);
     root.add(modelWrap);
 
+    // Dynamic firebreath mouth glow light (illuminates snout & ground when breathing fire!)
+    const breathLight = new THREE.PointLight(spec.breathColor || 0xff6a1a, 0, 26, 1.6);
+    breathLight.position.set(0, 0.65, -2.8);
+    modelWrap.add(breathLight);
+
     const rig = {
       root,
       modelWrap,
       spec,
+      breathLight,
       head: clone.getObjectByName('Head'),
       jaw: clone.getObjectByName('LowerJaw'),
       wingL: clone.getObjectByName('WingL'),
@@ -74,7 +126,6 @@ export class DragonActorFactory {
       riderSeatMesh: null,
     };
 
-    // Visible mounted rider silhouette on the saddle (hidden when player dismounts!)
     const seatRider = this._buildMountedRiderSilhouette();
     seatRider.position.set(0, 0.72, -0.15);
     modelWrap.add(seatRider);
@@ -87,8 +138,8 @@ export class DragonActorFactory {
 
   _buildMountedRiderSilhouette() {
     const g = new THREE.Group();
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.35, metalness: 0.78 });
-    const cloakMat = new THREE.MeshStandardMaterial({ color: 0x8e1e18, roughness: 0.72, side: THREE.DoubleSide });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x45505e, roughness: 0.30, metalness: 0.82 });
+    const cloakMat = new THREE.MeshStandardMaterial({ color: 0x991e16, roughness: 0.70, side: THREE.DoubleSide });
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.56, 12), armorMat);
     torso.position.y = 0.28;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), armorMat);
@@ -107,7 +158,6 @@ export class DragonActorFactory {
     }
     const set = new Set(equippedIds);
 
-    // 1. Royal War Saddle
     if (set.has('royal_saddle')) {
       const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.26, 0.96), this.matCrimson);
       saddle.position.set(0, 0.52, -0.15);
@@ -117,7 +167,6 @@ export class DragonActorFactory {
       rig.accessoryGroup.add(saddle, trim);
     }
 
-    // 2. Dragonsteel Wing-Guards
     if (set.has('wing_guards')) {
       for (const sx of [-1, 1]) {
         const plate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.28), this.matSteel);
@@ -130,7 +179,6 @@ export class DragonActorFactory {
       }
     }
 
-    // 3. Runic Ember Crown (mounted near head)
     if (set.has('ember_crown')) {
       const crown = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 8, 16), this.matGold);
       crown.rotation.x = Math.PI / 2;
@@ -140,7 +188,6 @@ export class DragonActorFactory {
       rig.accessoryGroup.add(crown, gem);
     }
 
-    // 4. Royal Tail Pennant
     if (set.has('tail_banner')) {
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.65), this.matCrimson);
       banner.rotation.x = Math.PI / 2;
@@ -150,7 +197,6 @@ export class DragonActorFactory {
       rig.accessoryGroup.add(banner, ring);
     }
 
-    // 5. Phoenix Heart Crest
     if (set.has('phoenix_amulet')) {
       const plate = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), this.matGold);
       plate.scale.set(1.0, 0.85, 0.55);
@@ -161,33 +207,28 @@ export class DragonActorFactory {
     }
   }
 
-  // Articulated 3D On-Foot Dragon Rider Character
   createWalkableRider() {
     const root = new THREE.Group();
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.34, metalness: 0.78 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x45505e, roughness: 0.30, metalness: 0.82 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4d3222, roughness: 0.78 });
     const cloakMat = new THREE.MeshStandardMaterial({ color: 0x991e16, roughness: 0.72, side: THREE.DoubleSide });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b898, roughness: 0.65 });
 
-    // Torso & Chestplate
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.78, 14), armorMat);
     torso.position.y = 1.24;
     torso.castShadow = true;
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 14), this.matGold);
     belt.position.y = 0.90;
 
-    // Head & Knight Hood/Crest
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), skinMat);
     head.position.y = 1.82;
     const helm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
     helm.position.y = 1.85;
 
-    // Flowing Cloak
     const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.15), cloakMat);
     cloak.position.set(0, 1.08, 0.28);
     cloak.rotation.x = 0.14;
 
-    // Articulated Arms & Legs
     const legGeo = new THREE.CylinderGeometry(0.11, 0.095, 0.86, 10);
     const armGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.68, 10);
 
@@ -206,19 +247,20 @@ export class DragonActorFactory {
   }
 }
 
-// Animate a dragon rig cleanly across FLY, CRAWL, and IDLE_GROUND modes!
 export function animateOpenWorldDragon(rig, time, mode, moveSpeedNorm = 0, jawOpen = 0, bankZ = 0) {
   if (!rig) return;
+  if (rig.breathLight) {
+    rig.breathLight.intensity = jawOpen > 0.05 ? (18 + Math.sin(time * 28) * 5) * jawOpen : 0;
+  }
   if (mode === 'FLY') {
     const freq = 4.6 + moveSpeedNorm * 2.4;
-    const amp = 0.42 + moveSpeedNorm * 0.14;
+    const amp = 0.44 + moveSpeedNorm * 0.15;
     const flap = Math.sin(time * freq) * amp;
-    if (rig.wingL) { rig.wingL.rotation.z = flap - bankZ * 0.22; rig.wingL.rotation.y = 0; }
-    if (rig.wingR) { rig.wingR.rotation.z = -flap - bankZ * 0.22; rig.wingR.rotation.y = 0; }
-    rig.modelWrap.position.y = Math.sin(time * freq - 0.8) * 0.22;
+    if (rig.wingL) { rig.wingL.rotation.z = flap - bankZ * 0.22; rig.wingL.rotation.y = Math.cos(time * freq) * 0.08; }
+    if (rig.wingR) { rig.wingR.rotation.z = -flap - bankZ * 0.22; rig.wingR.rotation.y = -Math.cos(time * freq) * 0.08; }
+    rig.modelWrap.position.y = Math.sin(time * freq - 0.8) * 0.24;
     rig.modelWrap.rotation.z = 0;
   } else if (mode === 'CRAWL') {
-    // Fold wings neatly against flanks & add weighty quadruped crawl gait!
     const gait = time * (5.8 + moveSpeedNorm * 3.5);
     const stride = moveSpeedNorm > 0.05 ? 1 : 0;
     if (rig.wingL) {
@@ -232,7 +274,6 @@ export function animateOpenWorldDragon(rig, time, mode, moveSpeedNorm = 0, jawOp
     rig.modelWrap.position.y = 0.25 + Math.abs(Math.sin(gait)) * 0.16 * stride;
     rig.modelWrap.rotation.z = Math.sin(gait) * 0.08 * stride;
   } else {
-    // Parked / resting on ground while rider explores on foot
     if (rig.wingL) { rig.wingL.rotation.z = 0.62 + Math.sin(time * 1.4) * 0.04; rig.wingL.rotation.y = -0.68; }
     if (rig.wingR) { rig.wingR.rotation.z = -0.62 - Math.sin(time * 1.4) * 0.04; rig.wingR.rotation.y = 0.68; }
     rig.modelWrap.position.y = 0.15 + Math.sin(time * 1.6) * 0.05;
@@ -251,7 +292,6 @@ export function animateOpenWorldDragon(rig, time, mode, moveSpeedNorm = 0, jawOp
   }
 }
 
-// Wild Dragons roaming / perched across the open world that the player can discover, tame & ride!
 export class WildDragonManager {
   constructor(scene, factory) {
     this.scene = scene;
@@ -265,31 +305,35 @@ export class WildDragonManager {
       { speciesId: 'frostspire_drake',   x: -330, z: -210, perched: true,  radius: 65 },
       { speciesId: 'solar_quetzal',      x: -290, z: 245,  perched: true,  radius: 60 },
       { speciesId: 'obsidian_ashwing',   x: -110, z: -420, perched: false, radius: 95 },
-      { speciesId: 'imperial_jade',      x: 245,  z: 145,  perched: true,  radius: 45 }, // Right near starter valley so players can test riding another dragon right away!
-      { speciesId: 'aurelian_sovereign', x: 35,   z: -245, perched: true,  radius: 50 }, // Near Highland Citadel Castle!
+      { speciesId: 'imperial_jade',      x: 245,  z: 145,  perched: true,  radius: 45 },
+      { speciesId: 'aurelian_sovereign', x: 35,   z: -245, perched: true,  radius: 50 },
     ];
 
     for (let i = 0; i < spawns.length; i++) {
       const sp = spawns[i];
-      const rig = await this.factory.createDragonInstance(sp.speciesId, []);
-      if (rig.riderSeatMesh) rig.riderSeatMesh.visible = false; // Wild dragon has no rider!
+      try {
+        const rig = await this.factory.createDragonInstance(sp.speciesId, []);
+        if (rig.riderSeatMesh) rig.riderSeatMesh.visible = false;
 
-      const groundY = Math.max(WATER_LEVEL + 2, getTerrainHeight(sp.x, sp.z));
-      const y = sp.perched ? groundY + 1.2 : groundY + 38;
-      rig.root.position.set(sp.x, y, sp.z);
-      this.scene.add(rig.root);
+        const groundY = Math.max(WATER_LEVEL + 2, getTerrainHeight(sp.x, sp.z));
+        const y = sp.perched ? groundY + 1.2 : groundY + 38;
+        rig.root.position.set(sp.x, y, sp.z);
+        this.scene.add(rig.root);
 
-      this.wilds.push({
-        id: `wild_${i}`,
-        speciesId: sp.speciesId,
-        spec: getSpeciesById(sp.speciesId),
-        rig,
-        homeX: sp.x,
-        homeZ: sp.z,
-        perched: sp.perched,
-        radius: sp.radius,
-        phase: i * 1.4,
-      });
+        this.wilds.push({
+          id: `wild_${i}`,
+          speciesId: sp.speciesId,
+          spec: getSpeciesById(sp.speciesId),
+          rig,
+          homeX: sp.x,
+          homeZ: sp.z,
+          perched: sp.perched,
+          radius: sp.radius,
+          phase: i * 1.4,
+        });
+      } catch (err) {
+        console.warn('Wild dragon spawn skipped:', sp.speciesId, err);
+      }
     }
   }
 
