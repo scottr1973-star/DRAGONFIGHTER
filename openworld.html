@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>DRAGON FIGHTER — Open World Realm Edition</title>
+  <link rel="stylesheet" href="./src/openworld/openworld.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/examples/jsm/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body oncontextmenu="return false;">
+<div id="host">
+  <canvas id="game"></canvas>
+
+  <!-- TOP HUD BAR -->
+  <div id="topBar">
+    <div class="top-left">
+      <div class="mini-map-wrap">
+        <canvas id="minimap" width="120" height="120"></canvas>
+        <span class="mm-n">N</span>
+      </div>
+      <div class="status-block">
+        <div class="realm-title" id="mountName">Crimson Highland Wyvern</div>
+        <div class="mode-row">
+          <span class="mode-pill" id="modeBadge">SOARING</span>
+          <span class="gold-pill">⚜ <b id="goldVal">600</b> GOLD</span>
+        </div>
+        <div class="loc-line" id="locInfo">Emberhearth Valley • Alt 28m</div>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <button id="btnMarket" class="f-btn gold" type="button">MARKET &amp; STABLE</button>
+      <button id="btnCall" class="f-btn" type="button">CALL DRAGON</button>
+      <button id="btnTouch" class="f-btn" type="button">PAD</button>
+      <button id="btnFull" class="f-btn" type="button">FULL</button>
+      <a href="./index.html" class="f-btn">ARCADE MODE</a>
+    </div>
+  </div>
+
+  <!-- CONTEXTUAL INTERACT PROMPT & TOAST -->
+  <button id="interactPrompt" class="hidden" type="button">PRESS [E] TO INTERACT</button>
+  <div id="toast"></div>
+
+  <!-- ERGONOMIC DUAL-STICK TOUCH CONTROLS -->
+  <div id="touchControls" class="hidden">
+    <div class="stick-cluster left-cluster">
+      <div class="btn-col">
+        <button id="tUp" class="hex-btn" type="button"><span class="ico">▲</span>ASCEND</button>
+        <button id="tFireL" class="hex-btn fire-btn" type="button"><span class="ico">🔥</span>FLAME</button>
+      </div>
+      <div id="stickMove" class="stick-zone">
+        <div class="stick-ring">MOVE</div>
+        <div id="knobMove" class="stick-knob"></div>
+      </div>
+      <div class="btn-col">
+        <button id="tDown" class="hex-btn" type="button"><span class="ico">▼</span>DESCEND</button>
+        <button id="tLand" class="hex-btn" type="button"><span class="ico">⤓</span>LAND/FLY</button>
+      </div>
+    </div>
+
+    <div class="stick-cluster right-cluster">
+      <div class="btn-col">
+        <button id="tDismount" class="hex-btn" type="button"><span class="ico">🚶</span>DISMOUNT</button>
+        <button id="tUse" class="hex-btn" type="button"><span class="ico">✦</span>TAME/USE</button>
+      </div>
+      <div id="stickLook" class="stick-zone">
+        <div class="stick-ring">LOOK</div>
+        <div id="knobLook" class="stick-knob"></div>
+      </div>
+      <div class="btn-col">
+        <button id="tBoost" class="hex-btn" type="button"><span class="ico">»</span>SPRINT</button>
+        <button id="tFireR" class="hex-btn fire-btn" type="button"><span class="ico">🔥</span>FLAME</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="desktopHint">
+    <b>WASD</b> Move/Fly • <b>Mouse Drag / Arrows</b> Look • <b>Space / Shift</b> Climb/Dive or Jump/Sprint • <b>L</b> Land/Takeoff • <b>F</b> Dismount/Mount • <b>E</b> Tame/Market • <b>Q / Click</b> Flame • <b>C</b> Call Dragon • <b>B</b> Market
+  </div>
+
+  <!-- DRAGON MARKET & STABLE MODAL -->
+  <div id="marketModal" class="hidden">
+    <div class="market-card">
+      <div class="mk-head">
+        <div>
+          <h2>DRAGON MARKET &amp; ROYAL STABLE</h2>
+          <div style="font-size:11px;color:#b8c4d0;">Buy, sell, or swap your dragons and equip 3D saddle, wing, crown &amp; crest upgrades.</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="mk-gold">⚜ <b id="mkGold">600</b> GOLD</span>
+          <button id="btnCloseMarket" class="f-btn" type="button">CLOSE [B]</button>
+        </div>
+      </div>
+      <div class="mk-tabs">
+        <button id="tabDragons" class="mk-tab active" type="button">DRAGONS &amp; STABLE</button>
+        <button id="tabAccessories" class="mk-tab" type="button">ACCESSORIES &amp; ARMOR</button>
+      </div>
+      <div id="marketGrid" class="mk-grid"></div>
+    </div>
+  </div>
+
+  <!-- WELCOME OVERLAY -->
+  <div id="welcomeOverlay">
+    <div class="welcome-card">
+      <div class="welcome-kicker">DRAGON FIGHTER v8.0 • OPEN WORLD REALM EDITION</div>
+      <h1>SKIES OF VALDORIA</h1>
+      <p class="welcome-sub">
+        Soar freely across a sprawling 2.2 km kingdom of villages, castles, ancient pyramids, alpine mountains, cliffs, and forests.
+        Land and crawl on all fours, dismount to explore on foot, tame and ride wild dragon species, and trade dragons &amp; 3D gear at village markets.
+      </p>
+      <div class="welcome-btns">
+        <button id="btnEnterWorld" class="cta-primary" type="button">ENTER OPEN WORLD</button>
+        <a href="./index.html" class="cta-sec">PLAY ARCADE CANYON MODE</a>
+      </div>
+      <div class="welcome-hint">
+        <b>FLIGHT &amp; CRAWL:</b> Fly anywhere, press <b>L</b> to Land &amp; Crawl (or Takeoff), <b>F</b> to Dismount &amp; Walk on Foot, <b>C</b> to Call Dragon<br/>
+        <b>EXPLORE &amp; TRADE:</b> Collect golden relics &amp; sky rings, tame wild dragons with <b>E</b>, open Market &amp; Stable anytime with <b>B</b>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/openworld/openworldMain.js"></script>
+</body>
+</html>
