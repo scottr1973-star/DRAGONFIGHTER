@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { DragonAudio } from '../audio/DragonAudio.js';
 import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=8.2';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=8.3';
 import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js';
 
 // DOM Elements
@@ -34,7 +34,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.14;
+renderer.toneMappingExposure = 1.28;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -46,13 +46,16 @@ composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.55, 0.86);
 composer.addPass(bloomPass);
 const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
+photoGradePass.uniforms.uVignette.value = 0.08;
+photoGradePass.uniforms.uContrast.value = 1.04;
+photoGradePass.uniforms.uSaturation.value = 1.14;
 composer.addPass(photoGradePass);
 
 const audio = new DragonAudio();
 const texLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader();
 
-const world = new OpenWorldBuilder(scene, texLoader, gltfLoader);
+const world = new OpenWorldBuilder(scene, texLoader, gltfLoader, renderer);
 const actorFactory = new DragonActorFactory(gltfLoader);
 const wildManager = new WildDragonManager(scene, actorFactory);
 
@@ -561,14 +564,13 @@ bindJoystick('stickLook', 'knobLook', state.stickLook);
 
 function bindHold(id, prop) {
   const el = document.getElementById(id);
+  if (!el) return;
   let pid = null;
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); pid = e.pointerId; el.classList.add('active'); state[prop] = true; });
   const end = (e) => { if (e.pointerId !== pid) return; pid = null; el.classList.remove('active'); state[prop] = false; };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 }
-bindHold('tUp', 'touchUp');
-bindHold('tDown', 'touchDown');
 bindHold('tBoost', 'touchBoost');
 bindHold('tFireL', 'touchFireL');
 bindHold('tFireR', 'touchFireR');
@@ -681,18 +683,24 @@ function animate(now) {
         state.camYaw += diff * Math.min(1, dt * 3.0);
       }
 
-      const climb = (state.keys['Space'] || state.touchUp ? 1 : 0) - (state.keys['KeyX'] || state.keys['ControlLeft'] || state.touchDown ? 1 : 0);
-      const targetSpeed = (moveF > 0 ? flySpeed * (boost ? 1.48 : 1.0) : (moveF < 0 ? flySpeed * 0.25 : flySpeed * 0.58));
+      // Intuitive joystick flight: Left Stick Up/Down (or W/S / Space/X) climbs & dives directly!
+      const climb = THREE.MathUtils.clamp(
+        -state.stickMove.y
+        + (state.keys['KeyW'] || state.keys['Space'] ? 1 : 0)
+        - (state.keys['KeyS'] || state.keys['KeyX'] || state.keys['ControlLeft'] ? 1 : 0),
+        -1, 1
+      );
+      const targetSpeed = flySpeed * (boost ? 1.52 : (climb < -0.25 ? 1.15 : 0.92));
       state.dragonSpeed += (targetSpeed - state.dragonSpeed) * Math.min(1, dt * 3.2);
 
-      const targetPitch = climb * 0.42;
-      state.dragonPitch += (targetPitch - state.dragonPitch) * Math.min(1, dt * 4.5);
-      const targetRoll = -moveR * 0.48;
-      state.dragonRoll += (targetRoll - state.dragonRoll) * Math.min(1, dt * 5.0);
+      const targetPitch = climb * 0.48;
+      state.dragonPitch += (targetPitch - state.dragonPitch) * Math.min(1, dt * 5.0);
+      const targetRoll = -moveR * 0.52;
+      state.dragonRoll += (targetRoll - state.dragonRoll) * Math.min(1, dt * 5.2);
 
       const fwd = new THREE.Vector3(-Math.sin(state.dragonYaw), Math.sin(state.dragonPitch), -Math.cos(state.dragonYaw)).normalize();
       state.dragonPos.addScaledVector(fwd, state.dragonSpeed * dt);
-      state.dragonPos.y += climb * 18 * dt;
+      state.dragonPos.y += climb * 16 * dt;
 
       // Clamp world boundaries & auto-transition to ground crawl if descending gently onto terrain!
       state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -940, 940);
@@ -887,6 +895,7 @@ function animate(now) {
   world.update(dt, time, activePos);
   wildManager.update(dt, time);
   drawMinimap(activePos, state.mode === 'FOOT' ? state.camYaw : state.dragonYaw);
+  photoGradePass.uniforms.uTime.value = time;
   composer.render();
 }
 
