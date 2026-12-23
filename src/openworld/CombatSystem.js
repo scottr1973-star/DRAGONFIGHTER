@@ -1,7 +1,7 @@
 // Dragon Fighter v10.0 — Close-Quarters Combat, Realm-Pure Warrior NPCs,
 // Discoverable Realm-Matched Bows & Arrows, 90-Second Persistent Battles & Gruesome Blood/Gore VFX
 import * as THREE from 'three';
-import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.0';
+import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.2';
 
 export const REALM_COMBAT_THEMES = {
   european: {

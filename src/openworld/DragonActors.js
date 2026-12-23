@@ -1,7 +1,7 @@
 // Dragon Fighter v8.4 — Photorealistic PBR Dragon GLB Loader, Scale Normal/ORM Maps, 3D Accessories, Flight/Crawl Rigging, Rider Avatar & Wild Dragons
 import * as THREE from 'three';
 import { DRAGON_SPECIES, getSpeciesById } from './DragonCatalog.js';
-import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.0';
+import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.2';
 
 const SPECIES_SCALE_PBR = {
   crimson_highland:   'tex_crimson_scales',

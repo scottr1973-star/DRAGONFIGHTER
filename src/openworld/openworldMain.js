@@ -16,9 +16,9 @@ import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { FireballVfxManager } from '../graphics/fireballFx.js';
 import { VolumetricExplosionManager } from '../graphics/explosionFx.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=10.0';
-import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=10.0';
-import { CombatSystem } from './CombatSystem.js?v=10.0';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=10.2';
+import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=10.2';
+import { CombatSystem } from './CombatSystem.js?v=10.2';
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
@@ -1269,9 +1269,9 @@ function animate(now) {
         } catch {}
         combat.playerHp = Math.max(0, combat.playerHp - dmg);
         combat.camShake = Math.max(combat.camShake, 0.65);
-        if (bloodFlashEl) {
-          bloodFlashEl.classList.add('hit');
-          setTimeout(() => bloodFlashEl.classList.remove('hit'), 180);
+        if (bloodFlash) {
+          bloodFlash.classList.add('hit');
+          setTimeout(() => bloodFlash.classList.remove('hit'), 180);
         }
         if (combat.playerHp <= 0) {
           combat.playerHp = combat.playerMaxHp;
@@ -1291,11 +1291,11 @@ function animate(now) {
       }
     );
     const skyBattle = wildManager.getActiveFoeBattleStatus();
-    if (battleBannerEl && skyBattle.engagedCount > 0 && battleBannerEl.classList.contains('hidden')) {
+    if (battleBanner && skyBattle.engagedCount > 0 && battleBanner.classList.contains('hidden')) {
       const mins = Math.floor(skyBattle.maxTimer / 60);
       const secs = Math.floor(skyBattle.maxTimer % 60).toString().padStart(2, '0');
-      battleBannerEl.textContent = `🐉 SKY BATTLE • ${skyBattle.engagedCount} Hostile Dragon Rider${skyBattle.engagedCount > 1 ? 's' : ''} • ${mins}:${secs}`;
-      battleBannerEl.classList.remove('hidden');
+      battleBanner.textContent = `🐉 SKY BATTLE • ${skyBattle.engagedCount} Hostile Dragon Rider${skyBattle.engagedCount > 1 ? 's' : ''} • ${mins}:${secs}`;
+      battleBanner.classList.remove('hidden');
     }
     combat.checkGroundFireIgnition((pt) => world.isPointInFire(pt));
     combat.update(dt, time, activePos, state.mode === 'FOOT', camera);

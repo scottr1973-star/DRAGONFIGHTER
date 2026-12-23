@@ -1115,7 +1115,7 @@ export class OpenWorldBuilder {
           segGrp.add(beam);
         }
 
-        this.worldGroup.add(segGrp);
+        this.realmGroup.add(segGrp);
         this.destructibles.push({
           mesh: segGrp,
           pos: new THREE.Vector3(wx, gy + 5.0, wz),
@@ -1147,7 +1147,7 @@ export class OpenWorldBuilder {
         roof.position.y = 7.1;
         roof.rotation.y = Math.PI / 4;
         hut.add(body, roof);
-        this.worldGroup.add(hut);
+        this.realmGroup.add(hut);
 
         this.destructibles.push({
           mesh: hut,
@@ -1170,7 +1170,7 @@ export class OpenWorldBuilder {
   _spawnFirePatch(pos, scale = 1.0, duration = 14.0) {
     if (this.firePatches.length > 44) {
       const old = this.firePatches.shift();
-      this.worldGroup.remove(old.grp);
+      this.realmGroup.remove(old.grp);
     }
     const gy = Math.max(WATER_LEVEL + 0.08, getTerrainHeight(pos.x, pos.z) + 0.08);
     const grp = new THREE.Group();
@@ -1214,7 +1214,7 @@ export class OpenWorldBuilder {
     smoke.scale.setScalar(1.85 * scale);
     grp.add(smoke);
 
-    this.worldGroup.add(grp);
+    this.realmGroup.add(grp);
     this.firePatches.push({
       grp,
       pos: new THREE.Vector3(pos.x, gy, pos.z),
@@ -1234,7 +1234,7 @@ export class OpenWorldBuilder {
     for (let i = 0; i < count; i++) {
       if (this.debris.length > 140) {
         const old = this.debris.shift();
-        this.worldGroup.remove(old.mesh);
+        this.realmGroup.remove(old.mesh);
       }
       const chunk = new THREE.Mesh(this._debrisGeo, i % 2 === 0 ? fireMat : stoneMat);
       const s = 0.55 + Math.random() * 1.35;
@@ -1247,7 +1247,7 @@ export class OpenWorldBuilder {
       const vx = (Math.random() - 0.5) * 34 + (blastDir ? blastDir.x * 18 : 0);
       const vy = 10 + Math.random() * 24;
       const vz = (Math.random() - 0.5) * 34 + (blastDir ? blastDir.z * 18 : 0);
-      this.worldGroup.add(chunk);
+      this.realmGroup.add(chunk);
       this.debris.push({
         mesh: chunk,
         vel: new THREE.Vector3(vx, vy, vz),
@@ -1294,7 +1294,7 @@ export class OpenWorldBuilder {
           );
           rubble.scale.set(1.6, 0.42, 1.25);
           rubble.position.set(d.pos.x, d.groundY + 0.55, d.pos.z);
-          this.worldGroup.add(rubble);
+          this.realmGroup.add(rubble);
 
           if (onDestroy) onDestroy(d);
         } else {
@@ -1371,7 +1371,7 @@ export class OpenWorldBuilder {
         db.vel.z *= 0.65;
       }
       if (db.life <= 0) {
-        this.worldGroup.remove(db.mesh);
+        this.realmGroup.remove(db.mesh);
         this.debris.splice(i, 1);
       }
     }
@@ -1392,7 +1392,7 @@ export class OpenWorldBuilder {
       fp.smoke.material.opacity = 0.52 * fade;
       fp.emberRing.material.opacity = (0.55 + Math.sin(time * 14 + fp.phase) * 0.25) * fade;
       if (fp.life <= 0) {
-        this.worldGroup.remove(fp.grp);
+        this.realmGroup.remove(fp.grp);
         this.firePatches.splice(i, 1);
       }
     }
