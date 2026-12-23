@@ -21,7 +21,7 @@ import { buildProceduralEnvMap, createVolumetricNebulaField, createWarpStreaks, 
 import { VolumetricExplosionManager } from './graphics/explosionFx.js';
 import { FireballVfxManager } from './graphics/fireballFx.js';
 import { createFlowingRiver } from './graphics/waterShader.js';
-import { createRealmFoliageKit } from './graphics/realmFoliage.js';
+import { createRealmFoliageKit } from './graphics/realmFoliage.js?v=8.2';
 import { createKeyStarFlare } from './graphics/lensFlare.js';
 import { createPhotoGradePass } from './graphics/photoGradePass.js';
 
@@ -620,7 +620,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     if (castleTowerMat && i % 4 === 0) {
       for (const sx of [-1, 1]) {
         const tower = new THREE.Mesh(towerGeo, castleTowerMat);
-        tower.position.set(sx * 64, 54, -12);
+        tower.position.set(sx * 69, 50, -12);
         tower.rotation.y = sx > 0 ? -Math.PI * 0.22 : Math.PI * 0.22;
         segGroup.add(tower);
       }

@@ -1,6 +1,5 @@
 // Dragon Fighter v8.0 — Expansive 2,400m x 2,400m Multi-Biome Open World (Villages, Castles, Forests, Cliffs, Mountains & Rivers)
 import * as THREE from 'three';
-import { createFlowingRiver } from '../graphics/waterShader.js';
 
 export const WORLD_SIZE = 2200;
 export const WATER_LEVEL = 2.5;
@@ -250,14 +249,59 @@ export class OpenWorldBuilder {
 
   _buildWater() {
     // Shimmering GLSL water sheet across central lake & river basin
-    const water = createFlowingRiver({
-      width: 980,
-      length: 1200,
-      colorDeep: 0x0d455e,
-      colorShallow: 0x2692a6,
-      foamColor: 0xdbf4ff,
-      flowSpeed: 0.35,
+    const geo = new THREE.PlaneGeometry(980, 1200, 64, 64);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uDeepColor: { value: new THREE.Color(0x0d455e) },
+        uShallowColor: { value: new THREE.Color(0x2692a6) },
+        uFoamColor: { value: new THREE.Color(0xdbf4ff) },
+        uSunDir: { value: new THREE.Vector3(240, 320, 180).normalize() },
+      },
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float wave = sin(p.x * 0.045 + uTime * 1.35) * 0.22
+                     + cos(p.z * 0.038 - uTime * 1.1) * 0.18;
+          p.y += wave;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uDeepColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uFoamColor;
+        uniform vec3 uSunDir;
+        varying vec3 vWorldPos;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vWorldPos.xz * 0.035;
+          float r1 = sin(p.x * 2.1 + uTime * 1.2 + cos(p.y * 1.7 - uTime * 0.8));
+          float r2 = cos(p.y * 2.6 - uTime * 1.5 + sin(p.x * 1.4 + uTime * 0.9));
+          float ripple = (r1 + r2) * 0.5;
+          vec3 n = normalize(vec3(ripple * 0.14, 1.0, (r1 - r2) * 0.14));
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
+          vec3 baseCol = mix(uDeepColor, uShallowColor, 0.45 + 0.35 * fresnel + 0.12 * ripple);
+          vec3 halfDir = normalize(uSunDir + viewDir);
+          float spec = pow(max(dot(n, halfDir), 0.0), 72.0) * 0.85;
+          float foam = smoothstep(0.76, 0.96, ripple) * 0.18;
+          vec3 col = baseCol + uFoamColor * (spec + foam);
+          gl_FragColor = vec4(col, 0.88);
+        }
+      `,
     });
+    const water = new THREE.Mesh(geo, mat);
     water.position.set(0, WATER_LEVEL, 240);
     this.group.add(water);
     this.waterMeshes.push(water);
@@ -290,8 +334,9 @@ export class OpenWorldBuilder {
     base.position.y = 2.2;
     base.castShadow = true; base.receiveShadow = true;
 
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.7, 6.5), this.matStone);
-    trim.position.y = 0.35;
+    // Deep stone foundation plinth so no corner ever floats on hillside slopes
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.6, 6.6), this.matStone);
+    trim.position.y = -1.1;
 
     // Pitched roof (4-sided cone rotated 45 deg)
     const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 3.4, 4), roofMat);
@@ -323,6 +368,9 @@ export class OpenWorldBuilder {
     const y = getTerrainHeight(x, z);
     const grp = new THREE.Group();
     // Wooden counter + 4 corner posts + pitched awning + glowing lantern
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.6, 3.4), this.matStone);
+    plinth.position.y = -1.25;
+    grp.add(plinth);
     const counter = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.15, 2.6), this.matTimber);
     counter.position.y = 0.58;
     const postGeo = new THREE.CylinderGeometry(0.11, 0.12, 3.4, 10);
@@ -518,7 +566,11 @@ export class OpenWorldBuilder {
       const x = (rand() - 0.5) * 1450;
       const z = (rand() - 0.5) * 1450;
       const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL + 3.2 || y > 96) continue;
+      if (y < WATER_LEVEL + 3.8 || y > 86) continue;
+      // Reject steep mountain cliffs so zero trees ever float or overhang rock faces
+      const sxSlope = Math.abs(getTerrainHeight(x + 3.5, z) - getTerrainHeight(x - 3.5, z)) / 7.0;
+      const szSlope = Math.abs(getTerrainHeight(x, z + 3.5) - getTerrainHeight(x, z - 3.5)) / 7.0;
+      if (Math.max(sxSlope, szSlope) > 0.40) continue;
 
       // Keep village plazas and castle courtyard clear
       let tooClose = false;
@@ -544,7 +596,7 @@ export class OpenWorldBuilder {
       m2.rotation.y = Math.PI / 2;
       m2.position.y = h * 0.48;
       grp.add(m1, m2);
-      grp.position.set(x, y - 0.3, z);
+      grp.position.set(x, y - 1.15, z);
       grp.rotation.y = rand() * Math.PI;
       this.group.add(grp);
       placed++;

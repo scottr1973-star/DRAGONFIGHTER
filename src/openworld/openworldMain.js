@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { DragonAudio } from '../audio/DragonAudio.js';
 import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, LANDMARKS } from './OpenWorldBuilder.js?v=8.2';
 import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js';
 
 // DOM Elements
@@ -45,7 +45,8 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.55, 0.86);
 composer.addPass(bloomPass);
-composer.addPass(createPhotoGradePass());
+const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
+composer.addPass(photoGradePass);
 
 const audio = new DragonAudio();
 const texLoader = new THREE.TextureLoader();
@@ -589,10 +590,14 @@ tabAccessories.addEventListener('click', () => { state.marketTab = 'accessories'
 interactPrompt.addEventListener('click', triggerContextualInteract);
 
 document.getElementById('btnEnterWorld').addEventListener('click', () => {
-  audio.start();
   welcomeOverlay.classList.add('hidden');
   state.started = true;
-  audio.play('roar', 0.5, 1.0);
+  try {
+    audio.start();
+    audio.play('roar', 0.5, 1.0);
+  } catch (err) {
+    console.warn('Audio init warning:', err);
+  }
   updateHudLabels();
 });
 
@@ -641,6 +646,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
+  photoGradePass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
 });
 
 // --- MAIN 60FPS OPEN WORLD LOOP ---

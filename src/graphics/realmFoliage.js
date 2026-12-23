@@ -133,8 +133,9 @@ export function createRealmFoliageKit(realm, loadTexFn) {
         }
       }
 
-      // 2. Lush 3D Crossed-Card Feature-Film Forests lining BOTH riverbanks & rising canyon foothills
-      const treesPerSide = realm.id === 'european' ? 6 : 5;
+      // 2. Lush 3D Crossed-Card Feature-Film Forests firmly grounded along BOTH riverbanks & canyon foothills
+      // (Zero floating cliffside trees — every tree is seated solidly into the valley floor slope!)
+      const treesPerSide = realm.id === 'european' ? 7 : 6;
       for (const sx of [-1, 1]) {
         for (let k = 0; k < treesPerSide; k++) {
           const seed = segIdx * 31 + (sx > 0 ? 17 : 3) + k * 7;
@@ -142,33 +143,22 @@ export function createRealmFoliageKit(realm, loadTexFn) {
           const r2 = rand(seed + 1.3);
           const r3 = rand(seed + 2.7);
           const tree = treePrefab.clone();
-          const xDist = 26 + r1 * 19;
-          const yGround = -19.2 + Math.pow(Math.max(0, (xDist - 18) / 85), 1.85) * 18.0;
+          const xDist = 25 + r1 * 21;
+          const yGround = -19.5 + Math.pow(Math.max(0, (xDist - 18) / 85), 1.85) * 18.0;
           const zOff = (k / treesPerSide - 0.5) * 62 + (r2 - 0.5) * 8;
-          tree.position.set(sx * xDist, yGround - 0.8, zOff);
+          // Sink base -2.4m so trunks stay firmly rooted even over organic floor dips
+          tree.position.set(sx * xDist, yGround - 2.4, zOff);
           tree.rotation.y = r3 * Math.PI;
-          tree.scale.setScalar(0.82 + r2 * 0.58);
+          tree.scale.setScalar(0.84 + r2 * 0.54);
           segGroup.add(tree);
-        }
-
-        // High cliff-terrace trees
-        for (let k = 0; k < 2; k++) {
-          const seed = segIdx * 53 + (sx > 0 ? 11 : 5) + k * 13;
-          const r1 = rand(seed);
-          const r2 = rand(seed + 4.1);
-          const ledgeTree = treePrefab.clone();
-          ledgeTree.position.set(sx * (51 + r1 * 6), 16 + r2 * 16, (k - 0.5) * 34);
-          ledgeTree.rotation.y = r1 * Math.PI;
-          ledgeTree.scale.setScalar(0.95 + r2 * 0.45);
-          segGroup.add(ledgeTree);
         }
       }
 
-      // 3. Cascading Animated Cliffside Waterfalls pouring into the flowing canyon river
+      // 3. Cascading Animated Cliffside Waterfalls hugging the sculpted cliff face down into the river
       if (segIdx % 3 === 0) {
         const wfSide = segIdx % 6 === 0 ? 1 : -1;
         const wf = new THREE.Mesh(waterfallGeo, waterfallMat);
-        wf.position.set(wfSide * 49.5, 6.5, 14);
+        wf.position.set(wfSide * 58.0, 4.5, 14);
         wf.rotation.y = wfSide > 0 ? -Math.PI * 0.48 : Math.PI * 0.48;
         segGroup.add(wf);
       }
