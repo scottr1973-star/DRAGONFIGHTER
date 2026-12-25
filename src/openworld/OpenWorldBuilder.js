@@ -631,7 +631,7 @@ export class OpenWorldBuilder {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    // v11.3: Lush Dual-Scale Highland Meadow Grass + Natural Pebble Shore + Stratified Granite Cliffs + Alpine Snow
+    // v11.5: 2026 Cinematic Filmic Highland Terrain (Rich Deep Meadow Grass + Dark Stratified Granite + Ledge-Only Alpine Snow + Wet Pebble Shore)
     const cliffTex = this._loadTex('./assets/textures/tex_volcanic_cliff_albedo.jpg', 1, 1, true);
     const cliffRock2 = this._loadTex('./assets/textures/tex_mossy_cliff_albedo.jpg', 1, 1, true);
     const snowTex  = this._loadTex('./assets/textures/tex_frost_glacier_albedo.jpg', 1, 1, true);
@@ -644,8 +644,8 @@ export class OpenWorldBuilder {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       normalMap: this.matGrassNormal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.88,
+      normalScale: new THREE.Vector2(1.22, 1.22),
+      roughness: 0.90,
       metalness: 0.02,
     });
     mat.onBeforeCompile = (shader) => {
@@ -684,37 +684,40 @@ export class OpenWorldBuilder {
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 wn = normalize(vTriWorldNorm);
           float flatness = clamp(wn.y, 0.0, 1.0);
-          float cliffMask = smoothstep(0.82, 0.54, flatness);
-          float highRockMask = smoothstep(32.0, 60.0, vTriWorldPos.y) * smoothstep(0.90, 0.65, flatness);
+          float cliffMask = smoothstep(0.84, 0.56, flatness);
+          float highRockMask = smoothstep(26.0, 52.0, vTriWorldPos.y) * smoothstep(0.94, 0.68, flatness);
           float rockWeight = clamp(max(cliffMask, highRockMask), 0.0, 1.0);
-          float snowWeight = smoothstep(56.0, 76.0, vTriWorldPos.y) * smoothstep(0.45, 0.78, flatness);
-          float shoreWeight = 1.0 - smoothstep(uWaterY + 0.4, uWaterY + 3.8, vTriWorldPos.y);
+          // Snow ONLY clings to high alpine flat ledges so dark granite crags stay dramatic & never blow out white!
+          float snowWeight = smoothstep(68.0, 92.0, vTriWorldPos.y) * smoothstep(0.62, 0.88, flatness);
+          float shoreWeight = 1.0 - smoothstep(uWaterY + 0.3, uWaterY + 3.6, vTriWorldPos.y);
 
-          // Crisp dual-octave lush meadow grass (tight 7m detail + broad 24m anti-tiling macro variation)
-          vec3 grassFine  = texture2D(uGrassTex, vTriWorldPos.xz * 0.145).rgb;
-          vec3 grassBroad = texture2D(uGrassTex, vTriWorldPos.xz * 0.041 + vec2(0.37, 0.19)).rgb;
-          float meadowPatch = 0.90 + 0.18 * sin(vTriWorldPos.x * 0.015 + cos(vTriWorldPos.z * 0.012));
-          vec3 grassCol = mix(grassFine, grassBroad, 0.35) * meadowPatch * 1.18;
+          // Rich filmic dual-octave Scottish highland grass (deep natural earthy greens + golden heather patches)
+          vec3 grassFine  = texture2D(uGrassTex, vTriWorldPos.xz * 0.14).rgb;
+          vec3 grassBroad = texture2D(uGrassTex, vTriWorldPos.xz * 0.036 + vec2(0.41, 0.23)).rgb;
+          float heather = 0.5 + 0.5 * sin(vTriWorldPos.x * 0.012 + cos(vTriWorldPos.z * 0.014) * 1.4);
+          vec3 highlandTint = mix(vec3(0.76, 0.82, 0.68), vec3(0.90, 0.84, 0.64), heather * 0.45);
+          vec3 grassCol = mix(grassFine, grassBroad, 0.38) * highlandTint * 0.84;
 
-          // Stratified bare granite mountain cliffs
-          vec3 cliffA   = triSample(uCliffTex, vTriWorldPos, wn, 0.048);
-          vec3 cliffB   = triSample(uRock2Tex, vTriWorldPos, wn, 0.022);
-          float strata  = 0.84 + 0.22 * sin(vTriWorldPos.y * 0.36 + sin(vTriWorldPos.x * 0.03) * 2.2);
-          vec3 cliffCol = mix(cliffA, cliffB, 0.32) * vec3(0.84, 0.86, 0.90) * strata;
+          // Dramatic dark stratified granite & basalt cliff rock
+          vec3 cliffA   = triSample(uCliffTex, vTriWorldPos, wn, 0.045);
+          vec3 cliffB   = triSample(uRock2Tex, vTriWorldPos, wn, 0.020);
+          float strata  = 0.72 + 0.28 * sin(vTriWorldPos.y * 0.38 + sin(vTriWorldPos.x * 0.035) * 2.4);
+          vec3 cliffCol = mix(cliffA, cliffB, 0.30) * vec3(0.64, 0.66, 0.70) * strata;
 
-          vec3 snowCol  = triSample(uSnowTex, vTriWorldPos, wn, 0.035) * 1.18;
+          // Subtle cool alpine snow (never blown out pure white)
+          vec3 snowCol  = triSample(uSnowTex, vTriWorldPos, wn, 0.032) * vec3(0.84, 0.88, 0.94);
 
-          // Natural wet sand & river pebbles along shoreline (zero castle bricks!)
-          float grain = 0.88 + 0.24 * sin(vTriWorldPos.x * 1.9) * cos(vTriWorldPos.z * 1.9);
-          vec3 shoreCol = mix(vec3(0.36, 0.31, 0.24), vec3(0.68, 0.61, 0.48), smoothstep(uWaterY - 0.5, uWaterY + 2.4, vTriWorldPos.y)) * grain;
+          // Wet river pebbles & dark coastal sand
+          float grain = 0.86 + 0.22 * sin(vTriWorldPos.x * 2.1) * cos(vTriWorldPos.z * 2.1);
+          vec3 shoreCol = mix(vec3(0.24, 0.21, 0.17), vec3(0.50, 0.44, 0.35), smoothstep(uWaterY - 0.5, uWaterY + 2.2, vTriWorldPos.y)) * grain;
 
           vec3 splat = mix(grassCol, shoreCol, shoreWeight);
           splat = mix(splat, cliffCol, rockWeight);
           splat = mix(splat, snowCol, snowWeight);
 
-          // Preserve rich lush grass & crisp rock contrast while tinting gently for each realm
-          vec3 realmTint = mix(vec3(1.0), normalize(diffuseColor.rgb + vec3(0.08)) * 1.45, 0.32);
-          diffuseColor.rgb = mix(splat * realmTint, splat * 1.06, max(rockWeight * 0.72, snowWeight * 0.72));`);
+          // Blend gently with realm vertex palette (keeps European Highlands rich & earthy, Frostspire icy, Quetzal ochre)
+          vec3 realmTint = mix(vec3(1.0), diffuseColor.rgb * 1.35, 0.38);
+          diffuseColor.rgb = mix(splat * realmTint, splat * 0.96, max(rockWeight * 0.78, snowWeight * 0.75));`);
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -1531,24 +1534,20 @@ export class OpenWorldBuilder {
     this.realmGroup.add(cPlaza);
 
     if (realmId === 'european') {
-      // v11.3: Full 3D Cohesive Highland Village (zero flat 2D cardboard cutouts!)
-      this._build3DFountain(vx, vz);
-      this._build3DMedievalBuilding(vx - 26, vz - 16, { w: 18, d: 13, h: 11.5, rotY: 0.42, roofType: 'slate', twoStory: true, porch: true, label: 'The Wyvern Crown Tavern' });
-      this._build3DMedievalBuilding(vx + 27, vz - 14, { w: 15, d: 11, h: 8.2, rotY: -0.48, roofType: 'red', chimney: true, label: 'Emberhearth Blacksmith Forge' });
-      this._build3DMedievalBuilding(vx - 25, vz + 20, { w: 14, d: 20, h: 10.5, rotY: 2.05, roofType: 'slate', steeple: true, chimney: false, label: 'Highland Stone Chapel' });
-      this._build3DMedievalBuilding(vx + 25, vz + 18, { w: 13, d: 10, h: 7.4, rotY: -1.75, roofType: 'thatch', label: 'Thatched Highland Cottage' });
-      this._build3DMedievalBuilding(vx - 4,  vz - 30, { w: 14, d: 10, h: 8.5, rotY: 0.08, roofType: 'red', twoStory: true, label: 'Guildmaster Hall' });
-      this._build3DMedievalBuilding(vx + 40, vz + 4,  { w: 12, d: 9.5, h: 7.0, rotY: -1.35, roofType: 'thatch', label: 'East Lane Cottage' });
-      this._build3DMedievalBuilding(vx - 40, vz + 2,  { w: 12, d: 9.5, h: 7.2, rotY: 1.45, roofType: 'slate', label: 'West Meadow Cottage' });
-      this._build3DMedievalBuilding(vx + 10, vz + 32, { w: 13, d: 9.5, h: 7.5, rotY: -2.8, roofType: 'thatch', label: 'South Gatehouse Cottage' });
-      this._build3DWindmill(vx + 46, vz - 32, -0.45);
-      // Central 3D Market Stalls around the cobblestone plaza
-      this._build3DMarketStall(vx - 11, vz + 5, 0.6, 0);
-      this._build3DMarketStall(vx + 11, vz - 7, -0.7, 1);
-      this._build3DMarketStall(vx - 8,  vz - 12, 0.2, 2);
+      // v11.5: Restored Photorealistic Highland Village (studio-rendered PBR stone/timber tavern, forge, chapel, cottages, windmill & fountain with crossed 360° depth!)
+      this._placePaintedStructure('./assets/fantasy/euro_fountain.png', vx, vz, 11, 11, 0, true, 3.5);
+      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', vx - 28, vz - 18, 23, 21, 0.45, true, 7.5);
+      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', vx + 28, vz - 16, 21, 18, -0.5, true, 7);
+      this._placePaintedStructure('./assets/fantasy/bldg_chapel_real.png', vx - 27, vz + 22, 25, 29, 2.1, true, 8);
+      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx + 26, vz + 20, 18, 16, -1.8, true, 6.5);
+      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx - 4, vz - 32, 19, 17, 0.1, true, 6.5);
+      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx + 40, vz + 4, 17, 15, -1.3, true, 6);
+      this._placePaintedStructure('./assets/fantasy/euro_windmill.png', vx + 46, vz - 32, 23, 29, -0.4, true, 7.5);
       // Lakeside Outpost Hamlet near the shore
-      this._build3DMedievalBuilding(112, 145, { w: 16, d: 11, h: 9.5, rotY: -0.6, roofType: 'slate', twoStory: true, porch: true, label: 'Lakeside Inn' });
-      this._build3DMedievalBuilding(136, 128, { w: 13, d: 10, h: 7.4, rotY: 0.4, roofType: 'thatch', label: 'Fisherman Cottage' });
+      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', 112, 145, 21, 19, -0.6, true, 7);
+      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', 136, 128, 19, 16, 0.4, true, 6.5);
+      this._placePaintedStructure('./assets/fantasy/euro_cart.png', vx + 16, vz + 22, 9, 7, -0.8, true, 3);
+      this._placePaintedStructure('./assets/fantasy/castle_gatehouse.png', vx, vz + 38, 26, 22, 0, false, 6.5);
       this._addDragonMarketShrine(vx + 16, vz + 2, 'Emberhearth Royal Dragon Market', def.bannerTex);
 
       this._placeLandmarkGlb('./assets/models/kit_european_castle.glb', cx, cz - 14, 6.2, 0.0, 22, mySeq);
