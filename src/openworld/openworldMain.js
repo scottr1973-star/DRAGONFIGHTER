@@ -180,9 +180,9 @@ function createFirstPersonWeaponRig() {
     });
   };
 
-  // RIGHT ARM PIVOT (strictly IN FRONT OF shield — closer Z + higher renderOrder!)
+  // RIGHT ARM PIVOT (v11.4: anchored cleanly below bottom sight line — zero floating ghost arm!)
   const rightArmPivot = new THREE.Group();
-  rightArmPivot.position.set(0.38, -0.34, -0.60);
+  rightArmPivot.position.set(0.36, -0.48, -0.58);
   rightArmPivot.renderOrder = 30;
   root.add(rightArmPivot);
 
@@ -197,20 +197,31 @@ function createFirstPersonWeaponRig() {
     return m;
   };
 
-  const swordCard   = makeWeaponCard('./assets/combat/fp_arm_sword_real.png',         0.88, 0.88, 0.04, 0.14, 0.04);
-  const axeCard     = makeWeaponCard('./assets/combat/fp_arm_nordic_axe_real.png',    0.88, 0.88, 0.04, 0.14, 0.04);
-  const guandaoCard = makeWeaponCard('./assets/combat/fp_arm_chinese_blade_real.png', 0.88, 0.88, 0.04, 0.14, 0.04);
-  const macuaCard   = makeWeaponCard('./assets/combat/fp_arm_aztec_club_real.png',    0.88, 0.88, 0.04, 0.14, 0.04);
-  const bowCard     = makeWeaponCard('./assets/combat/wpn_longbow.png',        0.80, 0.80, -0.02, 0.10, 0.02);
+  // Solid armored upper-arm / shoulder sleeve extending far below the bottom viewport edge so the arm NEVER floats
+  const sleeveMat = new THREE.MeshStandardMaterial({
+    color: 0x3b332e,
+    roughness: 0.62,
+    metalness: 0.45,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const upperArmSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.95, 12), sleeveMat);
+  upperArmSleeve.position.set(0.24, -0.52, 0.04);
+  upperArmSleeve.rotation.set(0.25, 0, -0.34);
+  upperArmSleeve.renderOrder = 29;
+  rightArmPivot.add(upperArmSleeve);
+
+  const swordCard   = makeWeaponCard('./assets/combat/fp_arm_sword_real.png',         1.16, 1.16, 0.02, 0.08, 0.03);
+  const axeCard     = makeWeaponCard('./assets/combat/fp_arm_nordic_axe_real.png',    1.16, 1.16, 0.02, 0.08, 0.03);
+  const guandaoCard = makeWeaponCard('./assets/combat/fp_arm_chinese_blade_real.png', 1.16, 1.16, 0.02, 0.08, 0.03);
+  const macuaCard   = makeWeaponCard('./assets/combat/fp_arm_aztec_club_real.png',    1.16, 1.16, 0.02, 0.08, 0.03);
+  const bowCard     = makeWeaponCard('./assets/combat/wpn_longbow.png',               0.94, 0.94, -0.02, 0.04, 0.02);
   axeCard.visible = guandaoCard.visible = macuaCard.visible = bowCard.visible = false;
   rightArmPivot.add(swordCard, axeCard, guandaoCard, macuaCard, bowCard);
 
-  // LEFT ARM + PHOTOREALISTIC INTERIOR/BACK OF HEATER SHIELD (behind sword during strikes!)
+  // LEFT ARM SHIELD REMOVED (v11.4: clean unobstructed left field of view)
   const leftArmPivot = new THREE.Group();
-  leftArmPivot.position.set(-0.46, -0.36, -0.80);
-  leftArmPivot.renderOrder = 18;
-  const shieldCard = makeWeaponCard('./assets/combat/fp_arm_shield_real.png', 0.82, 0.82, -0.02, 0.10, -0.06, 19);
-  leftArmPivot.add(shieldCard);
+  leftArmPivot.visible = false;
   root.add(leftArmPivot);
 
   camera.add(root);
@@ -221,7 +232,8 @@ function createFirstPersonWeaponRig() {
       Object.values(this.weapons).forEach((w) => { w.visible = false; });
       if (isBow) this.weapons.bow.visible = true;
       else (this.weapons[realmId] || this.weapons.european).visible = true;
-      leftArmPivot.visible = !isBow;
+      upperArmSleeve.visible = !isBow;
+      leftArmPivot.visible = false;
     },
   };
 }
@@ -1227,7 +1239,7 @@ function animate(now) {
           rx = -1.20 * e; ry = 0.93 * e; rz = 1.07 * e;
         }
 
-        fpWeaponRig.rightArmPivot.position.set(0.38 + walkBobX + px * 0.85, -0.34 - walkBobY + py * 0.78, -0.72 + pz * 0.35);
+        fpWeaponRig.rightArmPivot.position.set(0.36 + walkBobX + px * 0.72, -0.48 - walkBobY + py * 0.55, -0.58 + pz * 0.25);
         fpWeaponRig.rightArmPivot.rotation.set(rx * 0.25, ry * 0.35, rz * 0.65);
 
         // Left photorealistic armored shield braces inward during cleave!
