@@ -588,7 +588,7 @@ export class CombatSystem {
 
   update(dt, time, playerPos, isOnFoot, camera) {
     if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
-    if (this.swingAnim > 0) this.swingAnim = Math.max(0, this.swingAnim - dt * 3.8);
+    if (this.swingAnim > 0) this.swingAnim = Math.max(0, this.swingAnim - dt * 2.35);
     if (this.camShake > 0) this.camShake = Math.max(0, this.camShake - dt * 1.4);
 
     // Passive gentle HP regen when out of battle
@@ -773,21 +773,34 @@ export class CombatSystem {
 
       if (en.state === 'STAGGER') {
         en.stateTimer -= dt;
-        if (en.stateTimer <= 0) en.state = en.engaged ? 'CHASE' : 'PATROL';
+        // Weighty recoil stagger tilt & crouch on hit
+        en.sprite.rotation.z = Math.sin(en.stateTimer * 28) * 0.26;
+        en.sprite.scale.set(2.55, 2.82, 1);
+        if (en.stateTimer <= 0) {
+          en.sprite.rotation.z = 0;
+          en.state = en.engaged ? 'CHASE' : 'PATROL';
+        }
       } else if (en.engaged && isOnFoot) {
         if (en.state === 'WINDUP') {
           en.stateTimer -= dt;
-          en.sprite.scale.set(2.55, 3.05, 1);
+          // Dramatic telegraph wind-up: warrior rears back before cleaving
+          en.sprite.scale.set(2.62, 3.32, 1);
+          en.sprite.rotation.z = -0.22;
+          en.sprite.position.y = 1.66;
           if (en.stateTimer <= 0) {
-            // Execute melee strike lunge!
+            // Execute explosive forward melee strike lunge!
             en.state = 'STRIKE';
-            en.stateTimer = 0.25;
+            en.stateTimer = 0.28;
             en.attackCd = 1.35 + Math.random() * 0.45;
-            if (dist < 4.2) {
+            const lnx = dx / Math.max(0.01, dist);
+            const lnz = dz / Math.max(0.01, dist);
+            en.pos.x += lnx * 1.15;
+            en.pos.z += lnz * 1.15;
+            if (dist < 4.4) {
               this.playerHp = Math.max(0, this.playerHp - 12);
-              this.camShake = 0.34;
-              this.audio.play('hit', 0.65, 0.78);
-              this.spawnBloodSpray(playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)), null, 14, false);
+              this.camShake = 0.38;
+              this.audio.play('hit', 0.68, 0.78);
+              this.spawnBloodSpray(playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)), null, 16, false);
               this.cb.onPlayerDamaged?.(this.playerHp, this.playerMaxHp);
               if (this.playerHp <= 0) {
                 this.playerHp = this.playerMaxHp;
@@ -797,22 +810,29 @@ export class CombatSystem {
           }
         } else if (en.state === 'STRIKE') {
           en.stateTimer -= dt;
-          en.sprite.scale.set(2.65, 3.25, 1);
-          if (en.stateTimer <= 0) en.state = 'CHASE';
+          en.sprite.scale.set(2.75, 3.05, 1);
+          en.sprite.rotation.z = 0.26;
+          en.sprite.position.y = 1.48;
+          if (en.stateTimer <= 0) {
+            en.sprite.rotation.z = 0;
+            en.state = 'CHASE';
+          }
         } else {
-          // Realistic tactical pursuit + slight combat strafe
+          // Living athletic pursuit: running stride bounce, shoulder sway & combat strafe
           en.sprite.scale.set(2.35, 3.15, 1);
           if (dist > 3.1) {
             const nx = dx / Math.max(0.01, dist);
             const nz = dz / Math.max(0.01, dist);
-            const spd = 6.2;
+            const spd = 6.5;
             const strafe = dist < 9 ? Math.sin(time * 2.2 + en.id) * 0.45 * en.strafeDir : 0;
             en.pos.x += (nx - nz * strafe) * spd * dt;
             en.pos.z += (nz + nx * strafe) * spd * dt;
-            en.stridePhase += dt * 11;
+            en.stridePhase += dt * 12;
+            en.sprite.position.y = 1.56 + Math.abs(Math.sin(en.stridePhase)) * 0.22;
+            en.sprite.rotation.z = Math.sin(en.stridePhase) * 0.09;
           } else if (en.attackCd <= 0) {
             en.state = 'WINDUP';
-            en.stateTimer = 0.38;
+            en.stateTimer = 0.42;
           }
         }
       } else {

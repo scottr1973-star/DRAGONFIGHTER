@@ -6,15 +6,17 @@ import * as THREE from 'three';
 import { createKeyStarFlare } from '../graphics/lensFlare.js';
 import { REALMS } from '../skins/realmRegistry.js';
 
-export const WORLD_SIZE = 2200;
+export const WORLD_SIZE = 4600;
 export const WATER_LEVEL = 2.5;
 
-const SUN_DIR_RAW = new THREE.Vector3(280, 340, 210);
+const SUN_DIR_RAW = new THREE.Vector3(320, 390, 240);
 const SUN_DIR = SUN_DIR_RAW.clone().normalize();
 
-// Smooth deterministic terrain heightmap covering valleys, lake, citadel plateau, village & mountain rim
+// Smooth deterministic terrain heightmap covering inner realm valleys, lake, citadel plateau,
+// village & EXPANDED v11.0 Outer Wild Frontier (jagged alpine peaks, deep canyons, coastal sea bays)
 export function getTerrainHeight(x, z) {
   const r = Math.hypot(x, z);
+  const ang = Math.atan2(z, x);
 
   const broad = Math.sin(x * 0.0042) * Math.cos(z * 0.0042) * 28
               + Math.sin(x * 0.009 + 1.2) * Math.sin(z * 0.0085 - 0.6) * 14
@@ -24,11 +26,32 @@ export function getTerrainHeight(x, z) {
 
   let h = 14 + broad * 0.65 + ridge * 0.55 + detail;
 
-  // Dramatic outer mountain ring beyond r = 640
-  if (r > 640) {
-    const t = Math.min(1, (r - 640) / 420);
-    const peakNoise = 0.65 + 0.35 * Math.sin(Math.atan2(z, x) * 9.0 + r * 0.01);
-    h += t * t * 148 * peakNoise;
+  // Inner scenic mountain passes (r = 660..980)
+  if (r > 660) {
+    const t1 = Math.min(1, (r - 660) / 360);
+    const passMod = 0.58 + 0.42 * Math.sin(ang * 7.0 + r * 0.006);
+    h += t1 * t1 * 76 * passMod;
+  }
+
+  // v11.0 EXPANDED OUTER WILD FRONTIER (r = 960..2250): untamed alpine peaks, deep fjords & coastal sea bays
+  if (r > 960) {
+    const tf = Math.min(1, (r - 960) / 920);
+    const smoothF = tf * tf * (3 - 2 * tf);
+    const alpinePeaks = Math.pow(Math.abs(Math.sin(x * 0.0024 + z * 0.0019) * Math.cos(z * 0.0027 - x * 0.0014)), 1.35) * 195;
+    const jaggedRidges = Math.abs(Math.sin(x * 0.0052 - z * 0.0048)) * 68;
+    const canyonCarve = Math.sin(ang * 5.0 + Math.sin(r * 0.0035) * 1.4);
+    if (canyonCarve < -0.35) {
+      // Deep outer fjord / coastal sea bay plunging below water level
+      const bayT = Math.min(1, (-0.35 - canyonCarve) / 0.65);
+      h = h * (1 - bayT * smoothF * 0.85) + (-14.0) * (bayT * smoothF);
+    } else {
+      h += smoothF * (alpinePeaks + jaggedRidges);
+    }
+    // Outer horizon framing peaks near the very edge (r > 1920)
+    if (r > 1920) {
+      const edgeT = Math.min(1, (r - 1920) / 340);
+      h += edgeT * edgeT * 110 * (0.65 + 0.35 * Math.cos(ang * 11.0));
+    }
   }
 
   // Central Sparkling Lake & Winding River Valley
@@ -145,6 +168,62 @@ export const REALM_WORLD_DEFS = {
 };
 
 export let LANDMARKS = REALM_WORLD_DEFS.european.landmarks;
+
+function makeRealisticFlameTex() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 192;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 192);
+  // Multi-tongue layered flame core (white-hot base -> golden mid -> crimson ragged tips)
+  const tongues = [
+    { x: 64, y: 122, rx: 44, ry: 66, c0: 'rgba(255,255,230,0.98)', c1: 'rgba(255,190,45,0.88)', c2: 'rgba(255,60,5,0.45)' },
+    { x: 46, y: 108, rx: 28, ry: 64, c0: 'rgba(255,240,160,0.92)', c1: 'rgba(255,125,18,0.78)', c2: 'rgba(210,30,0,0.28)' },
+    { x: 82, y: 104, rx: 26, ry: 62, c0: 'rgba(255,240,160,0.92)', c1: 'rgba(255,115,15,0.75)', c2: 'rgba(200,25,0,0.25)' },
+    { x: 64, y: 74,  rx: 22, ry: 58, c0: 'rgba(255,215,90,0.85)',  c1: 'rgba(255,85,10,0.62)',  c2: 'rgba(160,15,0,0.0)' },
+  ];
+  for (const t of tongues) {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.scale(1, t.ry / t.rx);
+    const g = ctx.createRadialGradient(0, 10, 2, 0, 0, t.rx);
+    g.addColorStop(0.0, t.c0);
+    g.addColorStop(0.42, t.c1);
+    g.addColorStop(0.78, t.c2);
+    g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, t.rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeRealisticSmokeTex() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  const puffs = [
+    [64, 64, 48, 0.72], [46, 54, 34, 0.56], [82, 58, 32, 0.54],
+    [56, 80, 32, 0.50], [74, 42, 28, 0.45],
+  ];
+  for (const [px, py, pr, a] of puffs) {
+    const g = ctx.createRadialGradient(px, py, 4, px, py, pr);
+    g.addColorStop(0.0, `rgba(28,24,22,${a})`);
+    g.addColorStop(0.55, `rgba(42,36,33,${a * 0.65})`);
+    g.addColorStop(1.0, 'rgba(20,18,16,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 function makeSoftCloudTex() {
   const c = document.createElement('canvas');
@@ -284,6 +363,22 @@ export class OpenWorldBuilder {
     this.matGrassDetail = this._loadTex('./assets/textures/tex_highland_valley_albedo.jpg', 48, 48);
     this.matGrassNormal = this._loadTex('./assets/textures/tex_highland_valley_normal.jpg', 48, 48, false);
     this.softCloudTex = makeSoftCloudTex();
+    this.realisticFlameTex = makeRealisticFlameTex();
+    this.realisticSmokeTex = makeRealisticSmokeTex();
+    this.shockwaves = [];
+    this.treePositions = [];
+    this._firePlaneGeo = new THREE.PlaneGeometry(2.6, 4.4);
+    this._firePlaneGeo.translate(0, 2.0, 0);
+    this._emberGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+    this._charredStoneMat = new THREE.MeshStandardMaterial({
+      map: this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2),
+      normalMap: this._loadTex('./assets/textures/tex_castle_ashlar_normal.jpg', 2, 2, false),
+      color: 0x26211e, roughness: 0.94, metalness: 0.05,
+    });
+    this._charredTimberMat = new THREE.MeshStandardMaterial({
+      map: this._loadTex('./assets/textures/tex_norse_stave_albedo.jpg', 2, 2),
+      color: 0x1d1612, roughness: 0.96, metalness: 0.04,
+    });
     this.relicTextures = [
       this._loadSpriteTex('./assets/fantasy/relic_dragonfire.png'),
       this._loadSpriteTex('./assets/fantasy/relic_inferno.png'),
@@ -309,13 +404,13 @@ export class OpenWorldBuilder {
 
   _buildSkyAndLighting() {
     this.skyMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1550, 48, 32),
+      new THREE.SphereGeometry(3400, 48, 32),
       new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, fog: false })
     );
     this.scene.add(this.skyMesh);
 
-    // Soft atmospheric horizon-blend cylinder skirt so mountains and sky melt seamlessly together
-    const mistGeo = new THREE.CylinderGeometry(1280, 1280, 460, 48, 1, true);
+    // Soft atmospheric horizon-blend cylinder skirt so outer frontier peaks and sky melt seamlessly
+    const mistGeo = new THREE.CylinderGeometry(2650, 2650, 960, 56, 1, true);
     const mistMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -335,18 +430,18 @@ export class OpenWorldBuilder {
     this.horizonMistRing.position.y = 95;
     this.scene.add(this.horizonMistRing);
 
-    this.scene.fog = new THREE.FogExp2(0xc2def4, 0.00048);
+    this.scene.fog = new THREE.FogExp2(0xc2def4, 0.00024);
 
-    this.hemiLight = new THREE.HemisphereLight(0xf4faff, 0x849c6a, 1.95);
+    this.hemiLight = new THREE.HemisphereLight(0xf4faff, 0x849c6a, 1.88);
     this.scene.add(this.hemiLight);
 
-    const sun = new THREE.DirectionalLight(0xfff6e2, 3.45);
+    const sun = new THREE.DirectionalLight(0xfff5de, 3.55);
     sun.position.copy(SUN_DIR_RAW);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 20;
-    sun.shadow.camera.far = 920;
-    const d = 220;
+    sun.shadow.camera.far = 1250;
+    const d = 260;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -398,6 +493,8 @@ export class OpenWorldBuilder {
     this.destructibles = [];
     this.debris = [];
     this.firePatches = [];
+    this.shockwaves = [];
+    this.treePositions = [];
     this.relics = [];
     this.flickerLights = [];
     this.banners = [];
@@ -481,7 +578,7 @@ export class OpenWorldBuilder {
   }
 
   _buildTerrain(pal) {
-    const segs = 190;
+    const segs = 240;
     const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -527,8 +624,8 @@ export class OpenWorldBuilder {
       vertexColors: true,
       map: this.matGrassDetail,
       normalMap: this.matGrassNormal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.84,
+      normalScale: new THREE.Vector2(1.18, 1.18),
+      roughness: 0.82,
       metalness: 0.02,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -537,7 +634,7 @@ export class OpenWorldBuilder {
   }
 
   _buildWater() {
-    const geo = new THREE.PlaneGeometry(1100, 1280, 96, 96);
+    const geo = new THREE.PlaneGeometry(4600, 4600, 120, 120);
     geo.rotateX(-Math.PI / 2);
 
     const mat = new THREE.ShaderMaterial({
@@ -633,7 +730,7 @@ export class OpenWorldBuilder {
           col = mix(col, vec3(0.95, 0.98, 1.0), clamp(shoreFoam * 0.65 + crestFoam, 0.0, 0.78));
 
           float dist = length(cameraPosition - vWorldPos);
-          float fogF = 1.0 - exp(-pow(dist * 0.00048, 2.0));
+          float fogF = 1.0 - exp(-pow(dist * 0.00024, 2.0));
           col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
           gl_FragColor = vec4(col, 0.92);
         }
@@ -641,7 +738,7 @@ export class OpenWorldBuilder {
     });
 
     const water = new THREE.Mesh(geo, mat);
-    water.position.set(0, WATER_LEVEL, 240);
+    water.position.set(0, WATER_LEVEL, 0);
     this.staticGroup.add(water);
     this.waterMeshes.push(water);
   }
@@ -706,21 +803,25 @@ export class OpenWorldBuilder {
     });
     this.cloudMats.push(cloudMatBright, cloudMatSoft);
 
-    for (let i = 0; i < 38; i++) {
+    // v11.0 Multi-Altitude Skyscape Cloud Decks spanning the 4.6km frontier (fly right through them!)
+    for (let i = 0; i < 84; i++) {
       const grp = new THREE.Group();
-      const puffs = 4 + (i % 3);
+      const layer = i % 3; // 0 = low valley mist banks, 1 = sunlit cumulus decks, 2 = high alpine cirrus
+      const puffs = layer === 1 ? 6 : 4 + (i % 2);
       for (let p = 0; p < puffs; p++) {
         const sp = new THREE.Sprite(p % 2 === 0 ? cloudMatBright : cloudMatSoft);
         const angle = (p / puffs) * Math.PI * 2 + i * 0.5;
-        const rad = p === 0 ? 0 : 22 + (p % 3) * 16;
-        sp.position.set(Math.cos(angle) * rad, p === 0 ? 6 : (p % 2 === 0 ? 2 : -4), Math.sin(angle) * rad * 0.6);
-        const w = p === 0 ? 125 : 78 + (p % 3) * 24;
-        sp.scale.set(w, w * (0.42 + (p % 2) * 0.12), 1);
+        const rad = p === 0 ? 0 : (layer === 2 ? 42 : 28) + (p % 3) * 22;
+        sp.position.set(Math.cos(angle) * rad, p === 0 ? 9 : (p % 2 === 0 ? 3 : -6), Math.sin(angle) * rad * 0.62);
+        const w = (p === 0 ? 175 : 105 + (p % 3) * 32) * (layer === 2 ? 1.35 : 1.0);
+        sp.scale.set(w, w * (layer === 2 ? 0.28 : 0.44 + (p % 2) * 0.12), 1);
         grp.add(sp);
       }
-      grp.position.set((Math.random() - 0.5) * 1900, 160 + Math.random() * 90, (Math.random() - 0.5) * 1900);
+      const altBase = layer === 0 ? 118 : (layer === 1 ? 195 : 295);
+      const altSpan = layer === 0 ? 45 : (layer === 1 ? 75 : 75);
+      grp.position.set((Math.random() - 0.5) * 4300, altBase + Math.random() * altSpan, (Math.random() - 0.5) * 4300);
       this.staticGroup.add(grp);
-      this.clouds.push({ grp, speed: 2.4 + Math.random() * 3.4 });
+      this.clouds.push({ grp, speed: (layer === 2 ? 4.8 : 2.4) + Math.random() * 3.2 });
     }
   }
 
@@ -1167,8 +1268,129 @@ export class OpenWorldBuilder {
     });
   }
 
-  _spawnFirePatch(pos, scale = 1.0, duration = 14.0) {
-    if (this.firePatches.length > 44) {
+  _spawnShockwaveFlash(pos, radius = 12, colorHex = 0xff6a18) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 2.2, 32),
+      new THREE.MeshBasicMaterial({
+        color: colorHex, transparent: true, opacity: 0.92, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(pos.x, Math.max(WATER_LEVEL + 0.35, pos.y + 0.5), pos.z);
+
+    const flashLight = new THREE.PointLight(colorHex, 18, radius * 4.5, 1.5);
+    flashLight.position.set(pos.x, pos.y + 3.2, pos.z);
+
+    const grp = new THREE.Group();
+    grp.add(ring, flashLight);
+    this.realmGroup.add(grp);
+    this.shockwaves.push({ grp, ring, light: flashLight, age: 0, maxAge: 0.65, maxScale: radius * 0.95 });
+  }
+
+  _buildBreachedCastleWall(d) {
+    // v11.0 BREACHED CASTLE WALL / WATCHTOWER: Real jagged smoking hole blown right through the masonry!
+    const ruin = new THREE.Group();
+    ruin.position.set(d.mesh.position.x, d.groundY, d.mesh.position.z);
+    ruin.rotation.y = d.mesh.rotation.y;
+
+    const stoneMat = this._charredStoneMat;
+    const rawStoneMat = this.matStone;
+
+    if (d.kind === 'tower') {
+      // Shattered watchtower stump with blown-out jagged side hole & blackened core
+      const lowerStump = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.1, 4.8, 8, 1, false, 0, Math.PI * 1.35), rawStoneMat);
+      lowerStump.position.set(8.2, 2.4, 0);
+      lowerStump.rotation.y = 0.6;
+      lowerStump.castShadow = true;
+      lowerStump.receiveShadow = true;
+      ruin.add(lowerStump);
+
+      const charredInside = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.6, 3.2, 8), stoneMat);
+      charredInside.position.set(8.2, 1.6, 0);
+      ruin.add(charredInside);
+    }
+
+    // Left & Right jagged broken wall piers leaving a dramatic 7.5m gaping breach hole in the center!
+    for (const side of [-1, 1]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(4.4, 7.6, 3.4), rawStoneMat);
+      pier.position.set(side * 6.1, 3.8, 0);
+      pier.castShadow = true;
+      pier.receiveShadow = true;
+      ruin.add(pier);
+
+      // Charred jagged stone teeth jutting into the blown-open breach hole
+      for (let t = 0; t < 4; t++) {
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(1.4 + (t % 2) * 0.7, 1.65, 3.1), stoneMat);
+        tooth.position.set(side * (3.75 - (t % 2) * 0.55), 1.2 + t * 1.75, (t % 2 - 0.5) * 0.35);
+        tooth.rotation.z = side * (0.18 + t * 0.08);
+        ruin.add(tooth);
+      }
+    }
+
+    // Low blackened rubble sill at the base of the breach hole
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(7.8, 1.35, 3.8), stoneMat);
+    sill.position.set(0, 0.65, 0);
+    ruin.add(sill);
+
+    // Tumbled boulders spilling out both sides of the castle breach
+    for (let b = 0; b < 9; b++) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85 + (b % 3) * 0.48, 0), b % 2 === 0 ? stoneMat : rawStoneMat);
+      rock.position.set((b - 4) * 1.15, 0.55 + (b % 2) * 0.35, (b % 2 === 0 ? 1 : -1) * (2.2 + (b % 3) * 1.3));
+      rock.scale.set(1.25, 0.75, 1.1);
+      rock.rotation.set(b, b * 0.7, 0);
+      ruin.add(rock);
+    }
+
+    this.realmGroup.add(ruin);
+  }
+
+  _buildCharredBuildingRuin(d) {
+    // v11.0 EXPLODED BUILDING: Charred hollowed-out smoking ruin shell with collapsed rafters
+    const ruin = new THREE.Group();
+    ruin.position.set(d.mesh.position.x, d.groundY, d.mesh.position.z);
+    ruin.rotation.y = d.mesh.rotation.y;
+
+    const timber = this._charredTimberMat;
+    const stone = this._charredStoneMat;
+
+    // 4 jagged half-standing charred corner walls
+    const walls = [
+      { x: -3.2, z: 0, w: 0.7, h: 2.8, d: 5.6 },
+      { x:  3.2, z: 0, w: 0.7, h: 2.1, d: 4.8 },
+      { x:  0, z: -2.7, w: 6.4, h: 3.1, d: 0.7 },
+      { x: -1.4, z: 2.7, w: 3.2, h: 1.8, d: 0.7 },
+    ];
+    for (const wl of walls) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(wl.w, wl.h, wl.d), stone);
+      m.position.set(wl.x, wl.h * 0.5, wl.z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      ruin.add(m);
+    }
+
+    // Collapsed charred roof beams angled into the smoking interior
+    for (let r = 0; r < 4; r++) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.35, 0.42), timber);
+      beam.position.set((r - 1.5) * 1.2, 1.65, (r % 2 === 0 ? -0.6 : 0.7));
+      beam.rotation.set(0.32 * (r % 2 === 0 ? 1 : -1), 0.25 * r, 0.42 * (r % 2 === 0 ? -1 : 1));
+      ruin.add(beam);
+    }
+
+    // Glowing molten ember bed inside the hollowed-out building
+    const embers = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(2.3, 0),
+      new THREE.MeshBasicMaterial({ color: 0xff3b06 })
+    );
+    embers.scale.set(1.3, 0.28, 1.1);
+    embers.position.set(0, 0.35, 0);
+    ruin.add(embers);
+
+    this.realmGroup.add(ruin);
+  }
+
+  _spawnFirePatch(pos, scale = 1.0, duration = 16.0) {
+    if (this.firePatches.length > 52) {
       const old = this.firePatches.shift();
       this.realmGroup.remove(old.grp);
     }
@@ -1176,51 +1398,91 @@ export class OpenWorldBuilder {
     const grp = new THREE.Group();
     grp.position.set(pos.x, gy, pos.z);
 
+    // 1. Charred scorch crater & pulsing magma ember ring
     const scorch = new THREE.Mesh(
       this._scorchGeo,
-      new THREE.MeshBasicMaterial({ color: 0x140d0a, transparent: true, opacity: 0.84, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0x110a07, transparent: true, opacity: 0.88, depthWrite: false })
     );
-    scorch.scale.setScalar(3.6 * scale);
+    scorch.scale.setScalar(4.1 * scale);
     scorch.position.y = 0.06;
     grp.add(scorch);
 
     const emberRing = new THREE.Mesh(
       this._scorchGeo,
-      new THREE.MeshBasicMaterial({ color: 0xff4a0a, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: 0xff4206, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending })
     );
-    emberRing.scale.setScalar(2.1 * scale);
-    emberRing.position.y = 0.11;
+    emberRing.scale.setScalar(2.4 * scale);
+    emberRing.position.y = 0.12;
     grp.add(emberRing);
 
+    // 2. Multi-layered photorealistic procedural flame-tongue cards (crossed & staggered)
     const flames = [];
-    const flameColors = [0xff2a00, 0xff7b00, 0xffe04a];
-    for (let i = 0; i < 4; i++) {
-      const f = new THREE.Mesh(
-        this._flameGeo,
-        new THREE.MeshBasicMaterial({ color: flameColors[i % flameColors.length], transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      const offA = (i / 4) * Math.PI * 2;
-      f.position.set(Math.cos(offA) * 0.9 * scale, 1.4 * scale, Math.sin(offA) * 0.9 * scale);
-      f.scale.set(1.15 * scale, (1.35 + (i % 2) * 0.45) * scale, 1.15 * scale);
+    for (let i = 0; i < 6; i++) {
+      const fMat = new THREE.MeshBasicMaterial({
+        map: this.realisticFlameTex,
+        color: i < 2 ? 0xfff0c0 : (i < 4 ? 0xff9828 : 0xff4a0a),
+        transparent: true,
+        opacity: 0.94,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const f = new THREE.Mesh(this._firePlaneGeo, fMat);
+      const offA = (i / 6) * Math.PI * 2;
+      const dist = i === 0 ? 0 : (0.55 + (i % 2) * 0.65) * scale;
+      f.position.set(Math.cos(offA) * dist, 0.05, Math.sin(offA) * dist);
+      f.rotation.y = offA + (i % 2) * 0.8;
+      const baseH = (1.15 + (i % 3) * 0.32) * scale;
+      f.scale.set(1.15 * scale, baseH, 1.15 * scale);
+      f.userData.baseH = baseH;
       grp.add(f);
       flames.push(f);
     }
 
-    const smoke = new THREE.Mesh(
-      this._smokeGeo,
-      new THREE.MeshBasicMaterial({ color: 0x1b1715, transparent: true, opacity: 0.56, depthWrite: false })
-    );
-    smoke.position.set(0, 3.8 * scale, 0);
-    smoke.scale.setScalar(1.85 * scale);
-    grp.add(smoke);
+    // 3. Billowing dark volumetric smoke plumes (3 rising staggered sprites)
+    const smokes = [];
+    for (let s = 0; s < 3; s++) {
+      const sm = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.realisticSmokeTex,
+        color: 0x241e1b,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+      }));
+      sm.position.set((s - 1) * 0.7 * scale, (3.2 + s * 2.1) * scale, (s % 2 - 0.5) * 0.6 * scale);
+      sm.scale.setScalar((3.4 + s * 1.4) * scale);
+      grp.add(sm);
+      smokes.push(sm);
+    }
+
+    // 4. Rising glowing sparks/embers
+    const embers = [];
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc844, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.92 });
+    for (let e = 0; e < 5; e++) {
+      const sp = new THREE.Mesh(this._emberGeo, sparkMat);
+      sp.position.set((Math.random() - 0.5) * 2.4 * scale, Math.random() * 4 * scale, (Math.random() - 0.5) * 2.4 * scale);
+      grp.add(sp);
+      embers.push({ mesh: sp, seed: Math.random() * 10 });
+    }
+
+    // 5. Dynamic flickering firelight (cap active lights to 8 for rock-solid 60fps!)
+    let fireLight = null;
+    const activeLights = this.firePatches.filter((p) => p.fireLight).length;
+    if (activeLights < 8) {
+      fireLight = new THREE.PointLight(0xff6418, 9.5 * scale, 28 * scale, 1.6);
+      fireLight.position.set(0, 2.8 * scale, 0);
+      grp.add(fireLight);
+    }
 
     this.realmGroup.add(grp);
     this.firePatches.push({
       grp,
       pos: new THREE.Vector3(pos.x, gy, pos.z),
-      radius: 4.2 * scale,
+      radius: 4.6 * scale,
       flames,
-      smoke,
+      smokes,
+      embers,
+      fireLight,
       emberRing,
       scale,
       life: duration,
@@ -1228,31 +1490,33 @@ export class OpenWorldBuilder {
     });
   }
 
-  _spawnFlamingDebris(origin, blastDir, colorHex, count = 18) {
+  _spawnFlamingDebris(origin, blastDir, colorHex, count = 20) {
     const stoneMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.88 });
-    const fireMat = new THREE.MeshBasicMaterial({ color: 0xff5508 });
+    const fireMat = new THREE.MeshBasicMaterial({ color: 0xff5a08 });
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xffc42e });
     for (let i = 0; i < count; i++) {
-      if (this.debris.length > 140) {
+      if (this.debris.length > 165) {
         const old = this.debris.shift();
         this.realmGroup.remove(old.mesh);
       }
-      const chunk = new THREE.Mesh(this._debrisGeo, i % 2 === 0 ? fireMat : stoneMat);
-      const s = 0.55 + Math.random() * 1.35;
-      chunk.scale.set(s * 1.2, s * 0.85, s);
+      const mat = i % 3 === 0 ? fireMat : (i % 5 === 0 ? emberMat : stoneMat);
+      const chunk = new THREE.Mesh(this._debrisGeo, mat);
+      const s = 0.55 + Math.random() * 1.45;
+      chunk.scale.set(s * 1.25, s * 0.85, s);
       chunk.position.set(
-        origin.x + (Math.random() - 0.5) * 6.5,
-        origin.y + Math.random() * 5.0,
-        origin.z + (Math.random() - 0.5) * 6.5
+        origin.x + (Math.random() - 0.5) * 6.8,
+        origin.y + Math.random() * 5.2,
+        origin.z + (Math.random() - 0.5) * 6.8
       );
-      const vx = (Math.random() - 0.5) * 34 + (blastDir ? blastDir.x * 18 : 0);
-      const vy = 10 + Math.random() * 24;
-      const vz = (Math.random() - 0.5) * 34 + (blastDir ? blastDir.z * 18 : 0);
+      const vx = (Math.random() - 0.5) * 38 + (blastDir ? blastDir.x * 22 : 0);
+      const vy = 12 + Math.random() * 26;
+      const vz = (Math.random() - 0.5) * 38 + (blastDir ? blastDir.z * 22 : 0);
       this.realmGroup.add(chunk);
       this.debris.push({
         mesh: chunk,
         vel: new THREE.Vector3(vx, vy, vz),
-        rot: new THREE.Vector3((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9),
-        life: 3.5 + Math.random() * 2.5,
+        rot: new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10),
+        life: 3.6 + Math.random() * 2.6,
       });
     }
   }
@@ -1260,7 +1524,7 @@ export class OpenWorldBuilder {
   checkStructureHit(fbPos, radius = 4.5) {
     for (const d of this.destructibles) {
       if (d.destroyed) continue;
-      if (fbPos.distanceTo(d.pos) < d.radius + radius * 0.55) {
+      if (fbPos.distanceTo(d.pos) < d.radius + radius * 0.58) {
         return d;
       }
     }
@@ -1268,37 +1532,57 @@ export class OpenWorldBuilder {
   }
 
   handleFireballImpact(pos, radius, dmg, isNova = false, onDestroy = null) {
-    this._spawnFirePatch(pos, isNova ? 2.1 : 1.25, isNova ? 18.0 : 12.0);
-    let hitAny = false;
+    this._spawnFirePatch(pos, isNova ? 2.25 : 1.35, isNova ? 22.0 : 15.0);
+    if (isNova) this._spawnShockwaveFlash(pos, 18, 0xff7a1a);
 
+    // Forest fire spread: ignite nearby pine/realm trees within blast radius!
+    let treesLit = 0;
+    for (const tr of this.treePositions) {
+      if (tr.burning || treesLit >= (isNova ? 4 : 2)) continue;
+      if (Math.hypot(tr.x - pos.x, tr.z - pos.z) < radius * 1.45) {
+        tr.burning = true;
+        treesLit++;
+        this._spawnFirePatch(new THREE.Vector3(tr.x, tr.y, tr.z), 1.65, 22.0);
+      }
+    }
+
+    let hitAny = false;
     for (const d of this.destructibles) {
       if (d.destroyed) continue;
       const dist = pos.distanceTo(d.pos);
-      if (dist < d.radius + radius * (isNova ? 1.5 : 1.15)) {
+      if (dist < d.radius + radius * (isNova ? 1.55 : 1.2)) {
         hitAny = true;
-        d.hp -= isNova ? dmg * 1.65 : dmg;
+        d.hp -= isNova ? dmg * 1.7 : dmg;
         d.burning = true;
-        d.burnTimer = Math.max(d.burnTimer, 14.0);
-        this._spawnFirePatch(d.pos, isNova ? 1.85 : 1.35, 16.0);
+        d.burnTimer = Math.max(d.burnTimer, 18.0);
+        // Ignite multi-point flames on the struck building or castle wall!
+        this._spawnFirePatch(d.pos, isNova ? 1.9 : 1.45, 20.0);
         const blastDir = d.pos.clone().sub(pos).normalize();
+
+        // Visibly scorch damaged structure materials
+        d.mesh.traverse?.((o) => {
+          if (o.isMesh && o.material && o.material.color) {
+            o.material.color.lerp(new THREE.Color(0x3a2318), 0.35);
+          }
+        });
 
         if (d.hp <= 0) {
           d.destroyed = true;
           d.mesh.visible = false;
-          this._spawnFlamingDebris(d.pos, blastDir, d.colorHex, isNova ? 24 : 18);
-          this._spawnFirePatch(new THREE.Vector3(d.pos.x + 2.5, d.groundY, d.pos.z - 2.0), 1.75, 20.0);
+          this._spawnShockwaveFlash(d.pos, d.kind === 'building' ? 14 : 18, 0xff5a12);
+          this._spawnFlamingDebris(d.pos, blastDir, d.colorHex, isNova ? 30 : 24);
+          this._spawnFirePatch(new THREE.Vector3(d.pos.x + 2.2, d.groundY, d.pos.z - 1.8), 1.85, 24.0);
+          this._spawnFirePatch(new THREE.Vector3(d.pos.x - 2.0, d.groundY, d.pos.z + 1.6), 1.55, 22.0);
 
-          const rubble = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(d.kind === 'building' ? 2.6 : 3.4, 0),
-            new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.96 })
-          );
-          rubble.scale.set(1.6, 0.42, 1.25);
-          rubble.position.set(d.pos.x, d.groundY + 0.55, d.pos.z);
-          this.realmGroup.add(rubble);
+          if (d.kind === 'building') {
+            this._buildCharredBuildingRuin(d);
+          } else {
+            this._buildBreachedCastleWall(d);
+          }
 
           if (onDestroy) onDestroy(d);
         } else {
-          this._spawnFlamingDebris(pos, blastDir, d.colorHex, 7);
+          this._spawnFlamingDebris(pos, blastDir, d.colorHex, 9);
         }
       }
     }
@@ -1335,7 +1619,7 @@ export class OpenWorldBuilder {
     for (const wu of this.waterfallUniforms) wu.uTime.value = time;
     for (const c of this.clouds) {
       c.grp.position.x += c.speed * dt;
-      if (c.grp.position.x > 1020) c.grp.position.x = -1020;
+      if (c.grp.position.x > 2250) c.grp.position.x = -2250;
     }
     for (const bn of this.banners) {
       bn.cloth.rotation.x = 0.08 + Math.sin(time * 3.2 + bn.phase) * 0.14;
@@ -1376,21 +1660,50 @@ export class OpenWorldBuilder {
       }
     }
 
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.age += dt;
+      const t = Math.min(1, sw.age / sw.maxAge);
+      sw.ring.scale.setScalar(1 + t * sw.maxScale);
+      sw.ring.material.opacity = (1 - t) * 0.9;
+      sw.light.intensity = (1 - t) * (1 - t) * 20;
+      if (sw.age >= sw.maxAge) {
+        this.realmGroup.remove(sw.grp);
+        this.shockwaves.splice(i, 1);
+      }
+    }
+
     for (let i = this.firePatches.length - 1; i >= 0; i--) {
       const fp = this.firePatches[i];
       fp.life -= dt;
-      const fade = Math.min(1, fp.life / 2.2);
+      const fade = Math.min(1, fp.life / 2.6);
       for (let k = 0; k < fp.flames.length; k++) {
         const fl = fp.flames[k];
-        const flick = 0.78 + Math.sin(time * 22 + fp.phase + k * 2.1) * 0.32;
-        fl.scale.y = (1.35 + (k % 2) * 0.45) * fp.scale * flick * fade;
-        fl.rotation.y += dt * (4.5 + k);
-        fl.material.opacity = 0.85 * fade;
+        const flick = 0.78 + Math.sin(time * 18 + fp.phase + k * 1.9) * 0.28 + Math.cos(time * 27 + k) * 0.12;
+        fl.scale.y = fl.userData.baseH * flick * fade;
+        fl.rotation.z = Math.sin(time * 8 + fp.phase + k) * 0.14;
+        fl.material.opacity = 0.92 * fade;
       }
-      fp.smoke.position.y = (3.4 + ((time * 2.2 + fp.phase) % 4.5)) * fp.scale;
-      fp.smoke.scale.setScalar((1.6 + ((time * 0.6 + fp.phase) % 1.4)) * fp.scale * fade);
-      fp.smoke.material.opacity = 0.52 * fade;
-      fp.emberRing.material.opacity = (0.55 + Math.sin(time * 14 + fp.phase) * 0.25) * fade;
+      for (let s = 0; s < fp.smokes.length; s++) {
+        const sm = fp.smokes[s];
+        const cyc = ((time * 0.34 + fp.phase * 0.2 + s * 0.33) % 1.0);
+        sm.position.y = (2.6 + cyc * 9.5) * fp.scale;
+        sm.position.x = Math.sin(time * 1.2 + s + fp.phase) * (0.9 + cyc * 2.2) * fp.scale;
+        sm.scale.setScalar((2.6 + cyc * 5.2) * fp.scale * fade);
+        sm.material.opacity = (1 - cyc) * 0.62 * fade;
+      }
+      for (let e = 0; e < fp.embers.length; e++) {
+        const em = fp.embers[e];
+        const ec = ((time * 0.85 + em.seed) % 1.0);
+        em.mesh.position.y = (0.6 + ec * 7.8) * fp.scale;
+        em.mesh.position.x = Math.sin(time * 4.5 + em.seed) * 1.6 * fp.scale;
+        em.mesh.position.z = Math.cos(time * 4.0 + em.seed) * 1.6 * fp.scale;
+        em.mesh.scale.setScalar((1 - ec * 0.6) * fade);
+      }
+      if (fp.fireLight) {
+        fp.fireLight.intensity = (7.5 + Math.sin(time * 24 + fp.phase) * 3.2) * fp.scale * fade;
+      }
+      fp.emberRing.material.opacity = (0.58 + Math.sin(time * 14 + fp.phase) * 0.26) * fade;
       if (fp.life <= 0) {
         this.realmGroup.remove(fp.grp);
         this.firePatches.splice(i, 1);

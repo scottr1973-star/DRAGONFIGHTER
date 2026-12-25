@@ -90,6 +90,11 @@ export class DragonActorFactory {
           m.emissiveIntensity = (spec.emissiveIntensity || 0.2) * 0.85;
         }
         m.envMapIntensity = 1.75;
+        // v11.0 FIX: Eliminate 3rd-person belly/chest see-through backface culling from every angle
+        m.side = THREE.DoubleSide;
+        m.depthWrite = true;
+        m.transparent = false;
+        m.alphaTest = 0;
         o.material = m;
         o.castShadow = true;
         o.receiveShadow = true;
@@ -99,6 +104,53 @@ export class DragonActorFactory {
     const root = new THREE.Group();
     const modelWrap = new THREE.Group();
     modelWrap.add(clone);
+
+    // v11.0 SOLID ARMORED VENTRAL BELLY & STERNUM CORE
+    // Prevents any gap or hollow see-through view when looking at the dragon's front/underbelly in 3rd-person
+    const ventralMat = new THREE.MeshStandardMaterial({
+      map: pbr.albedo,
+      normalMap: pbr.normal,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: pbr.orm,
+      aoMap: pbr.orm,
+      color: new THREE.Color(spec.tint).multiplyScalar(0.84),
+      roughness: 0.46,
+      metalness: 0.28,
+      envMapIntensity: 1.55,
+      side: THREE.DoubleSide,
+      depthWrite: true,
+    });
+    const ventralPlateMat = new THREE.MeshStandardMaterial({
+      map: pbr.albedo,
+      normalMap: pbr.normal,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      color: new THREE.Color(spec.tint).lerp(new THREE.Color(0xd8c3a5), 0.34),
+      roughness: 0.42,
+      metalness: 0.32,
+      envMapIntensity: 1.6,
+      side: THREE.DoubleSide,
+      depthWrite: true,
+    });
+    const ventralCore = new THREE.Group();
+    const chestHull = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), ventralMat);
+    chestHull.scale.set(0.92, 0.72, 1.85);
+    chestHull.position.set(0, -0.08, -0.35);
+    chestHull.castShadow = true;
+    chestHull.receiveShadow = true;
+    ventralCore.add(chestHull);
+
+    const neckSternum = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.95, 8, 12), ventralPlateMat);
+    neckSternum.rotation.x = Math.PI * 0.42;
+    neckSternum.position.set(0, 0.08, -1.35);
+    ventralCore.add(neckSternum);
+
+    for (let s = 0; s < 5; s++) {
+      const scute = new THREE.Mesh(new THREE.BoxGeometry(0.76 - s * 0.07, 0.14, 0.42), ventralPlateMat);
+      scute.position.set(0, -0.36 + s * 0.035, -1.05 + s * 0.42);
+      scute.rotation.x = -0.14;
+      ventralCore.add(scute);
+    }
+    modelWrap.add(ventralCore);
     modelWrap.scale.setScalar(spec.scale * 1.45);
     root.add(modelWrap);
 
