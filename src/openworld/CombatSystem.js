@@ -63,26 +63,84 @@ export const REALM_COMBAT_THEMES = {
 };
 
 function makeBloodDecalTex() {
+  const S = 256;
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 128;
+  c.width = S; c.height = S;
   const g = c.getContext('2d');
-  g.clearRect(0, 0, 128, 128);
-  // Irregular organic crimson blood pool with radial droplets
-  const blobs = [
-    [64, 64, 34, 0.90], [46, 54, 20, 0.85], [82, 70, 22, 0.82],
-    [58, 84, 16, 0.78], [76, 44, 15, 0.75], [32, 74, 9, 0.70],
-    [98, 56, 8, 0.65],  [66, 30, 7, 0.65],  [40, 36, 6, 0.60],
-  ];
-  for (const [x, y, r, a] of blobs) {
-    const grd = g.createRadialGradient(x, y, r * 0.15, x, y, r);
-    grd.addColorStop(0.0, `rgba(115, 4, 8, ${a})`);
-    grd.addColorStop(0.65, `rgba(148, 10, 14, ${a * 0.88})`);
-    grd.addColorStop(1.0, 'rgba(90, 0, 4, 0)');
-    g.fillStyle = grd;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
+  g.clearRect(0, 0, S, S);
+
+  const cx = S * 0.5, cy = S * 0.5;
+
+  // 1. Irregular jagged arterial splatter body (organic fluid fingers, NOT circles!)
+  g.save();
+  g.translate(cx, cy);
+  g.beginPath();
+  const lobes = 44;
+  for (let i = 0; i <= lobes; i++) {
+    const a = (i / lobes) * Math.PI * 2;
+    const spike = Math.pow(0.5 + 0.5 * Math.sin(a * 7.0 + 0.8), 2.4) * 32
+                + Math.pow(0.5 + 0.5 * Math.cos(a * 13.0 - 1.1), 3.0) * 24;
+    const r = 34 + spike + Math.sin(a * 3.0) * 10;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
   }
+  g.closePath();
+  const bodyGrd = g.createRadialGradient(-8, -8, 6, 0, 0, 88);
+  bodyGrd.addColorStop(0.0,  'rgba(48, 2, 4, 0.98)');   // Deep glossy clotted core
+  bodyGrd.addColorStop(0.45, 'rgba(104, 4, 9, 0.95)');  // Rich arterial crimson
+  bodyGrd.addColorStop(0.82, 'rgba(138, 9, 14, 0.86)'); // Thinner wet edge
+  bodyGrd.addColorStop(1.0,  'rgba(78, 2, 5, 0.0)');
+  g.fillStyle = bodyGrd;
+  g.fill();
+
+  // 2. High-velocity directional splatter streaks & tapered tails radiating outward
+  const streaks = 22;
+  for (let i = 0; i < streaks; i++) {
+    const a = (i / streaks) * Math.PI * 2 + Math.sin(i * 4.7) * 0.28;
+    const startR = 30 + (i % 5) * 6;
+    const len = 32 + ((i * 19) % 58);
+    const w0 = 3.5 + (i % 4) * 1.4;
+    g.save();
+    g.rotate(a);
+    g.beginPath();
+    g.moveTo(startR, -w0);
+    g.quadraticCurveTo(startR + len * 0.55, -w0 * 0.35, startR + len, 0);
+    g.quadraticCurveTo(startR + len * 0.55,  w0 * 0.35, startR,  w0);
+    g.closePath();
+    g.fillStyle = i % 3 === 0 ? 'rgba(72, 3, 6, 0.94)' : 'rgba(126, 7, 11, 0.88)';
+    g.fill();
+
+    // Elongated teardrop satellite speck past streak tip
+    if (i % 2 === 0) {
+      const tipX = startR + len + 6 + (i % 7) * 2.5;
+      g.beginPath();
+      g.ellipse(tipX, 0, 4.5 + (i % 3) * 1.5, 1.8 + (i % 2) * 0.9, 0, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(112, 5, 9, 0.86)';
+      g.fill();
+    }
+    g.restore();
+  }
+
+  // 3. Wet specular liquid sheen highlights (gives 3D pooled fluid depth!)
+  const sheen1 = g.createRadialGradient(-14, -16, 2, -10, -12, 26);
+  sheen1.addColorStop(0.0, 'rgba(255, 210, 210, 0.42)');
+  sheen1.addColorStop(0.4, 'rgba(220, 60, 65, 0.16)');
+  sheen1.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  g.fillStyle = sheen1;
+  g.beginPath();
+  g.ellipse(-10, -12, 24, 14, -0.45, 0, Math.PI * 2);
+  g.fill();
+
+  const sheen2 = g.createRadialGradient(16, 12, 1, 16, 12, 14);
+  sheen2.addColorStop(0.0, 'rgba(255, 220, 220, 0.32)');
+  sheen2.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  g.fillStyle = sheen2;
+  g.beginPath();
+  g.ellipse(16, 12, 13, 7, 0.3, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -216,16 +274,23 @@ export class CombatSystem {
     const y = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(x, z));
     const grp = new THREE.Group();
 
-    // Photorealistic Warrior Sprite (crisp, upright, faces camera with dynamic melee lunge & hit-flash)
-    const mat = new THREE.SpriteMaterial({
+    // v11.2: 3D Articulated Warrior Rig (real 3D pitch lean, roll stride, wind-up crouch, cleave lunge & death collapse!)
+    const mat = new THREE.MeshStandardMaterial({
       map: tex,
       transparent: true,
-      alphaTest: 0.15,
+      alphaTest: 0.22,
+      side: THREE.DoubleSide,
+      roughness: 0.52,
+      metalness: 0.18,
       color: 0xffffff,
     });
-    const sprite = new THREE.Sprite(mat);
+    const sprite = new THREE.Group();
+    sprite.position.y = 0.0;
+    const bodyCard = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), mat);
+    bodyCard.position.y = 0.5;
+    bodyCard.castShadow = true;
+    sprite.add(bodyCard);
     sprite.scale.set(2.35, 3.15, 1);
-    sprite.position.y = 1.56;
     grp.add(sprite);
 
     // Grounded shadow disc
@@ -363,11 +428,17 @@ export class CombatSystem {
       const gy = Math.max(WATER_LEVEL + 0.06, getTerrainHeight(origin.x, origin.z)) + 0.07;
       const pool = new THREE.Mesh(
         this.decalGeo,
-        new THREE.MeshBasicMaterial({
+        new THREE.MeshPhysicalMaterial({
           map: this.bloodTex,
           transparent: true,
-          opacity: 0.92,
+          opacity: 0.96,
+          roughness: 0.07,
+          metalness: 0.14,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
           depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
         })
       );
       const sz = 1.6 + Math.random() * 1.8;
@@ -664,8 +735,8 @@ export class CombatSystem {
     for (const en of this.enemies) {
       if (!en.alive) {
         en.deathTimer -= dt;
-        en.sprite.scale.y = Math.max(0.55, en.sprite.scale.y - dt * 5.2);
-        en.sprite.position.y = Math.max(0.32, en.sprite.position.y - dt * 2.8);
+        en.sprite.rotation.x = Math.max(-Math.PI * 0.48, en.sprite.rotation.x - dt * 4.8);
+        en.sprite.position.y = Math.max(0.08, en.sprite.position.y - dt * 1.4);
         if (en.burnTimer && en.burnTimer > 0) {
           en.burnTimer = Math.max(0, en.burnTimer - dt);
           en.mat.color.setHex(0x281410);
@@ -853,7 +924,32 @@ export class CombatSystem {
 
       en.pos.y = Math.max(WATER_LEVEL + 0.2, getTerrainHeight(en.pos.x, en.pos.z));
       en.grp.position.copy(en.pos);
-      en.sprite.position.y = 1.56 + Math.abs(Math.sin(en.stridePhase)) * 0.14;
+      // Smoothly orient warrior body toward camera/player on Y-axis so 3D pitch & roll leans look natural!
+      if (camera) {
+        const faceYaw = Math.atan2(camera.position.x - en.pos.x, camera.position.z - en.pos.z);
+        en.sprite.rotation.y = faceYaw;
+      }
+      // Dynamic 3D combat choreography: forward sprint lean, wind-up rear-back, explosive lunge & stride bob
+      if (en.state === 'WINDUP') {
+        en.sprite.rotation.x = -0.26; // Rear back dramatically before swinging
+        en.sprite.rotation.z = -0.24;
+        en.sprite.position.y = 0.14;
+      } else if (en.state === 'STRIKE') {
+        en.sprite.rotation.x = 0.34;  // Explosive forward cleave lunge!
+        en.sprite.rotation.z = 0.28;
+        en.sprite.position.y = 0.0;
+      } else if (en.state === 'STAGGER') {
+        en.sprite.rotation.x = -0.32; // Recoil knockback!
+        en.sprite.position.y = 0.04;
+      } else if (en.engaged && isOnFoot) {
+        en.sprite.rotation.x = 0.16 + Math.sin(en.stridePhase * 2) * 0.06; // Athletic forward charge lean
+        en.sprite.rotation.z = Math.sin(en.stridePhase) * 0.11;
+        en.sprite.position.y = Math.abs(Math.sin(en.stridePhase)) * 0.24;
+      } else {
+        en.sprite.rotation.x = 0.04 * Math.sin(time * 2 + en.id);
+        en.sprite.rotation.z = Math.sin(en.stridePhase) * 0.05;
+        en.sprite.position.y = Math.abs(Math.sin(en.stridePhase)) * 0.10;
+      }
     }
 
     this.activeBattleTimer = maxRemain;

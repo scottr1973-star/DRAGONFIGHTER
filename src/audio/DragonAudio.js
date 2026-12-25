@@ -170,4 +170,70 @@ export class DragonAudio {
     o.start(t);
     o.stop(t + 0.25);
   }
+
+  playFootstep(inWater = false, sprint = false) {
+    if (!this.ctx || !this.noiseBuffer) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    const t = this.ctx.currentTime;
+    if (inWater) {
+      // Realistic multi-layered water-wading splash: slosh body + sparkling droplet burst + wet boot thump
+      const dur = sprint ? 0.34 : 0.28;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(420 + Math.random() * 140, t);
+      bp.frequency.exponentialRampToValueAtTime(1650 + Math.random() * 450, t + 0.08);
+      bp.frequency.exponentialRampToValueAtTime(520, t + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(sprint ? 0.34 : 0.24, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(bp).connect(g).connect(this.ctx.destination);
+      src.start(t);
+      src.stop(t + dur + 0.02);
+
+      // Crisp high-frequency water spray droplets
+      const sp = this.ctx.createBufferSource();
+      sp.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2400 + Math.random() * 800, t);
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.001, t + 0.02);
+      sg.gain.linearRampToValueAtTime(sprint ? 0.14 : 0.09, t + 0.06);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.9);
+      sp.connect(hp).connect(sg).connect(this.ctx.destination);
+      sp.start(t + 0.015);
+      sp.stop(t + dur);
+
+      // Soft submerged boot plunge resonance
+      const o = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(135, t);
+      o.frequency.exponentialRampToValueAtTime(58, t + 0.11);
+      og.gain.setValueAtTime(0.10, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(og).connect(this.ctx.destination);
+      o.start(t);
+      o.stop(t + 0.13);
+      return;
+    }
+    // Subtle dry grass/stone footstep crunch
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(620 + Math.random() * 220, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(sprint ? 0.09 : 0.06, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    src.connect(lp).connect(g).connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + 0.10);
+  }
 }

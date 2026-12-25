@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import { DragonAudio } from '../audio/DragonAudio.js';
 import { createPhotoGradePass } from '../graphics/photoGradePass.js';
@@ -61,7 +62,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -71,8 +73,9 @@ scene.add(camera);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.30, 0.58, 0.82);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.48, 0.88);
 composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
 photoGradePass.uniforms.uVignette.value = 0.10;
 photoGradePass.uniforms.uContrast.value = 1.08;
@@ -157,181 +160,68 @@ const state = {
 let activeDragonRig = null;
 const walkableRider = actorFactory.createWalkableRider();
 
-// v11.0 FULL-MOTION 3D FIRST-PERSON ARTICULATED ARMORED ARM + FORGED WEAPON + BUCKLER RIG
+// v11.1 PHOTOREALISTIC FULL-MOTION 3D CAMERA-SPACE ARMORED SWORD ARM + SHIELD ARM RIG
+// Combines true photography-grade transparent PNG armor/weapon cutouts with full 3D 3-phase cleave & brace motion!
 function createFirstPersonWeaponRig() {
   const root = new THREE.Group();
   root.visible = false;
 
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd4df, roughness: 0.24, metalness: 0.90 });
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x3a414c, roughness: 0.38, metalness: 0.82 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.26, metalness: 0.88, emissive: 0x3a2404, emissiveIntensity: 0.25 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4b2c1a, roughness: 0.84, metalness: 0.05 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b3e1f, roughness: 0.78, metalness: 0.06 });
-  const jadeMat = new THREE.MeshStandardMaterial({ color: 0x2ec492, roughness: 0.28, metalness: 0.55, emissive: 0x0b402c, emissiveIntensity: 0.35 });
-  const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x181a24, roughness: 0.16, metalness: 0.85 });
+  const loadCutout = (path) => {
+    const tex = texLoader.load(path);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.08,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+  };
 
-  // Soft dedicated rim light on the camera so the forged steel & armor plates gleam naturally
-  const fpLight = new THREE.PointLight(0xfff4e0, 1.4, 3.2, 1.5);
-  fpLight.position.set(0.15, 0.32, -0.18);
-  root.add(fpLight);
-
-  // RIGHT ARM PIVOT (shoulder/elbow origin for explosive 3-phase cleave swing!)
+  // RIGHT ARM PIVOT (strictly IN FRONT OF shield — closer Z + higher renderOrder!)
   const rightArmPivot = new THREE.Group();
-  rightArmPivot.position.set(0.42, -0.38, -0.46);
+  rightArmPivot.position.set(0.38, -0.34, -0.60);
+  rightArmPivot.renderOrder = 30;
   root.add(rightArmPivot);
 
-  // Upper chainmail/cloth sleeve extending back off-camera
-  const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.42, 12), darkSteelMat);
-  upperArm.rotation.x = Math.PI * 0.44;
-  upperArm.position.set(0.06, -0.05, 0.24);
-  rightArmPivot.add(upperArm);
+  const makeWeaponCard = (path, w, h, ox, oy, rotZ = 0, order = 31) => {
+    const mat = loadCutout(path);
+    mat.depthTest = false;
+    mat.depthWrite = false;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(ox, oy, 0);
+    m.rotation.z = rotZ;
+    m.renderOrder = order;
+    return m;
+  };
 
-  // Sculpted steel elbow couter / pauldron accent
-  const elbowGuard = new THREE.Mesh(new THREE.SphereGeometry(0.076, 12, 10), steelMat);
-  elbowGuard.scale.set(1.0, 0.85, 1.15);
-  elbowGuard.position.set(0.03, -0.04, 0.06);
-  rightArmPivot.add(elbowGuard);
+  const swordCard   = makeWeaponCard('./assets/combat/fp_arm_sword_real.png',         0.88, 0.88, 0.04, 0.14, 0.04);
+  const axeCard     = makeWeaponCard('./assets/combat/fp_arm_nordic_axe_real.png',    0.88, 0.88, 0.04, 0.14, 0.04);
+  const guandaoCard = makeWeaponCard('./assets/combat/fp_arm_chinese_blade_real.png', 0.88, 0.88, 0.04, 0.14, 0.04);
+  const macuaCard   = makeWeaponCard('./assets/combat/fp_arm_aztec_club_real.png',    0.88, 0.88, 0.04, 0.14, 0.04);
+  const bowCard     = makeWeaponCard('./assets/combat/wpn_longbow.png',        0.80, 0.80, -0.02, 0.10, 0.02);
+  axeCard.visible = guandaoCard.visible = macuaCard.visible = bowCard.visible = false;
+  rightArmPivot.add(swordCard, axeCard, guandaoCard, macuaCard, bowCard);
 
-  // Forged steel vambrace (forearm armor) with gold wrist trim
-  const vambrace = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.066, 0.32, 12), steelMat);
-  vambrace.rotation.x = Math.PI * 0.48;
-  vambrace.position.set(0.0, 0.0, -0.10);
-  rightArmPivot.add(vambrace);
-
-  const wristTrim = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.011, 8, 16), goldMat);
-  wristTrim.position.set(0.0, 0.01, -0.23);
-  rightArmPivot.add(wristTrim);
-
-  // Articulated armored gauntlet & fingers gripping weapon hilt
-  const gauntlet = new THREE.Group();
-  gauntlet.position.set(0.0, 0.02, -0.29);
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.088, 0.115), darkSteelMat);
-  const knucklePlate = new THREE.Mesh(new THREE.BoxGeometry(0.102, 0.032, 0.065), steelMat);
-  knucklePlate.position.set(0, 0.045, -0.02);
-  const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.075), steelMat);
-  thumb.position.set(-0.055, 0.015, -0.015);
-  thumb.rotation.y = 0.45;
-  gauntlet.add(palm, knucklePlate, thumb);
-  rightArmPivot.add(gauntlet);
-
-  // WEAPON MOUNT inside the gauntlet grip
-  const weaponHolder = new THREE.Group();
-  weaponHolder.position.set(0, 0.02, -0.02);
-  gauntlet.add(weaponHolder);
-
-  // 1. European Royal Steel Broadsword
-  const swordGrp = new THREE.Group();
-  const sGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 10), leatherMat);
-  const sPommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), goldMat);
-  sPommel.position.y = -0.14;
-  const sGuard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.032, 0.045), goldMat);
-  sGuard.position.y = 0.13;
-  const sBlade = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.88, 0.016), steelMat);
-  sBlade.position.y = 0.58;
-  const sFuller = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.66, 0.020), darkSteelMat);
-  sFuller.position.y = 0.52;
-  const sTip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.16, 4), steelMat);
-  sTip.rotation.y = Math.PI / 4;
-  sTip.scale.set(1.0, 1.0, 0.35);
-  sTip.position.y = 1.10;
-  swordGrp.add(sGrip, sPommel, sGuard, sBlade, sFuller, sTip);
-  swordGrp.rotation.x = -0.35;
-  weaponHolder.add(swordGrp);
-
-  // 2. Nordic Runic Battleaxe
-  const axeGrp = new THREE.Group();
-  const aShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.96, 10), woodMat);
-  aShaft.position.y = 0.36;
-  const aHeadL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.024), steelMat);
-  aHeadL.position.set(-0.12, 0.72, 0);
-  aHeadL.rotation.z = 0.18;
-  const aHeadR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, 0.024), steelMat);
-  aHeadR.position.set(0.10, 0.72, 0);
-  aHeadR.rotation.z = -0.18;
-  const aCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.14, 10), goldMat);
-  aCollar.position.y = 0.72;
-  axeGrp.add(aShaft, aHeadL, aHeadR, aCollar);
-  axeGrp.rotation.x = -0.32;
-  axeGrp.visible = false;
-  weaponHolder.add(axeGrp);
-
-  // 3. Chinese Imperial Jade Guandao
-  const guandaoGrp = new THREE.Group();
-  const gShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 1.05, 10), goldMat);
-  gShaft.position.y = 0.38;
-  const gBlade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.54, 0.018), jadeMat);
-  gBlade.position.set(0.03, 0.95, 0);
-  gBlade.rotation.z = -0.12;
-  guandaoGrp.add(gShaft, gBlade);
-  guandaoGrp.rotation.x = -0.30;
-  guandaoGrp.visible = false;
-  weaponHolder.add(guandaoGrp);
-
-  // 4. Aztec Obsidian Macuahuitl
-  const macuaGrp = new THREE.Group();
-  const mCore = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.88, 0.028), woodMat);
-  mCore.position.y = 0.44;
-  macuaGrp.add(mCore);
-  for (let t = 0; t < 5; t++) {
-    const tL = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.09, 0.016), obsidianMat);
-    tL.position.set(-0.062, 0.24 + t * 0.14, 0);
-    const tR = tL.clone();
-    tR.position.x = 0.062;
-    macuaGrp.add(tL, tR);
-  }
-  macuaGrp.rotation.x = -0.35;
-  macuaGrp.visible = false;
-  weaponHolder.add(macuaGrp);
-
-  // 5. 3D Recurve Warbow + Nocked Arrow
-  const bowGrp = new THREE.Group();
-  const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.022, 8, 20, Math.PI * 0.92), woodMat);
-  bowArc.rotation.z = -Math.PI * 0.46;
-  bowArc.position.set(-0.12, 0.14, -0.12);
-  const bowStr = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.84, 6), steelMat);
-  bowStr.position.set(-0.12, 0.14, 0.02);
-  const nockedArrow = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.68, 8), goldMat);
-  nockedArrow.rotation.x = Math.PI / 2;
-  nockedArrow.position.set(-0.12, 0.14, -0.22);
-  bowGrp.add(bowArc, bowStr, nockedArrow);
-  bowGrp.visible = false;
-  weaponHolder.add(bowGrp);
-
-  // LEFT ARM + HERALDIC STEEL BUCKLER SHIELD
+  // LEFT ARM + PHOTOREALISTIC INTERIOR/BACK OF HEATER SHIELD (behind sword during strikes!)
   const leftArmPivot = new THREE.Group();
-  leftArmPivot.position.set(-0.46, -0.44, -0.52);
-  const lVambrace = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.062, 0.30, 12), darkSteelMat);
-  lVambrace.rotation.x = Math.PI * 0.48;
-  lVambrace.position.set(0, 0, -0.06);
-  const buckler = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.028, 16), steelMat);
-  buckler.rotation.x = Math.PI * 0.5;
-  buckler.rotation.z = 0.25;
-  buckler.position.set(0.06, 0.05, -0.22);
-  const bucklerBoss = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), goldMat);
-  bucklerBoss.position.set(0.06, 0.05, -0.24);
-  leftArmPivot.add(lVambrace, buckler, bucklerBoss);
+  leftArmPivot.position.set(-0.46, -0.36, -0.80);
+  leftArmPivot.renderOrder = 18;
+  const shieldCard = makeWeaponCard('./assets/combat/fp_arm_shield_real.png', 0.82, 0.82, -0.02, 0.10, -0.06, 19);
+  leftArmPivot.add(shieldCard);
   root.add(leftArmPivot);
-
-  // 3D GLOWING CRESCENT STEEL SLASH TRAIL
-  const slashArc = new THREE.Mesh(
-    new THREE.RingGeometry(0.32, 0.56, 24, 1, -0.4, Math.PI * 0.85),
-    new THREE.MeshBasicMaterial({
-      color: 0xe8f6ff, transparent: true, opacity: 0.0, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    })
-  );
-  slashArc.position.set(0.02, -0.04, -0.82);
-  slashArc.rotation.z = 0.55;
-  root.add(slashArc);
 
   camera.add(root);
   return {
-    root, rightArmPivot, leftArmPivot, slashArc,
-    weapons: { european: swordGrp, nordic: axeGrp, chinese: guandaoGrp, aztec: macuaGrp, bow: bowGrp },
+    root, rightArmPivot, leftArmPivot,
+    weapons: { european: swordCard, nordic: axeCard, chinese: guandaoCard, aztec: macuaCard, bow: bowCard },
     setWeapon(realmId, isBow) {
       Object.values(this.weapons).forEach((w) => { w.visible = false; });
       if (isBow) this.weapons.bow.visible = true;
       else (this.weapons[realmId] || this.weapons.european).visible = true;
+      leftArmPivot.visible = !isBow;
     },
   };
 }
@@ -1089,6 +979,39 @@ window.addEventListener('resize', () => {
 
 // --- MAIN 60FPS OPEN WORLD LOOP ---
 let lastTime = performance.now();
+const waterRipples = [];
+const _rippleGeo = new THREE.RingGeometry(0.32, 0.54, 24);
+_rippleGeo.rotateX(-Math.PI / 2);
+function spawnWaterRipple(x, z, scaleBoost = 1.0) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xdff4ff,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(_rippleGeo, mat);
+  mesh.position.set(x, WATER_LEVEL + 0.12, z);
+  scene.add(mesh);
+  waterRipples.push({ mesh, mat, age: 0, maxAge: 1.05, scaleBoost });
+}
+function updateWaterRipples(dt) {
+  for (let i = waterRipples.length - 1; i >= 0; i--) {
+    const r = waterRipples[i];
+    r.age += dt;
+    const p = r.age / r.maxAge;
+    if (p >= 1) {
+      scene.remove(r.mesh);
+      r.mat.dispose();
+      waterRipples.splice(i, 1);
+    } else {
+      const s = (0.7 + p * 3.8) * r.scaleBoost;
+      r.mesh.scale.set(s, 1, s);
+      r.mat.opacity = 0.68 * (1 - p) * (1 - p);
+    }
+  }
+}
+
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -1167,6 +1090,7 @@ function animate(now) {
 
       state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
       state.dragonPos.z = THREE.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
+      world.resolveGroundCollision(state.dragonPos, 3.2, true);
       const groundY = Math.max(WATER_LEVEL + 1.0, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
       if (state.dragonPos.y < groundY + 1.6) {
         state.dragonPos.y = groundY + 1.4;
@@ -1248,12 +1172,24 @@ function animate(now) {
       if (len > 0.08) {
         state.riderYaw = Math.atan2(-vx, -vz);
         state.riderWalkPhase += dt * (boost ? 13 : 8.5);
+        if (state.riderGrounded) {
+          state._footstepCd = (state._footstepCd || 0) - dt;
+          if (state._footstepCd <= 0) {
+            const rawGroundY = getTerrainHeight(state.riderPos.x, state.riderPos.z);
+            const inWater = rawGroundY <= WATER_LEVEL + 0.95;
+            audio.playFootstep(inWater, boost);
+            if (inWater) spawnWaterRipple(state.riderPos.x, state.riderPos.z, boost ? 1.35 : 1.0);
+            state._footstepCd = boost ? 0.27 : 0.41;
+          }
+        }
+      } else {
+        state._footstepCd = 0.08;
       }
       const swing = len > 0.08 ? Math.sin(state.riderWalkPhase) * 0.62 : 0;
       walkableRider.legL.rotation.x = swing;
       walkableRider.legR.rotation.x = -swing;
       walkableRider.armL.rotation.x = -swing * 0.7;
-      walkableRider.armR.rotation.x = swing * 0.7;
+      walkableRider.armR.rotation.x = combat.swingAnim > 0 ? (-1.9 * Math.sin(combat.swingAnim * Math.PI)) : (swing * 0.7);
       walkableRider.cloak.rotation.x = 0.14 + (len > 0.08 ? (boost ? 0.45 : 0.25) : 0) + Math.sin(time * 4) * 0.04;
       walkableRider.root.position.copy(state.riderPos);
       walkableRider.root.rotation.y = state.riderYaw + Math.PI;
@@ -1283,7 +1219,6 @@ function animate(now) {
           ry = -0.45 + 1.38 * e;
           rz = -0.58 + 1.65 * e;
           slashOpacity = Math.sin(t * Math.PI) * 0.85;
-          fpWeaponRig.slashArc.rotation.z = 0.95 - e * 1.35;
         } else if (s > 0) {
           // Phase 3: Weighty Follow-Through & Spring Recovery to Guard Stance
           const t = s / 0.34;
@@ -1292,15 +1227,14 @@ function animate(now) {
           rx = -1.20 * e; ry = 0.93 * e; rz = 1.07 * e;
         }
 
-        fpWeaponRig.rightArmPivot.position.set(0.42 + walkBobX + px, -0.38 - walkBobY + py, -0.46 + pz);
-        fpWeaponRig.rightArmPivot.rotation.set(rx, ry, rz);
+        fpWeaponRig.rightArmPivot.position.set(0.38 + walkBobX + px * 0.85, -0.34 - walkBobY + py * 0.78, -0.72 + pz * 0.35);
+        fpWeaponRig.rightArmPivot.rotation.set(rx * 0.25, ry * 0.35, rz * 0.65);
 
-        // Left armored buckler braces forward during strike!
+        // Left photorealistic armored shield braces inward during cleave!
         const brace = s > 0 ? Math.sin(s * Math.PI) : 0;
-        fpWeaponRig.leftArmPivot.position.set(-0.46 - walkBobX * 0.7 + brace * 0.12, -0.44 - walkBobY * 0.7 + brace * 0.08, -0.52 - brace * 0.12);
-        fpWeaponRig.leftArmPivot.rotation.set(brace * 0.25, brace * 0.32, -brace * 0.18);
+        fpWeaponRig.leftArmPivot.position.set(-0.46 - walkBobX * 0.7 + brace * 0.14, -0.36 - walkBobY * 0.7 + brace * 0.09, -0.74 + brace * 0.06);
+        fpWeaponRig.leftArmPivot.rotation.set(brace * 0.08, brace * 0.18, -brace * 0.16);
 
-        fpWeaponRig.slashArc.material.opacity = slashOpacity;
       }
 
       // Repeat melee/bow attack if holding touch strike button
@@ -1485,6 +1419,12 @@ function animate(now) {
     fireballVfx.update(dt, time, true);
     explosions.update(dt);
     world.update(dt, time, activePos);
+    updateWaterRipples(dt);
+    const cloudMistEl = document.getElementById('cloudMistOverlay');
+    if (cloudMistEl && world.getCloudDensityAt) {
+      const cd = world.getCloudDensityAt(camera.position);
+      cloudMistEl.style.opacity = (cd * 0.72).toFixed(3);
+    }
     wildManager.update(
       dt, time, activePos,
       (dmg, hitPos) => {
@@ -1537,3 +1477,5 @@ function animate(now) {
 }
 
 requestAnimationFrame(animate);
+
+window.__DF_TEST__ = { state, camera, world, combat, toggleDismountOrMount, triggerOnFootAttack, toggleCameraView, enterWorld: () => document.getElementById('btnEnterWorld')?.click() };

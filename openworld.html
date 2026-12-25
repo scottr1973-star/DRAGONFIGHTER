@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER v11.0 — Realm-Pure Open World &amp; Combat</title>
+  <title>DRAGON FIGHTER v11.1 — Realm-Pure Open World &amp; Combat</title>
   <meta name="theme-color" content="#0b1116" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-  <link rel="stylesheet" href="./src/openworld/openworld.css?v=11.0" />
+  <link rel="stylesheet" href="./src/openworld/openworld.css?v=11.1" />
   <script type="importmap">
   {
     "imports": {
@@ -24,6 +24,9 @@
 <body oncontextmenu="return false;">
 <div id="host">
   <canvas id="game"></canvas>
+
+  <!-- CLOUD FLY-THROUGH IMMERSION MIST VEIL -->
+  <div id="cloudMistOverlay" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity 0.12s linear;background:radial-gradient(circle at 50% 45%, rgba(242,248,255,0.42) 0%, rgba(226,238,250,0.86) 65%, rgba(212,228,244,0.96) 100%);"></div>
 
   <!-- GRUESOME CLOSE-UP BLOOD HIT VIGNETTE & ON-FOOT CROSSHAIR -->
   <div id="bloodFlash" aria-hidden="true"></div>
@@ -151,7 +154,7 @@
         <img src="./assets/dragon_fighter_splash.jpg" alt="Dragon Fighter 2026 Open World" />
         <div class="splash-play-badge">▶ CLICK TO MOUNT DRAGON</div>
       </div>
-      <div class="welcome-kicker">DRAGON FIGHTER v11.0 • REALM-PURE OPEN WORLD &amp; COMBAT PWA</div>
+      <div class="welcome-kicker">DRAGON FIGHTER v11.1 • REALM-PURE OPEN WORLD &amp; COMBAT PWA</div>
       <h1>SKIES OF VALDORIA</h1>
       <p class="welcome-sub">
         Expanded 4.6km wild mountain &amp; skyscape frontier, solid 3rd-person dragons, full-motion 3D armored first-person weapon combat, volumetric spreading forest fires, exploding burning buildings, and breachable castle walls.
@@ -168,6 +171,6 @@
   </div>
 </div>
 
-<script type="module" src="./src/openworld/openworldMain.js?v=11.0"></script>
+<script type="module" src="./src/openworld/openworldMain.js?v=11.1"></script>
 </body>
 </html>

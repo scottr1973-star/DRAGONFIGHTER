@@ -260,42 +260,108 @@ export class DragonActorFactory {
   }
 
   createWalkableRider() {
+    // v11.2 Sculpted 3D Medieval Dragon-Knight (full plate cuirass, pauldrons, visor helm, flowing cloak, 3D Longsword & Heater Shield!)
     const root = new THREE.Group();
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x45505e, roughness: 0.30, metalness: 0.82 });
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4d3222, roughness: 0.78 });
-    const cloakMat = new THREE.MeshStandardMaterial({ color: 0x991e16, roughness: 0.72, side: THREE.DoubleSide });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b898, roughness: 0.65 });
+    const steelMat   = new THREE.MeshStandardMaterial({ color: 0x6f7b8a, roughness: 0.28, metalness: 0.86 });
+    const darkSteel  = new THREE.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.38, metalness: 0.78 });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.80, metalness: 0.08 });
+    const cloakMat   = new THREE.MeshStandardMaterial({ color: 0x8c1814, roughness: 0.74, side: THREE.DoubleSide });
+    const oakMat     = new THREE.MeshStandardMaterial({ color: 0x5c3c22, roughness: 0.78, metalness: 0.05 });
+    const bladeMat   = new THREE.MeshStandardMaterial({ color: 0xdbe5f0, roughness: 0.18, metalness: 0.94 });
 
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.78, 14), armorMat);
-    torso.position.y = 1.24;
-    torso.castShadow = true;
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 14), this.matGold);
-    belt.position.y = 0.90;
+    // Sculpted V-tapered plate cuirass + gorget + waist faulds
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.21, 0.56, 12), steelMat);
+    chest.scale.set(1.12, 1.0, 0.76);
+    chest.position.y = 1.34; chest.castShadow = true;
+    const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.28, 12), darkSteel);
+    abdomen.scale.set(1.05, 1.0, 0.78);
+    abdomen.position.y = 0.98;
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.10, 12), leatherMat);
+    belt.scale.set(1.06, 1.0, 0.82); belt.position.y = 0.90;
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.06), this.matGold);
+    buckle.position.set(0, 0.90, -0.21);
+    const gorget = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.14, 12), steelMat);
+    gorget.position.y = 1.64;
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), skinMat);
-    head.position.y = 1.82;
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
-    helm.position.y = 1.85;
+    // Armored Shoulder Pauldrons
+    const pauldronGeo = new THREE.SphereGeometry(0.17, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65);
+    const pauldronL = new THREE.Mesh(pauldronGeo, steelMat);
+    pauldronL.position.set(-0.36, 1.56, 0); pauldronL.rotation.z = 0.42;
+    const pauldronR = new THREE.Mesh(pauldronGeo, steelMat);
+    pauldronR.position.set( 0.36, 1.56, 0); pauldronR.rotation.z = -0.42;
 
-    const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.15), cloakMat);
-    cloak.position.set(0, 1.08, 0.28);
-    cloak.rotation.x = 0.14;
+    // Sculpted Greathelm with Visor Slit & Crimson Crest Plume
+    const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.32, 14), steelMat);
+    helm.scale.set(0.95, 1.0, 1.08); helm.position.y = 1.84; helm.castShadow = true;
+    const helmCrown = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), steelMat);
+    helmCrown.position.y = 1.98;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.05), darkSteel);
+    visor.position.set(0, 1.85, -0.17);
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 8), cloakMat);
+    plume.position.set(0, 2.08, 0.12); plume.rotation.x = 0.85;
 
-    const legGeo = new THREE.CylinderGeometry(0.11, 0.095, 0.86, 10);
-    const armGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.68, 10);
+    // Flowing Royal Crimson Mantle / Cloak
+    const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.24, 2, 3), cloakMat);
+    cloak.position.set(0, 1.04, 0.24);
+    cloak.rotation.x = 0.16;
 
-    const legL = new THREE.Group(); legL.position.set(-0.14, 0.86, 0);
-    const legLM = new THREE.Mesh(legGeo, leatherMat); legLM.position.y = -0.43; legL.add(legLM);
-    const legR = new THREE.Group(); legR.position.set( 0.14, 0.86, 0);
-    const legRM = new THREE.Mesh(legGeo, leatherMat); legRM.position.y = -0.43; legR.add(legRM);
+    // Armored Legs with Knee Cops & Leather Boots
+    const makeLeg = (sx) => {
+      const g = new THREE.Group(); g.position.set(sx * 0.14, 0.88, 0);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.42, 10), darkSteel);
+      thigh.position.y = -0.21;
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), steelMat);
+      knee.position.set(0, -0.43, -0.02);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.075, 0.38, 10), steelMat);
+      shin.position.y = -0.64;
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.24), leatherMat);
+      boot.position.set(0, -0.82, -0.05);
+      g.add(thigh, knee, shin, boot);
+      return g;
+    };
+    const legL = makeLeg(-1);
+    const legR = makeLeg(1);
 
-    const armL = new THREE.Group(); armL.position.set(-0.34, 1.54, 0);
-    const armLM = new THREE.Mesh(armGeo, armorMat); armLM.position.y = -0.32; armL.add(armLM);
-    const armR = new THREE.Group(); armR.position.set( 0.34, 1.54, 0);
-    const armRM = new THREE.Mesh(armGeo, armorMat); armRM.position.y = -0.32; armR.add(armRM);
+    // Left Arm + 3D Riveted Steel & Oak Heater Shield
+    const armL = new THREE.Group(); armL.position.set(-0.36, 1.52, 0);
+    const upperL = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.34, 10), darkSteel);
+    upperL.position.y = -0.17;
+    const foreL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.34, 10), steelMat);
+    foreL.position.set(0, -0.46, -0.08); foreL.rotation.x = 0.35;
+    const shieldGrp = new THREE.Group();
+    shieldGrp.position.set(-0.12, -0.46, -0.18);
+    shieldGrp.rotation.y = 0.45;
+    const shieldFace = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.74, 0.06), oakMat);
+    const shieldRim  = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.78, 0.04), steelMat);
+    shieldRim.position.z = 0.005;
+    const shieldBoss = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 8), this.matGold);
+    shieldBoss.scale.set(1, 1, 0.45); shieldBoss.position.z = -0.04;
+    shieldGrp.add(shieldRim, shieldFace, shieldBoss);
+    armL.add(upperL, foreL, shieldGrp);
 
-    root.add(torso, belt, head, helm, cloak, legL, legR, armL, armR);
-    return { root, legL, legR, armL, armR, cloak };
+    // Right Arm + 3D Forged Steel Royal Longsword!
+    const armR = new THREE.Group(); armR.position.set(0.36, 1.52, 0);
+    const upperR = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.34, 10), darkSteel);
+    upperR.position.y = -0.17;
+    const foreR = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.34, 10), steelMat);
+    foreR.position.set(0, -0.46, -0.08); foreR.rotation.x = 0.45;
+    const swordGrp = new THREE.Group();
+    swordGrp.position.set(0.02, -0.56, -0.22);
+    swordGrp.rotation.x = -1.15;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), leatherMat);
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), this.matGold);
+    pommel.position.y = -0.14;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.045, 0.05), this.matGold);
+    guard.position.y = 0.12;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.18, 0.022), bladeMat);
+    blade.position.y = 0.72;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.20, 4), bladeMat);
+    tip.position.y = 1.40; tip.rotation.y = Math.PI / 4;
+    swordGrp.add(hilt, pommel, guard, blade, tip);
+    armR.add(upperR, foreR, swordGrp);
+
+    root.add(chest, abdomen, belt, buckle, gorget, pauldronL, pauldronR, helm, helmCrown, visor, plume, cloak, legL, legR, armL, armR);
+    return { root, legL, legR, armL, armR, cloak, swordGrp };
   }
 }
 

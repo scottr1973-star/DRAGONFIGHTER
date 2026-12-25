@@ -363,6 +363,7 @@ export class OpenWorldBuilder {
     this.matGrassDetail = this._loadTex('./assets/textures/tex_highland_valley_albedo.jpg', 48, 48);
     this.matGrassNormal = this._loadTex('./assets/textures/tex_highland_valley_normal.jpg', 48, 48, false);
     this.softCloudTex = makeSoftCloudTex();
+    this.realCloudTex = this._loadSpriteTex('./assets/textures/cloud_cumulus_real.png');
     this.realisticFlameTex = makeRealisticFlameTex();
     this.realisticSmokeTex = makeRealisticSmokeTex();
     this.shockwaves = [];
@@ -571,7 +572,7 @@ export class OpenWorldBuilder {
     this._buildThemePureArchitecture(realm.id, def, mySeq);
     this._buildDestructibleCastleWalls(realm.id, def);
     this._buildRealmBorderPortals(def.portals);
-    this._buildForestsAndBoulders(def.treeTex, def.landmarks);
+    this._buildForestsAndBoulders(def.treeTex, def.landmarks, realm.id);
     this._buildRelicsAndSkyRings();
 
     return def;
@@ -601,8 +602,18 @@ export class OpenWorldBuilder {
       const hz = getTerrainHeight(x, z + 4);
       const slope = Math.hypot(hx - y, hz - y) / 4;
 
-      if (y < WATER_LEVEL + 3.2) {
-        tmpC.copy(cSand);
+      if (y < WATER_LEVEL + 5.2) {
+        const wetPebble = new THREE.Color(0x52483c);
+        const gravelSand = cSand.clone().lerp(new THREE.Color(0xcab68f), 0.35);
+        if (y < WATER_LEVEL + 0.35) {
+          tmpC.copy(wetPebble);
+        } else if (y < WATER_LEVEL + 2.35) {
+          const tShore = (y - (WATER_LEVEL + 0.35)) / 2.0;
+          tmpC.copy(wetPebble).lerp(gravelSand, tShore);
+        } else {
+          const tGrass = (y - (WATER_LEVEL + 2.35)) / 2.85;
+          tmpC.copy(gravelSand).lerp(cGrass, tGrass);
+        }
       } else if (y > 60) {
         const snowT = Math.min(1, Math.max(0, (y - 54) / 22));
         tmpC.copy(cCliff).lerp(cPeak, snowT * (slope < 0.72 ? 1 : 0.45));
@@ -620,14 +631,87 @@ export class OpenWorldBuilder {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
+    // v11.2: 4-Texture Triplanar Slope & Elevation Splat Shader (Granite Cliffs + Alpine Snow + Wet Pebble Shore + Meadow Grass)
+    // Pure bare stratified granite & basalt cliff rock (zero leafy moss speckles up close!)
+    const cliffTex = this._loadTex('./assets/textures/tex_volcanic_cliff_albedo.jpg', 1, 1, true);
+    const cliffRock2 = this._loadTex('./assets/textures/tex_fortress_stone_albedo.jpg', 1, 1, true);
+    const snowTex  = this._loadTex('./assets/textures/tex_frost_glacier_albedo.jpg', 1, 1, true);
+    const shoreTex = this._loadTex('./assets/textures/tex_fortress_stone_albedo.jpg', 1, 1, true);
+    const grassTex = this._loadTex('./assets/textures/tex_highland_valley_albedo.jpg', 1, 1, true);
+    for (const tx of [cliffTex, cliffRock2, snowTex, shoreTex, grassTex]) {
+      tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    }
+
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      map: this.matGrassDetail,
       normalMap: this.matGrassNormal,
-      normalScale: new THREE.Vector2(1.18, 1.18),
-      roughness: 0.82,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.86,
       metalness: 0.02,
     });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uGrassTex = { value: grassTex };
+      shader.uniforms.uCliffTex = { value: cliffTex };
+      shader.uniforms.uRock2Tex = { value: cliffRock2 };
+      shader.uniforms.uSnowTex  = { value: snowTex };
+      shader.uniforms.uShoreTex = { value: shoreTex };
+      shader.uniforms.uWaterY   = { value: WATER_LEVEL };
+
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vTriWorldPos;
+          varying vec3 vTriWorldNorm;`)
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+          vTriWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vTriWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`);
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform sampler2D uGrassTex;
+          uniform sampler2D uCliffTex;
+          uniform sampler2D uRock2Tex;
+          uniform sampler2D uSnowTex;
+          uniform sampler2D uShoreTex;
+          uniform float uWaterY;
+          varying vec3 vTriWorldPos;
+          varying vec3 vTriWorldNorm;
+
+          vec3 triSample(sampler2D tex, vec3 p, vec3 n, float scale) {
+            vec3 w = pow(abs(n), vec3(4.0));
+            w /= max(w.x + w.y + w.z, 0.0001);
+            vec3 cx = texture2D(tex, p.zy * scale).rgb;
+            vec3 cy = texture2D(tex, p.xz * scale).rgb;
+            vec3 cz = texture2D(tex, p.xy * scale).rgb;
+            return cx * w.x + cy * w.y + cz * w.z;
+          }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 wn = normalize(vTriWorldNorm);
+          float flatness = clamp(wn.y, 0.0, 1.0);
+          float cliffMask = smoothstep(0.84, 0.56, flatness);
+          float highRockMask = smoothstep(28.0, 56.0, vTriWorldPos.y) * smoothstep(0.92, 0.68, flatness);
+          float rockWeight = clamp(max(cliffMask, highRockMask), 0.0, 1.0);
+          float snowWeight = smoothstep(54.0, 74.0, vTriWorldPos.y) * smoothstep(0.45, 0.78, flatness);
+          float shoreWeight = 1.0 - smoothstep(uWaterY + 0.5, uWaterY + 4.4, vTriWorldPos.y);
+
+          // Anti-tiling macro variation
+          float macro = 0.88 + 0.24 * sin(vTriWorldPos.x * 0.011) * cos(vTriWorldPos.z * 0.013);
+
+          vec3 grassCol = texture2D(uGrassTex, vTriWorldPos.xz * 0.032).rgb * macro;
+          vec3 cliffA   = triSample(uCliffTex, vTriWorldPos, wn, 0.028);
+          vec3 cliffB   = triSample(uRock2Tex, vTriWorldPos, wn, 0.014);
+          float strata  = 0.82 + 0.24 * sin(vTriWorldPos.y * 0.34 + sin(vTriWorldPos.x * 0.03) * 2.5);
+          vec3 cliffCol = mix(cliffA, cliffB, 0.38) * vec3(0.86, 0.88, 0.92) * strata;
+          vec3 snowCol  = triSample(uSnowTex, vTriWorldPos, wn, 0.025) * 1.15;
+          vec3 shoreCol = texture2D(uShoreTex, vTriWorldPos.xz * 0.075).rgb * vec3(0.76, 0.72, 0.65);
+
+          // Blend: Grass -> Wet Pebble Shore -> Stratified Triplanar Mountain Rock -> Alpine Snow Peak
+          vec3 splat = mix(grassCol, shoreCol, shoreWeight);
+          splat = mix(splat, cliffCol, rockWeight);
+          splat = mix(splat, snowCol, snowWeight);
+
+          // Harmonize with realm vertex palette without muddying rock detail
+          diffuseColor.rgb = mix(diffuseColor.rgb * splat * 1.55, splat * 1.05, max(rockWeight * 0.78, snowWeight * 0.65));`);
+    };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     this.realmGroup.add(mesh);
@@ -725,9 +809,11 @@ export class OpenWorldBuilder {
           col += uSunColor * (pow(max(dot(N, H), 0.0), 42.0) * 0.45 + pow(max(dot(N, H), 0.0), 260.0) * 2.4);
 
           float foamNoise = noise2(wp * 0.22 + vec2(uTime * 0.55, -uTime * 0.45));
-          float shoreFoam = smoothstep(0.80, 1.02, shoreFactor + (foamNoise - 0.5) * 0.22);
-          float crestFoam = smoothstep(0.76, 0.90, hC) * 0.14;
-          col = mix(col, vec3(0.95, 0.98, 1.0), clamp(shoreFoam * 0.65 + crestFoam, 0.0, 0.78));
+          float shoreBand = smoothstep(0.82, 0.98, shoreFactor) * (1.0 - smoothstep(0.98, 1.12, shoreFactor));
+          float shoreFoam = shoreBand * smoothstep(0.38, 0.75, foamNoise);
+          float crestFoam = smoothstep(0.82, 0.94, hC) * 0.09;
+          col = mix(col, vec3(0.86, 0.93, 0.98), clamp(shoreFoam * 0.48 + crestFoam, 0.0, 0.55));
+          col = clamp(col * 0.78, 0.0, 1.15);
 
           float dist = length(cameraPosition - vWorldPos);
           float fogF = 1.0 - exp(-pow(dist * 0.00024, 2.0));
@@ -755,74 +841,166 @@ export class OpenWorldBuilder {
         return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
       }
       void main() {
-        float s1 = noise(vec2(vUv.x * 10.0, vUv.y * 5.0 + uTime * 3.4));
-        float s2 = noise(vec2(vUv.x * 22.0, vUv.y * 9.0 + uTime * 5.2));
-        float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-        float mist = smoothstep(0.0, 0.25, vUv.y);
-        float foam = clamp(s1 * 0.65 + s2 * 0.55, 0.0, 1.0);
-        vec3 col = mix(vec3(0.55, 0.84, 0.96), vec3(0.96, 0.99, 1.0), smoothstep(0.32, 0.78, foam));
-        gl_FragColor = vec4(col, edge * (0.55 + 0.40 * foam) * (0.65 + 0.35 * mist));
+        float s1 = noise(vec2(vUv.x * 11.0, vUv.y * 5.5 + uTime * 3.6));
+        float s2 = noise(vec2(vUv.x * 24.0, vUv.y * 10.0 + uTime * 5.6));
+        float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+        float topFade = smoothstep(1.0, 0.90, vUv.y);
+        float mist = smoothstep(0.0, 0.22, vUv.y);
+        float foam = clamp(s1 * 0.62 + s2 * 0.58, 0.0, 1.0);
+        vec3 col = mix(vec3(0.46, 0.78, 0.92), vec3(0.97, 0.99, 1.0), smoothstep(0.28, 0.76, foam));
+        gl_FragColor = vec4(col, edge * topFade * (0.58 + 0.38 * foam) * (0.68 + 0.32 * mist));
       }
     `;
+    // v11.1 GROUNDED CLIFFSIDE WATERFALLS: Each waterfall pours down a massive sculpted mossy PBR rock cliff
+    // anchored deep into the terrain with flanking crag shoulders, upper rock lip, boulders & churning plunge pool!
     const spots = [
-      { x: -18, z: -135, rotY: 0.12, w: 14, h: 32 },
-      { x: 34,  z: -145, rotY: -0.18, w: 11, h: 28 },
+      { x: -18, z: -135, rotY: 0.12, w: 13, h: 30 },
+      { x: 34,  z: -145, rotY: -0.18, w: 10.5, h: 26 },
     ];
+    const poolMat = new THREE.MeshStandardMaterial({
+      color: 0x2ca8b8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.86,
+    });
+    const foamRingMat = new THREE.MeshBasicMaterial({
+      color: 0xeef9ff, transparent: true, opacity: 0.65, depthWrite: false,
+    });
+
     for (const s of spots) {
       const uniforms = { uTime: { value: 0 } };
       this.waterfallUniforms.push(uniforms);
-      const mat = new THREE.ShaderMaterial({
+      const wfMat = new THREE.ShaderMaterial({
         uniforms, vertexShader: wfVert, fragmentShader: wfFrag,
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
       });
+
       const yBase = Math.max(WATER_LEVEL, getTerrainHeight(s.x, s.z));
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h, 4, 8), mat);
-      mesh.position.set(s.x, yBase + s.h * 0.42, s.z);
-      mesh.rotation.y = s.rotY;
-      mesh.rotation.x = 0.24;
-      this.staticGroup.add(mesh);
+      const grp = new THREE.Group();
+      grp.position.set(s.x, yBase, s.z);
+      grp.rotation.y = s.rotY;
+
+      // 1. Sculpted craggy mossy rock cliff face BEHIND the waterfall (anchored deep into terrain, ZERO clipping!)
+      const cliffBack = new THREE.Mesh(new THREE.DodecahedronGeometry(s.w * 1.45, 2), this.matBoulder);
+      cliffBack.scale.set(1.45, (s.h + 14) / (s.w * 2.2), 0.95);
+      cliffBack.position.set(0, s.h * 0.44 - 2.5, -s.w * 1.38);
+      cliffBack.rotation.y = 0.35;
+      cliffBack.castShadow = true;
+      cliffBack.receiveShadow = true;
+      grp.add(cliffBack);
+
+      // Flanking jagged rock cliff shoulders framing both sides of the cascade
+      for (const side of [-1, 1]) {
+        const shoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(s.w * 0.82, 2), this.matBoulder);
+        shoulder.scale.set(0.92, (s.h * 1.05) / (s.w * 1.35), 0.85);
+        shoulder.position.set(side * (s.w * 0.92), s.h * 0.42, -s.w * 0.55);
+        shoulder.rotation.set(side * 0.12, side * 0.7, side * 0.08);
+        shoulder.castShadow = true;
+        shoulder.receiveShadow = true;
+        grp.add(shoulder);
+
+        // Lower mossy boulders around the plunge pool
+        const bld = new THREE.Mesh(new THREE.DodecahedronGeometry(3.4, 1), this.matBoulder);
+        bld.scale.set(1.3, 0.72, 1.1);
+        bld.position.set(side * (s.w * 0.68), 1.2, 4.4);
+        grp.add(bld);
+      }
+
+      // Upper mossy rock crag lip at top of cliff where the river pours over
+      const topLip = new THREE.Mesh(new THREE.DodecahedronGeometry(s.w * 0.72, 1), this.matBoulder);
+      topLip.scale.set(1.6, 0.45, 0.9);
+      topLip.position.set(0, s.h + 0.6, -3.4);
+      grp.add(topLip);
+
+      // 2. Full unobstructed cascading GLSL water curtain pouring down the front face of the cliff
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 0.96, s.h + 2.0, 8, 12), wfMat);
+      mesh.position.set(0, s.h * 0.5, 2.35);
+      mesh.rotation.x = 0.10;
+      grp.add(mesh);
+
+      // 3. Foaming turquoise plunge pool & mist clouds at the base
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(s.w * 0.95, 24), poolMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(0, 0.28, 4.8);
+      grp.add(pool);
+
+      const foam = new THREE.Mesh(new THREE.RingGeometry(s.w * 0.25, s.w * 0.72, 24), foamRingMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(0, 0.34, 4.2);
+      grp.add(foam);
 
       const sprayMat = new THREE.SpriteMaterial({
-        map: this.softCloudTex, color: 0xeef9ff, transparent: true, opacity: 0.55, depthWrite: false,
+        map: this.realCloudTex, color: 0xeef9ff, transparent: true, opacity: 0.48, depthWrite: false,
       });
       for (let m = 0; m < 4; m++) {
         const sp = new THREE.Sprite(sprayMat);
-        sp.position.set(s.x + (m - 1.5) * 4.5, yBase + 3.2 + (m % 2) * 2.2, s.z + 3.5);
-        sp.scale.set(16 + m * 2, 11 + m, 1);
-        this.staticGroup.add(sp);
+        sp.position.set((m - 1.5) * (s.w * 0.28), 2.8 + (m % 2) * 1.8, 4.2 + (m % 2));
+        sp.scale.set(12 + m * 2, 7 + m, 1);
+        grp.add(sp);
       }
+
+      this.staticGroup.add(grp);
     }
   }
 
   _buildClouds() {
-    const cloudMatBright = new THREE.SpriteMaterial({
-      map: this.softCloudTex, color: 0xfffdf8, transparent: true, opacity: 0.58, depthWrite: false, fog: true,
+    // v11.1 REAL PHOTOREALISTIC VOLUMETRIC FLY-THROUGH CUMULUS CLOUDS
+    const cloudMatSun = new THREE.SpriteMaterial({
+      map: this.realCloudTex, color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, fog: true,
     });
-    const cloudMatSoft = new THREE.SpriteMaterial({
-      map: this.softCloudTex, color: 0xdce8f6, transparent: true, opacity: 0.40, depthWrite: false, fog: true,
+    const cloudMatShade = new THREE.SpriteMaterial({
+      map: this.realCloudTex, color: 0xdbe6f2, transparent: true, opacity: 0.78, depthWrite: false, fog: true,
     });
-    this.cloudMats.push(cloudMatBright, cloudMatSoft);
+    const cloudMatWispy = new THREE.SpriteMaterial({
+      map: this.realCloudTex, color: 0xf4f8fc, transparent: true, opacity: 0.54, depthWrite: false, fog: true,
+    });
+    this.cloudMats.push(cloudMatSun, cloudMatShade, cloudMatWispy);
 
-    // v11.0 Multi-Altitude Skyscape Cloud Decks spanning the 4.6km frontier (fly right through them!)
-    for (let i = 0; i < 84; i++) {
+    // 78 Multi-Altitude Real Cumulus Formations (low fly-through banks 68-130m, mid decks 145-235m, high skyscapes 255-350m)
+    for (let i = 0; i < 78; i++) {
       const grp = new THREE.Group();
-      const layer = i % 3; // 0 = low valley mist banks, 1 = sunlit cumulus decks, 2 = high alpine cirrus
-      const puffs = layer === 1 ? 6 : 4 + (i % 2);
+      const layer = i % 3;
+      const puffs = layer === 1 ? 5 : 4;
       for (let p = 0; p < puffs; p++) {
-        const sp = new THREE.Sprite(p % 2 === 0 ? cloudMatBright : cloudMatSoft);
-        const angle = (p / puffs) * Math.PI * 2 + i * 0.5;
-        const rad = p === 0 ? 0 : (layer === 2 ? 42 : 28) + (p % 3) * 22;
-        sp.position.set(Math.cos(angle) * rad, p === 0 ? 9 : (p % 2 === 0 ? 3 : -6), Math.sin(angle) * rad * 0.62);
-        const w = (p === 0 ? 175 : 105 + (p % 3) * 32) * (layer === 2 ? 1.35 : 1.0);
-        sp.scale.set(w, w * (layer === 2 ? 0.28 : 0.44 + (p % 2) * 0.12), 1);
+        const mat = p === 0 ? cloudMatSun : (p % 2 === 0 ? cloudMatShade : cloudMatWispy);
+        const sp = new THREE.Sprite(mat);
+        const angle = (p / puffs) * Math.PI * 2 + i * 0.7;
+        const rad = p === 0 ? 0 : (layer === 2 ? 48 : 34) + (p % 3) * 20;
+        sp.position.set(
+          Math.cos(angle) * rad,
+          p === 0 ? 8 : (p % 2 === 0 ? -4 : 5),
+          Math.sin(angle) * rad * 0.72
+        );
+        const w = (p === 0 ? 185 : 125 + (p % 3) * 28) * (layer === 2 ? 1.3 : 1.0);
+        sp.scale.set(w, w * 0.56, 1);
         grp.add(sp);
       }
-      const altBase = layer === 0 ? 118 : (layer === 1 ? 195 : 295);
-      const altSpan = layer === 0 ? 45 : (layer === 1 ? 75 : 75);
-      grp.position.set((Math.random() - 0.5) * 4300, altBase + Math.random() * altSpan, (Math.random() - 0.5) * 4300);
+      const altBase = layer === 0 ? 68 : (layer === 1 ? 148 : 255);
+      const altSpan = layer === 0 ? 58 : (layer === 1 ? 82 : 88);
+      // Place first 12 low-mid clouds within immediate sightlines of the valley so players can fly right through them!
+      const spread = i < 14 ? 950 : 4200;
+      grp.position.set((Math.random() - 0.5) * spread, altBase + Math.random() * altSpan, (Math.random() - 0.5) * spread);
       this.staticGroup.add(grp);
-      this.clouds.push({ grp, speed: (layer === 2 ? 4.8 : 2.4) + Math.random() * 3.2 });
+      this.clouds.push({
+        grp,
+        speed: (layer === 2 ? 4.4 : 2.2) + Math.random() * 2.8,
+        radiusX: layer === 2 ? 115 : 88,
+        radiusY: layer === 2 ? 42 : 34,
+      });
     }
+  }
+
+  // Returns 0..1 mist immersion density when the player/dragon flies inside a real cumulus cloud bank!
+  getCloudDensityAt(pos) {
+    let maxD = 0;
+    for (const c of this.clouds) {
+      const dx = (pos.x - c.grp.position.x) / c.radiusX;
+      const dy = (pos.y - c.grp.position.y) / c.radiusY;
+      const dz = (pos.z - c.grp.position.z) / c.radiusX;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < 1.0) {
+        const val = Math.pow(1.0 - Math.sqrt(d2), 1.35);
+        if (val > maxD) maxD = val;
+      }
+    }
+    return Math.min(1, maxD);
   }
 
   _buildStoneViaducts() {
@@ -871,30 +1049,142 @@ export class OpenWorldBuilder {
       });
       this.realmGroup.add(m);
     }, undefined, () => {});
-    if (colliderR > 0) this.colliders.push({ x, z, r: colliderR });
+    if (colliderR > 0) this.colliders.push({ x, z, r: Math.max(colliderR, (typeof width === 'number' ? width * 0.36 : colliderR)), maxY: y + (typeof height === 'number' ? height * 0.92 : 28) });
   }
 
   _placePaintedStructure(texPath, x, z, width, height, rotY = 0, crossed = false, colliderR = 5) {
-    const y = getTerrainHeight(x, z);
+    // Sample lowest corner across footprint & sink foundation firmly into sloped ground (zero floating buildings!)
+    const half = Math.max(4, width * 0.36);
+    const y = Math.min(
+      getTerrainHeight(x, z),
+      getTerrainHeight(x + half, z),
+      getTerrainHeight(x - half, z),
+      getTerrainHeight(x, z + half),
+      getTerrainHeight(x, z - half)
+    ) - 0.55;
     const mat = this._makePaintedPlateMat(texPath, 0.22);
     const grp = new THREE.Group();
     const p1 = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-    p1.position.y = height * 0.47;
+    p1.position.y = height * 0.44;
     grp.add(p1);
     if (crossed) {
       const p2 = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-      p2.position.y = height * 0.47;
+      p2.position.y = height * 0.44;
       p2.rotation.y = Math.PI / 2;
       grp.add(p2);
     }
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(width * 0.30, width * 0.36, 2.0, 14), this.matStone);
-    plinth.position.y = -0.65;
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(width * 0.38, width * 0.46, 4.6, 14), this.matStone);
+    plinth.position.y = -1.95;
     plinth.receiveShadow = true;
     grp.add(plinth);
     grp.position.set(x, y, z);
     grp.rotation.y = rotY;
     this.realmGroup.add(grp);
-    if (colliderR > 0) this.colliders.push({ x, z, r: colliderR });
+    if (colliderR > 0) this.colliders.push({ x, z, r: Math.max(colliderR, (typeof width === 'number' ? width * 0.36 : colliderR)), maxY: y + (typeof height === 'number' ? height * 0.92 : 28) });
+
+    // v11.2: Register every village building, castle keep, gatehouse & watchtower so rooftops & towers can catch fire and take charred burn holes!
+    const isIgnitable = height >= 12 && !texPath.includes('fountain') && !texPath.includes('gargoyle') && !texPath.includes('cart');
+    if (isIgnitable) {
+      const isTower = texPath.includes('tower') || texPath.includes('castle') || texPath.includes('gatehouse') || texPath.includes('windmill');
+      const label = texPath.includes('watchtower') ? 'Castle Watchtower'
+        : texPath.includes('gatehouse') ? 'Castle Gatehouse'
+        : texPath.includes('castle') ? 'Highland Castle Keep'
+        : texPath.includes('tavern') ? 'Village Tavern Rooftop'
+        : texPath.includes('forge') ? 'Blacksmith Forge Rooftop'
+        : texPath.includes('chapel') ? 'Stone Chapel Belfry'
+        : texPath.includes('windmill') ? 'Highland Windmill'
+        : 'Village Rooftop';
+      this.destructibles.push({
+        mesh: grp,
+        pos: new THREE.Vector3(x, y + height * 0.48, z),
+        groundY: y,
+        roofY: y + height * 0.72,
+        rotY,
+        width,
+        height,
+        radius: Math.max(width * 0.45, colliderR + 3.5),
+        hp: isTower ? 220 : 140,
+        maxHp: isTower ? 220 : 140,
+        destroyed: false,
+        kind: 'painted_structure',
+        label,
+        colorHex: 0x3b2a1e,
+        burning: false,
+        burnTimer: 0,
+        burnHoles: 0,
+      });
+    }
+  }
+
+  _getBurnHoleTexture() {
+    if (this._burnHoleTex) return this._burnHoleTex;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+
+    // Outer soot/scorch halo
+    const soot = ctx.createRadialGradient(128, 128, 36, 128, 128, 122);
+    soot.addColorStop(0.0, 'rgba(10, 6, 4, 0.96)');
+    soot.addColorStop(0.42, 'rgba(22, 12, 7, 0.88)');
+    soot.addColorStop(0.68, 'rgba(38, 18, 9, 0.52)');
+    soot.addColorStop(1.0, 'rgba(20, 10, 5, 0.0)');
+    ctx.fillStyle = soot;
+    ctx.beginPath();
+    ctx.arc(128, 128, 122, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jagged glowing ember rim around the blown-through burn hole
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.beginPath();
+    const pts = 26;
+    for (let i = 0; i <= pts; i++) {
+      const a = (i / pts) * Math.PI * 2;
+      const r = 56 + Math.sin(a * 5.0) * 9 + Math.cos(a * 9.0) * 6;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = 'rgba(255, 110, 22, 0.92)';
+    ctx.shadowColor = '#ff5a00';
+    ctx.shadowBlur = 16;
+    ctx.stroke();
+
+    // Pitch-black burned-through hollow breach core
+    ctx.fillStyle = '#070403';
+    ctx.fill();
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._burnHoleTex = tex;
+    return tex;
+  }
+
+  _stampBurnHole(hitPos, size = 5.5, rotY = 0) {
+    const tex = this._getBurnHoleTexture();
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const grp = new THREE.Group();
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+    p2.rotation.y = Math.PI / 2;
+    const p3 = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.9, size * 0.9), mat);
+    p3.rotation.x = Math.PI / 2;
+    grp.add(p1, p2, p3);
+    grp.position.copy(hitPos);
+    grp.rotation.y = rotY + (Math.random() - 0.5) * 0.6;
+    this.realmGroup.add(grp);
+    return grp;
   }
 
   _addBanner(x, z, texPath) {
@@ -964,10 +1254,14 @@ export class OpenWorldBuilder {
     if (realmId === 'european') {
       // Pure European Highlands: thatched cottages, windmill, fountain, merchant cart, castle keep, watchtowers & gatehouse
       this._placePaintedStructure('./assets/fantasy/euro_fountain.png', vx, vz, 11, 11, 0, true, 3.5);
-      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx - 28, vz - 18, 18, 16, 0.5, true, 6);
-      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx + 28, vz - 16, 18, 16, -0.5, true, 6);
-      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx - 26, vz + 22, 17, 15, 2.2, true, 6);
-      this._placePaintedStructure('./assets/fantasy/euro_windmill.png', vx + 46, vz - 32, 22, 28, -0.4, true, 7);
+      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', vx - 29, vz - 18, 22, 20, 0.45, false, 7);
+      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', vx + 29, vz - 16, 20, 17, -0.5, false, 6.5);
+      this._placePaintedStructure('./assets/fantasy/bldg_chapel_real.png', vx - 28, vz + 22, 24, 28, 2.1, false, 7.5);
+      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx + 27, vz + 20, 17, 15, -1.8, false, 6);
+      this._placePaintedStructure('./assets/fantasy/euro_windmill.png', vx + 46, vz - 32, 22, 28, -0.4, false, 7);
+      // Lakeside Outpost Hamlet near the shore
+      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', 112, 145, 21, 19, -0.6, false, 7);
+      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', 136, 128, 19, 16, 0.4, false, 6);
       this._placePaintedStructure('./assets/fantasy/euro_cart.png', vx + 16, vz + 22, 9, 7, -0.8, false, 3);
       this._placePaintedStructure('./assets/fantasy/castle_gatehouse.png', vx, vz + 38, 26, 22, 0, false, 6);
       this._addDragonMarketShrine(vx + 16, vz + 2, 'Emberhearth Royal Dragon Market', def.bannerTex);
@@ -975,8 +1269,8 @@ export class OpenWorldBuilder {
       this._placeLandmarkGlb('./assets/models/kit_european_castle.glb', cx, cz - 14, 6.2, 0.0, 22, mySeq);
       this._placePaintedStructure('./assets/fantasy/landmark_european_castle.png', cx, cz - 46, 56, 62, 0, false, 14);
       this._placePaintedStructure('./assets/fantasy/castle_gatehouse.png', cx, cz + 44, 34, 28, 0, false, 8);
-      this._placePaintedStructure('./assets/fantasy/castle_watchtower.png', cx - 44, cz - 18, 22, 36, 0.4, true, 6);
-      this._placePaintedStructure('./assets/fantasy/castle_watchtower.png', cx + 44, cz - 18, 22, 36, -0.4, true, 6);
+      this._placePaintedStructure('./assets/fantasy/castle_watchtower.png', cx - 44, cz - 18, 22, 36, 0.4, false, 6);
+      this._placePaintedStructure('./assets/fantasy/castle_watchtower.png', cx + 44, cz - 18, 22, 36, -0.4, false, 6);
       this._placePaintedStructure('./assets/fantasy/gargoyle_stone.png', cx - 18, cz + 46, 9, 11, 0.2, true, 3);
       this._placePaintedStructure('./assets/fantasy/gargoyle_stone.png', cx + 18, cz + 46, 9, 11, -0.2, true, 3);
       this._addDragonMarketShrine(cx + 22, cz + 14, 'Highland Citadel Dragon Stable', def.bannerTex);
@@ -1053,11 +1347,15 @@ export class OpenWorldBuilder {
     }
   }
 
-  _buildForestsAndBoulders(treeTexPath, landmarks) {
+  _buildForestsAndBoulders(treeTexPath, landmarks, realmId = 'european') {
     const planeGeo = new THREE.PlaneGeometry(1, 1);
     const shadowGeo = new THREE.PlaneGeometry(1, 1);
     shadowGeo.rotateX(-Math.PI / 2);
-    const treeMat = this._makeFoliageMat(treeTexPath);
+    const primaryTreeMat = this._makeFoliageMat(treeTexPath);
+    const oakMat = this._makeFoliageMat('./assets/fantasy/tree_oak_real.png');
+    const birchMat = this._makeFoliageMat('./assets/fantasy/tree_birch_real.png');
+    const willowMat = this._makeFoliageMat('./assets/fantasy/tree_willow_real.png');
+    const reedMat = this._makeFoliageMat('./assets/fantasy/shore_reeds_real.png');
 
     let placed = 0;
     let seed = 4219;
@@ -1066,40 +1364,94 @@ export class OpenWorldBuilder {
       return (seed - 1) / 2147483646;
     };
 
-    for (let tries = 0; tries < 1100 && placed < 310; tries++) {
-      const x = (rand() - 0.5) * 1420;
-      const z = (rand() - 0.5) * 1420;
-      const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL + 3.8 || y > 86) continue;
-      const sxSlope = Math.abs(getTerrainHeight(x + 3.5, z) - getTerrainHeight(x - 3.5, z)) / 7.0;
-      const szSlope = Math.abs(getTerrainHeight(x, z + 3.5) - getTerrainHeight(x, z - 3.5)) / 7.0;
-      if (Math.max(sxSlope, szSlope) > 0.36) continue;
-
-      let tooClose = false;
-      for (const lm of landmarks) {
-        if (Math.hypot(x - lm.x, z - lm.z) < 68) { tooClose = true; break; }
-      }
-      if (tooClose) continue;
-
-      const h = 12 + rand() * 13;
-      const w = h * 0.88;
+    const addCrossTree = (x, y, z, w, h, mat, ySink = 1.1) => {
       const grp = new THREE.Group();
       for (let k = 0; k < 3; k++) {
-        const m = new THREE.Mesh(planeGeo, treeMat);
+        const m = new THREE.Mesh(planeGeo, mat);
         m.scale.set(w, h, 1);
         m.rotation.y = (k * Math.PI) / 3;
         m.position.y = h * 0.48;
         grp.add(m);
       }
       const sh = new THREE.Mesh(shadowGeo, this.matTreeShadow);
-      sh.scale.set(w * 0.85, 1, w * 0.85);
-      sh.position.y = 1.35;
+      sh.scale.set(w * 0.82, 1, w * 0.82);
+      sh.position.y = 1.25;
       grp.add(sh);
-
-      grp.position.set(x, y - 1.2, z);
+      grp.position.set(x, y - ySink, z);
       grp.rotation.y = rand() * Math.PI;
       this.realmGroup.add(grp);
+    };
+
+    // 1. Diverse multi-species upland & meadow forests (Highland Oak, Silver Birch, Alpine Pine)
+    for (let tries = 0; tries < 1300 && placed < 340; tries++) {
+      const x = (rand() - 0.5) * 1420;
+      const z = (rand() - 0.5) * 1420;
+      const y = getTerrainHeight(x, z);
+      if (y < WATER_LEVEL + 3.4 || y > 86) continue;
+      const sxSlope = Math.abs(getTerrainHeight(x + 3.5, z) - getTerrainHeight(x - 3.5, z)) / 7.0;
+      const szSlope = Math.abs(getTerrainHeight(x, z + 3.5) - getTerrainHeight(x, z - 3.5)) / 7.0;
+      if (Math.max(sxSlope, szSlope) > 0.38) continue;
+
+      let tooClose = false;
+      for (const lm of landmarks) {
+        if (Math.hypot(x - lm.x, z - lm.z) < 62) { tooClose = true; break; }
+      }
+      if (tooClose) continue;
+
+      const rPick = rand();
+      let mat = primaryTreeMat;
+      let aspect = 0.88;
+      let h = 12 + rand() * 13;
+      if (realmId === 'european') {
+        if (y < WATER_LEVEL + 16 && rPick < 0.36) {
+          mat = oakMat; aspect = 1.08; h = 13 + rand() * 11;
+        } else if (y < WATER_LEVEL + 24 && rPick < 0.66) {
+          mat = birchMat; aspect = 0.78; h = 13 + rand() * 10;
+        }
+      } else if (realmId === 'chinese' && rPick < 0.28) {
+        mat = willowMat; aspect = 1.02; h = 11 + rand() * 9;
+      }
+      addCrossTree(x, y, z, h * aspect, h, mat);
       placed++;
+    }
+
+    // 2. Natural Shoreline Ecosystem: Weeping Willows, Cattail Reeds & Wet Shore Boulders right along the water's edge!
+    let shoreWillows = 0;
+    let shoreReeds = 0;
+    let shoreRocks = 0;
+    const shoreRockGeo = new THREE.DodecahedronGeometry(1, 1);
+    for (let tries = 0; tries < 2400 && (shoreWillows < 55 || shoreReeds < 130 || shoreRocks < 85); tries++) {
+      const x = (rand() - 0.5) * 1100;
+      const z = (rand() - 0.5) * 1100;
+      const y = getTerrainHeight(x, z);
+      // Right on the shore bank (WATER_LEVEL - 0.25 to WATER_LEVEL + 3.8)
+      if (y >= WATER_LEVEL + 1.0 && y <= WATER_LEVEL + 4.2 && shoreWillows < 55) {
+        const h = 11 + rand() * 8;
+        addCrossTree(x, y, z, h * 1.04, h, willowMat, 0.9);
+        shoreWillows++;
+      } else if (y >= WATER_LEVEL - 0.35 && y <= WATER_LEVEL + 1.45 && shoreReeds < 130) {
+        const h = 2.6 + rand() * 2.2;
+        const w = h * 0.95;
+        const rGrp = new THREE.Group();
+        for (let k = 0; k < 2; k++) {
+          const rm = new THREE.Mesh(planeGeo, reedMat);
+          rm.scale.set(w, h, 1);
+          rm.rotation.y = (k * Math.PI) / 2 + rand() * 0.5;
+          rm.position.y = h * 0.45;
+          rGrp.add(rm);
+        }
+        rGrp.position.set(x, Math.max(WATER_LEVEL - 0.3, y - 0.25), z);
+        this.realmGroup.add(rGrp);
+        shoreReeds++;
+      } else if (y >= WATER_LEVEL - 0.4 && y <= WATER_LEVEL + 2.2 && shoreRocks < 85) {
+        const rk = new THREE.Mesh(shoreRockGeo, this.matBoulder);
+        const s = 1.1 + rand() * 2.4;
+        rk.scale.set(s * 1.35, s * 0.62, s * 1.1);
+        rk.position.set(x, y + s * 0.15, z);
+        rk.rotation.set(rand() * 0.4, rand() * Math.PI, rand() * 0.4);
+        this.realmGroup.add(rk);
+        shoreRocks++;
+      }
     }
 
     const rockGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -1151,16 +1503,34 @@ export class OpenWorldBuilder {
     });
   }
 
-  resolveGroundCollision(pos, radius = 0.8) {
+  resolveGroundCollision(pos, radius = 0.8, checkHeight = false) {
     for (const c of this.colliders) {
+      if (checkHeight && c.maxY !== undefined && pos.y > c.maxY + radius * 0.5) continue;
       const dx = pos.x - c.x;
       const dz = pos.z - c.z;
-      const d = Math.hypot(dx, dz);
       const minD = c.r + radius;
-      if (d < minD && d > 0.001) {
-        const push = minD - d;
-        pos.x += (dx / d) * push;
-        pos.z += (dz / d) * push;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < minD * minD && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        const push = (minD - d) / d;
+        pos.x += dx * push;
+        pos.z += dz * push;
+      }
+    }
+    // Also collide solidly with intact destructible castle walls, towers & village buildings (until breached!)
+    for (const d of this.destructibles) {
+      if (d.destroyed && d.kind !== 'painted_structure') continue;
+      const topY = d.roofY || (d.pos.y + 8.0);
+      if (checkHeight && pos.y > topY + radius * 0.6) continue;
+      const dx = pos.x - d.pos.x;
+      const dz = pos.z - d.pos.z;
+      const minD = Math.max(3.5, d.radius * 0.72) + radius;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < minD * minD && d2 > 0.0001) {
+        const dist = Math.sqrt(d2);
+        const push = (minD - dist) / dist;
+        pos.x += dx * push;
+        pos.z += dz * push;
       }
     }
   }
@@ -1173,9 +1543,11 @@ export class OpenWorldBuilder {
       aztec:    { stone: 0x9c825a, trim: 0x2d8a68, wood: 0x5c3c22, name: 'Sun-Temple Stone Wall' },
     }[realmId] || { stone: 0x6c6e72, trim: 0x4b4640, wood: 0x5d3d22, name: 'Castle Wall' };
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: wallPalette.stone, roughness: 0.86, metalness: 0.08 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: wallPalette.trim, roughness: 0.72, metalness: 0.18 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: wallPalette.wood, roughness: 0.90 });
+    const wallMat = this.matStone.clone();
+    wallMat.color = new THREE.Color(wallPalette.stone).lerp(new THREE.Color(0xffffff), 0.55);
+    const trimMat = this.matStone.clone();
+    trimMat.color = new THREE.Color(wallPalette.trim).lerp(new THREE.Color(0xcccccc), 0.35);
+    const woodMat = this.matTimber.clone();
 
     const targets = def.landmarks.slice(0, 3);
     targets.forEach((lm, lIdx) => {
@@ -1523,8 +1895,11 @@ export class OpenWorldBuilder {
 
   checkStructureHit(fbPos, radius = 4.5) {
     for (const d of this.destructibles) {
-      if (d.destroyed) continue;
-      if (fbPos.distanceTo(d.pos) < d.radius + radius * 0.58) {
+      if (d.destroyed && d.kind !== 'painted_structure') continue;
+      const horiz = Math.hypot(fbPos.x - d.pos.x, fbPos.z - d.pos.z);
+      const topY = d.roofY ? d.roofY + 6.0 : d.pos.y + d.radius;
+      const botY = (d.groundY ?? d.pos.y - 6) - 2.0;
+      if (horiz < d.radius + radius * 0.65 && fbPos.y >= botY && fbPos.y <= topY) {
         return d;
       }
     }
@@ -1548,36 +1923,60 @@ export class OpenWorldBuilder {
 
     let hitAny = false;
     for (const d of this.destructibles) {
-      if (d.destroyed) continue;
-      const dist = pos.distanceTo(d.pos);
-      if (dist < d.radius + radius * (isNova ? 1.55 : 1.2)) {
+      if (d.destroyed && d.kind !== 'painted_structure') continue;
+      const horiz = Math.hypot(pos.x - d.pos.x, pos.z - d.pos.z);
+      const reach = d.radius + radius * (isNova ? 1.6 : 1.25);
+      const vertOk = pos.y >= (d.groundY ?? d.pos.y - 8) - 4 && pos.y <= (d.roofY ? d.roofY + 12 : d.pos.y + d.radius + 10);
+      if (horiz < reach && vertOk) {
         hitAny = true;
         d.hp -= isNova ? dmg * 1.7 : dmg;
         d.burning = true;
-        d.burnTimer = Math.max(d.burnTimer, 18.0);
-        // Ignite multi-point flames on the struck building or castle wall!
-        this._spawnFirePatch(d.pos, isNova ? 1.9 : 1.45, 20.0);
+        d.burnTimer = Math.max(d.burnTimer, 24.0);
         const blastDir = d.pos.clone().sub(pos).normalize();
+
+        // v11.2 Rooftop & Castle Tower Ignition + Charred Burn Holes!
+        const roofPt = new THREE.Vector3(
+          d.pos.x + (Math.random() - 0.5) * Math.min(8, (d.width || 10) * 0.35),
+          d.roofY || (d.pos.y + 4.5),
+          d.pos.z + (Math.random() - 0.5) * Math.min(8, (d.width || 10) * 0.35)
+        );
+        this._spawnFirePatch(roofPt, isNova ? 2.15 : 1.65, 26.0);
+        if (d.kind === 'painted_structure' || d.kind === 'tower' || d.kind === 'wall') {
+          if ((d.burnHoles || 0) < 5) {
+            d.burnHoles = (d.burnHoles || 0) + 1;
+            const holePos = new THREE.Vector3(
+              THREE.MathUtils.lerp(d.pos.x, pos.x, 0.42),
+              THREE.MathUtils.clamp(pos.y, (d.groundY || 0) + 3.0, d.roofY || (d.pos.y + 6.0)),
+              THREE.MathUtils.lerp(d.pos.z, pos.z, 0.42)
+            );
+            this._stampBurnHole(holePos, isNova ? 8.2 : 5.8, d.rotY || 0);
+          }
+        }
 
         // Visibly scorch damaged structure materials
         d.mesh.traverse?.((o) => {
           if (o.isMesh && o.material && o.material.color) {
-            o.material.color.lerp(new THREE.Color(0x3a2318), 0.35);
+            o.material.color.lerp(new THREE.Color(0x3a2318), d.kind === 'painted_structure' ? 0.18 : 0.35);
           }
         });
 
-        if (d.hp <= 0) {
+        if (d.hp <= 0 && !d.destroyed) {
           d.destroyed = true;
-          d.mesh.visible = false;
-          this._spawnShockwaveFlash(d.pos, d.kind === 'building' ? 14 : 18, 0xff5a12);
-          this._spawnFlamingDebris(d.pos, blastDir, d.colorHex, isNova ? 30 : 24);
-          this._spawnFirePatch(new THREE.Vector3(d.pos.x + 2.2, d.groundY, d.pos.z - 1.8), 1.85, 24.0);
-          this._spawnFirePatch(new THREE.Vector3(d.pos.x - 2.0, d.groundY, d.pos.z + 1.6), 1.55, 22.0);
+          this._spawnShockwaveFlash(roofPt, d.kind === 'building' ? 14 : 18, 0xff5a12);
+          this._spawnFlamingDebris(roofPt, blastDir, d.colorHex, isNova ? 30 : 24);
+          this._spawnFirePatch(new THREE.Vector3(d.pos.x + 2.8, d.roofY || d.groundY, d.pos.z - 2.2), 2.0, 28.0);
+          this._spawnFirePatch(new THREE.Vector3(d.pos.x - 2.6, (d.roofY || d.groundY) - 2.0, d.pos.z + 2.0), 1.8, 26.0);
 
-          if (d.kind === 'building') {
-            this._buildCharredBuildingRuin(d);
+          if (d.kind === 'painted_structure') {
+            // Keep the scorched silhouette standing with giant blazing roof breach holes!
+            this._stampBurnHole(roofPt, 9.5, d.rotY || 0);
           } else {
-            this._buildBreachedCastleWall(d);
+            d.mesh.visible = false;
+            if (d.kind === 'building') {
+              this._buildCharredBuildingRuin(d);
+            } else {
+              this._buildBreachedCastleWall(d);
+            }
           }
 
           if (onDestroy) onDestroy(d);
