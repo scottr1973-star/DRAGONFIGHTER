@@ -573,6 +573,7 @@ export class OpenWorldBuilder {
     this._buildDestructibleCastleWalls(realm.id, def);
     this._buildRealmBorderPortals(def.portals);
     this._buildForestsAndBoulders(def.treeTex, def.landmarks, realm.id);
+    this._build3DGrassFields(realm.id, def.landmarks);
     this._buildRelicsAndSkyRings();
 
     return def;
@@ -724,6 +725,83 @@ export class OpenWorldBuilder {
     this.realmGroup.add(mesh);
   }
 
+  _build3DGrassFields(realmId, landmarks) {
+    if (realmId === 'nordic') return; // Snowfield realm uses frost instead of green meadow grass
+    const tuftTex = this._loadTex('./assets/textures/foliage_grass_tuft.png', 1, 1, true);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tuftTex,
+      color: realmId === 'aztec' ? 0xc2b26e : 0xb8c89c,
+      transparent: true,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      roughness: 0.88,
+      metalness: 0.0,
+    });
+
+    // Crossed X-quad geometry for lush 3D volumetric grass tufts from every angle
+    const p1 = new THREE.PlaneGeometry(2.6, 1.85);
+    p1.translate(0, 0.82, 0);
+    const p2 = p1.clone();
+    p2.rotateY(Math.PI * 0.5);
+    // Merge both quads into a single BufferGeometry for 1 draw call across 3,800 tufts!
+    const pos1 = p1.attributes.position.array, pos2 = p2.attributes.position.array;
+    const norm1 = p1.attributes.normal.array, norm2 = p2.attributes.normal.array;
+    const uv1 = p1.attributes.uv.array, uv2 = p2.attributes.uv.array;
+    const idx1 = p1.index.array, idx2 = p2.index.array;
+    const vCount1 = p1.attributes.position.count;
+    const merged = new THREE.BufferGeometry();
+    const mPos = new Float32Array(pos1.length + pos2.length);
+    mPos.set(pos1, 0); mPos.set(pos2, pos1.length);
+    const mNorm = new Float32Array(norm1.length + norm2.length);
+    mNorm.set(norm1, 0); mNorm.set(norm2, norm1.length);
+    const mUv = new Float32Array(uv1.length + uv2.length);
+    mUv.set(uv1, 0); mUv.set(uv2, uv1.length);
+    const mIdx = new Uint16Array(idx1.length + idx2.length);
+    mIdx.set(idx1, 0);
+    for (let i = 0; i < idx2.length; i++) mIdx[idx1.length + i] = idx2[i] + vCount1;
+    merged.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(mNorm, 3));
+    merged.setAttribute('uv', new THREE.BufferAttribute(mUv, 2));
+    merged.setIndex(new THREE.BufferAttribute(mIdx, 1));
+
+    const maxTufts = 3600;
+    const inst = new THREE.InstancedMesh(merged, mat, maxTufts);
+    inst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    let placed = 0;
+    let seed = 1337;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+    for (let attempt = 0; attempt < 11000 && placed < maxTufts; attempt++) {
+      // Cluster richly around Emberhearth Village (185, 195), lakeside meadows, and Highland castle hills!
+      const nearVillage = attempt < 5200;
+      const cx = nearVillage ? 185 : 0;
+      const cz = nearVillage ? 195 : -120;
+      const spread = nearVillage ? 240 : 480;
+      const gx = cx + (rand() - 0.5) * spread * 2;
+      const gz = cz + (rand() - 0.5) * spread * 2;
+
+      // Skip cobblestone plazas
+      if (Math.hypot(gx - 185, gz - 195) < 42) continue;
+      if (Math.hypot(gx - 0, gz + 310) < 62) continue;
+
+      const gy = getTerrainHeight(gx, gz);
+      if (gy < WATER_LEVEL + 2.4 || gy > 46) continue;
+      const slope = Math.hypot(getTerrainHeight(gx + 3, gz) - gy, getTerrainHeight(gx, gz + 3) - gy) / 3;
+      if (slope > 0.55) continue;
+
+      const sc = 0.72 + rand() * 0.95;
+      dummy.position.set(gx, gy - 0.12, gz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
+      dummy.scale.set(sc, sc * (0.85 + rand() * 0.45), sc);
+      dummy.updateMatrix();
+      inst.setMatrixAt(placed++, dummy.matrix);
+    }
+    inst.count = placed;
+    inst.instanceMatrix.needsUpdate = true;
+    this.realmGroup.add(inst);
+  }
+
   _buildWater() {
     const geo = new THREE.PlaneGeometry(4600, 4600, 120, 120);
     geo.rotateX(-Math.PI / 2);
@@ -734,8 +812,8 @@ export class OpenWorldBuilder {
       uniforms: {
         uSkyMap:       { value: this.skyTex },
         uTime:         { value: 0 },
-        uDeepColor:    { value: new THREE.Color(0x0c4c6e) },
-        uShallowColor: { value: new THREE.Color(0x28b6be) },
+        uDeepColor:    { value: new THREE.Color(0x052842) },
+        uShallowColor: { value: new THREE.Color(0x166d7a) },
         uSunColor:     { value: new THREE.Color(0xfff4d2) },
         uSunDir:       { value: SUN_DIR.clone() },
         uFogColor:     { value: new THREE.Color(0xc2def4) },
@@ -794,7 +872,7 @@ export class OpenWorldBuilder {
           float hC = waveH(wp, uTime);
           float hX = waveH(wp + vec2(eps, 0.0), uTime);
           float hZ = waveH(wp + vec2(0.0, eps), uTime);
-          vec3 N = normalize(vec3((hC - hX) * 1.85, 1.0, (hC - hZ) * 1.85));
+          vec3 N = normalize(vec3((hC - hX) * 3.1, 1.0, (hC - hZ) * 3.1));
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
 
@@ -803,29 +881,31 @@ export class OpenWorldBuilder {
           float riverD = (wp.y > 110.0 && wp.y < 760.0) ? (abs(wp.x - riverCenterX) / 36.0) : 2.0;
           float shoreFactor = clamp(min(lakeD, riverD), 0.0, 1.2);
 
-          vec3 bodyCol = mix(uDeepColor, uShallowColor, smoothstep(0.38, 0.96, shoreFactor));
-          bodyCol += uShallowColor * (hC - 0.48) * 0.25;
+          // Rich deep Highland loch sapphire-to-emerald water with animated subsurface wave depth
+          vec3 bodyCol = mix(uDeepColor, uShallowColor, smoothstep(0.35, 0.95, shoreFactor));
+          bodyCol += vec3(0.06, 0.24, 0.28) * clamp((hC - 0.45) * 1.4, -0.15, 0.35);
 
+          // Controlled Fresnel sky reflection (capped at 0.46 so water NEVER washes out to flat pale grey!)
           vec3 R = reflect(-V, N);
-          R.y = abs(R.y) * 0.85 + 0.08;
-          vec3 skyRefl = sampleSky(R) * 1.18;
-          float fresnel = clamp(0.08 + 0.86 * pow(1.0 - max(dot(N, V), 0.0), 3.4), 0.0, 0.94);
+          R.y = abs(R.y) * 0.85 + 0.12;
+          vec3 skyRefl = sampleSky(R) * vec3(0.62, 0.72, 0.82);
+          float fresnel = clamp(0.06 + 0.40 * pow(1.0 - max(dot(N, V), 0.0), 3.0), 0.06, 0.46);
 
           vec3 col = mix(bodyCol, skyRefl, fresnel);
           vec3 H = normalize(L + V);
-          col += uSunColor * (pow(max(dot(N, H), 0.0), 42.0) * 0.45 + pow(max(dot(N, H), 0.0), 260.0) * 2.4);
+          // Crisp golden sunlight sparkle glints on moving wavelets
+          col += uSunColor * (pow(max(dot(N, H), 0.0), 64.0) * 0.55 + pow(max(dot(N, H), 0.0), 320.0) * 2.8);
 
-          float foamNoise = noise2(wp * 0.22 + vec2(uTime * 0.55, -uTime * 0.45));
-          float shoreBand = smoothstep(0.82, 0.98, shoreFactor) * (1.0 - smoothstep(0.98, 1.12, shoreFactor));
-          float shoreFoam = shoreBand * smoothstep(0.38, 0.75, foamNoise);
-          float crestFoam = smoothstep(0.82, 0.94, hC) * 0.09;
-          col = mix(col, vec3(0.86, 0.93, 0.98), clamp(shoreFoam * 0.48 + crestFoam, 0.0, 0.55));
-          col = clamp(col * 0.78, 0.0, 1.15);
+          float foamNoise = noise2(wp * 0.26 + vec2(uTime * 0.55, -uTime * 0.45));
+          float shoreBand = smoothstep(0.84, 0.97, shoreFactor) * (1.0 - smoothstep(0.97, 1.12, shoreFactor));
+          float shoreFoam = shoreBand * smoothstep(0.36, 0.72, foamNoise);
+          float crestFoam = smoothstep(0.80, 0.93, hC) * 0.14;
+          col = mix(col, vec3(0.88, 0.95, 1.0), clamp(shoreFoam * 0.65 + crestFoam, 0.0, 0.70));
 
           float dist = length(cameraPosition - vWorldPos);
-          float fogF = 1.0 - exp(-pow(dist * 0.00024, 2.0));
-          col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
-          gl_FragColor = vec4(col, 0.92);
+          float fogF = 1.0 - exp(-pow(dist * 0.00022, 2.0));
+          col = mix(col, uFogColor * 0.85, clamp(fogF, 0.0, 0.85));
+          gl_FragColor = vec4(col, 0.95);
         }
       `,
     });
@@ -1854,6 +1934,32 @@ export class OpenWorldBuilder {
         mainWall.receiveShadow = true;
         segGrp.add(mainWall);
 
+        // v11.6: Real photorealistic carved-stone arched doors & candlelit leaded-glass windows on fortress walls & towers!
+        if (!this._archWinMat) {
+          const wTex = this._loadTex('./assets/textures/arch_medieval_window.jpg', 1, 1, true);
+          this._archWinMat = new THREE.MeshStandardMaterial({ map: wTex, emissiveMap: wTex, emissive: new THREE.Color(0xffb454), emissiveIntensity: 0.42, roughness: 0.65 });
+          const dTex = this._loadTex('./assets/textures/arch_medieval_door.jpg', 1, 1, true);
+          this._archDoorMat = new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.82, metalness: 0.12 });
+        }
+        // Add real glowing leaded-glass windows on both sides of each wall segment
+        for (const wxOff of [-4.6, 4.6]) {
+          for (const side of [-1, 1]) {
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.2), this._archWinMat);
+            win.position.set(wxOff, 5.4, side * 1.74);
+            if (side < 0) win.rotation.y = Math.PI;
+            segGrp.add(win);
+          }
+        }
+        // Add heavy iron-studded oak arched door on even wall segments
+        if (i % 2 === 0) {
+          for (const side of [-1, 1]) {
+            const door = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.8), this._archDoorMat);
+            door.position.set(0, 2.4, side * 1.75);
+            if (side < 0) door.rotation.y = Math.PI;
+            segGrp.add(door);
+          }
+        }
+
         for (let m = -6; m <= 6; m += 3) {
           const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 3.6), trimMat);
           merlon.position.set(m, 10.6, 0);
@@ -1865,6 +1971,13 @@ export class OpenWorldBuilder {
           tower.position.set(8.2, 7.25, 0);
           const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 4.8, 8), trimMat);
           roof.position.set(8.2, 16.8, 0);
+          for (let wi = 0; wi < 4; wi++) {
+            const wa = (wi / 4) * Math.PI * 2;
+            const tw = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.8), this._archWinMat);
+            tw.position.set(8.2 + Math.cos(wa) * 3.68, 10.2, Math.sin(wa) * 3.68);
+            tw.rotation.y = -wa + Math.PI / 2;
+            segGrp.add(tw);
+          }
           segGrp.add(tower, roof);
         } else {
           const beam = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.7, 1.2), woodMat);
