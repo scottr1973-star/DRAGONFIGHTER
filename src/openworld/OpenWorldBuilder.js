@@ -631,22 +631,21 @@ export class OpenWorldBuilder {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    // v11.2: 4-Texture Triplanar Slope & Elevation Splat Shader (Granite Cliffs + Alpine Snow + Wet Pebble Shore + Meadow Grass)
-    // Pure bare stratified granite & basalt cliff rock (zero leafy moss speckles up close!)
+    // v11.3: Lush Dual-Scale Highland Meadow Grass + Natural Pebble Shore + Stratified Granite Cliffs + Alpine Snow
     const cliffTex = this._loadTex('./assets/textures/tex_volcanic_cliff_albedo.jpg', 1, 1, true);
-    const cliffRock2 = this._loadTex('./assets/textures/tex_fortress_stone_albedo.jpg', 1, 1, true);
+    const cliffRock2 = this._loadTex('./assets/textures/tex_mossy_cliff_albedo.jpg', 1, 1, true);
     const snowTex  = this._loadTex('./assets/textures/tex_frost_glacier_albedo.jpg', 1, 1, true);
-    const shoreTex = this._loadTex('./assets/textures/tex_fortress_stone_albedo.jpg', 1, 1, true);
-    const grassTex = this._loadTex('./assets/textures/tex_highland_valley_albedo.jpg', 1, 1, true);
-    for (const tx of [cliffTex, cliffRock2, snowTex, shoreTex, grassTex]) {
+    const grassTex = this._loadTex('./assets/textures/tex_meadow_grass_albedo.jpg', 1, 1, true);
+    for (const tx of [cliffTex, cliffRock2, snowTex, grassTex]) {
       tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+      tx.anisotropy = 8;
     }
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       normalMap: this.matGrassNormal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.86,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.88,
       metalness: 0.02,
     });
     mat.onBeforeCompile = (shader) => {
@@ -654,7 +653,6 @@ export class OpenWorldBuilder {
       shader.uniforms.uCliffTex = { value: cliffTex };
       shader.uniforms.uRock2Tex = { value: cliffRock2 };
       shader.uniforms.uSnowTex  = { value: snowTex };
-      shader.uniforms.uShoreTex = { value: shoreTex };
       shader.uniforms.uWaterY   = { value: WATER_LEVEL };
 
       shader.vertexShader = shader.vertexShader
@@ -671,7 +669,6 @@ export class OpenWorldBuilder {
           uniform sampler2D uCliffTex;
           uniform sampler2D uRock2Tex;
           uniform sampler2D uSnowTex;
-          uniform sampler2D uShoreTex;
           uniform float uWaterY;
           varying vec3 vTriWorldPos;
           varying vec3 vTriWorldNorm;
@@ -687,30 +684,37 @@ export class OpenWorldBuilder {
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 wn = normalize(vTriWorldNorm);
           float flatness = clamp(wn.y, 0.0, 1.0);
-          float cliffMask = smoothstep(0.84, 0.56, flatness);
-          float highRockMask = smoothstep(28.0, 56.0, vTriWorldPos.y) * smoothstep(0.92, 0.68, flatness);
+          float cliffMask = smoothstep(0.82, 0.54, flatness);
+          float highRockMask = smoothstep(32.0, 60.0, vTriWorldPos.y) * smoothstep(0.90, 0.65, flatness);
           float rockWeight = clamp(max(cliffMask, highRockMask), 0.0, 1.0);
-          float snowWeight = smoothstep(54.0, 74.0, vTriWorldPos.y) * smoothstep(0.45, 0.78, flatness);
-          float shoreWeight = 1.0 - smoothstep(uWaterY + 0.5, uWaterY + 4.4, vTriWorldPos.y);
+          float snowWeight = smoothstep(56.0, 76.0, vTriWorldPos.y) * smoothstep(0.45, 0.78, flatness);
+          float shoreWeight = 1.0 - smoothstep(uWaterY + 0.4, uWaterY + 3.8, vTriWorldPos.y);
 
-          // Anti-tiling macro variation
-          float macro = 0.88 + 0.24 * sin(vTriWorldPos.x * 0.011) * cos(vTriWorldPos.z * 0.013);
+          // Crisp dual-octave lush meadow grass (tight 7m detail + broad 24m anti-tiling macro variation)
+          vec3 grassFine  = texture2D(uGrassTex, vTriWorldPos.xz * 0.145).rgb;
+          vec3 grassBroad = texture2D(uGrassTex, vTriWorldPos.xz * 0.041 + vec2(0.37, 0.19)).rgb;
+          float meadowPatch = 0.90 + 0.18 * sin(vTriWorldPos.x * 0.015 + cos(vTriWorldPos.z * 0.012));
+          vec3 grassCol = mix(grassFine, grassBroad, 0.35) * meadowPatch * 1.18;
 
-          vec3 grassCol = texture2D(uGrassTex, vTriWorldPos.xz * 0.032).rgb * macro;
-          vec3 cliffA   = triSample(uCliffTex, vTriWorldPos, wn, 0.028);
-          vec3 cliffB   = triSample(uRock2Tex, vTriWorldPos, wn, 0.014);
-          float strata  = 0.82 + 0.24 * sin(vTriWorldPos.y * 0.34 + sin(vTriWorldPos.x * 0.03) * 2.5);
-          vec3 cliffCol = mix(cliffA, cliffB, 0.38) * vec3(0.86, 0.88, 0.92) * strata;
-          vec3 snowCol  = triSample(uSnowTex, vTriWorldPos, wn, 0.025) * 1.15;
-          vec3 shoreCol = texture2D(uShoreTex, vTriWorldPos.xz * 0.075).rgb * vec3(0.76, 0.72, 0.65);
+          // Stratified bare granite mountain cliffs
+          vec3 cliffA   = triSample(uCliffTex, vTriWorldPos, wn, 0.048);
+          vec3 cliffB   = triSample(uRock2Tex, vTriWorldPos, wn, 0.022);
+          float strata  = 0.84 + 0.22 * sin(vTriWorldPos.y * 0.36 + sin(vTriWorldPos.x * 0.03) * 2.2);
+          vec3 cliffCol = mix(cliffA, cliffB, 0.32) * vec3(0.84, 0.86, 0.90) * strata;
 
-          // Blend: Grass -> Wet Pebble Shore -> Stratified Triplanar Mountain Rock -> Alpine Snow Peak
+          vec3 snowCol  = triSample(uSnowTex, vTriWorldPos, wn, 0.035) * 1.18;
+
+          // Natural wet sand & river pebbles along shoreline (zero castle bricks!)
+          float grain = 0.88 + 0.24 * sin(vTriWorldPos.x * 1.9) * cos(vTriWorldPos.z * 1.9);
+          vec3 shoreCol = mix(vec3(0.36, 0.31, 0.24), vec3(0.68, 0.61, 0.48), smoothstep(uWaterY - 0.5, uWaterY + 2.4, vTriWorldPos.y)) * grain;
+
           vec3 splat = mix(grassCol, shoreCol, shoreWeight);
           splat = mix(splat, cliffCol, rockWeight);
           splat = mix(splat, snowCol, snowWeight);
 
-          // Harmonize with realm vertex palette without muddying rock detail
-          diffuseColor.rgb = mix(diffuseColor.rgb * splat * 1.55, splat * 1.05, max(rockWeight * 0.78, snowWeight * 0.65));`);
+          // Preserve rich lush grass & crisp rock contrast while tinting gently for each realm
+          vec3 realmTint = mix(vec3(1.0), normalize(diffuseColor.rgb + vec3(0.08)) * 1.45, 0.32);
+          diffuseColor.rgb = mix(splat * realmTint, splat * 1.06, max(rockWeight * 0.72, snowWeight * 0.72));`);
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -1052,6 +1056,281 @@ export class OpenWorldBuilder {
     if (colliderR > 0) this.colliders.push({ x, z, r: Math.max(colliderR, (typeof width === 'number' ? width * 0.36 : colliderR)), maxY: y + (typeof height === 'number' ? height * 0.92 : 28) });
   }
 
+  _getVillageMaterials() {
+    if (this._vMats) return this._vMats;
+    const stoneTex = this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2, true);
+    const woodTex  = this._loadTex('./assets/textures/tex_norse_stave_albedo.jpg', 2, 2, true);
+    this._vMats = {
+      stone: new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd6cfc2, roughness: 0.88, metalness: 0.04 }),
+      plaster: new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.92, metalness: 0.02 }),
+      timber: new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5c3a21, roughness: 0.84, metalness: 0.04 }),
+      slateRoof: new THREE.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.78, metalness: 0.08 }),
+      thatchRoof: new THREE.MeshStandardMaterial({ color: 0x9c7a44, roughness: 0.94, metalness: 0.0 }),
+      redRoof: new THREE.MeshStandardMaterial({ color: 0x7c3426, roughness: 0.82, metalness: 0.04 }),
+      windowGlow: new THREE.MeshStandardMaterial({ color: 0xffd27d, emissive: 0xffa630, emissiveIntensity: 1.45, roughness: 0.25 }),
+      doorWood: new THREE.MeshStandardMaterial({ color: 0x452815, roughness: 0.85 }),
+      clothRed: new THREE.MeshStandardMaterial({ color: 0x9e2a2b, roughness: 0.88, side: THREE.DoubleSide }),
+      clothBlue: new THREE.MeshStandardMaterial({ color: 0x26547c, roughness: 0.88, side: THREE.DoubleSide }),
+      clothGold: new THREE.MeshStandardMaterial({ color: 0xc98a2c, roughness: 0.88, side: THREE.DoubleSide }),
+      waterBlue: new THREE.MeshStandardMaterial({ color: 0x2d8fb8, emissive: 0x0b354a, roughness: 0.15, metalness: 0.35 }),
+    };
+    return this._vMats;
+  }
+
+  _build3DMedievalBuilding(x, z, {
+    w = 13, d = 10, h = 7.5, rotY = 0, roofType = 'slate',
+    twoStory = false, steeple = false, chimney = true, porch = false, label = 'Village Cottage'
+  } = {}) {
+    const M = this._getVillageMaterials();
+    const hw = w * 0.5, hd = d * 0.5;
+    const y = Math.min(
+      getTerrainHeight(x, z),
+      getTerrainHeight(x + hw, z + hd),
+      getTerrainHeight(x - hw, z + hd),
+      getTerrainHeight(x + hw, z - hd),
+      getTerrainHeight(x - hw, z - hd)
+    ) - 0.35;
+
+    const grp = new THREE.Group();
+
+    // Deep stone foundation plinth so building NEVER floats on slopes
+    const found = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 5.2, d + 1.0), M.stone);
+    found.position.y = -2.2;
+    found.receiveShadow = true; found.castShadow = true;
+    grp.add(found);
+
+    // Lower stone story
+    const lowerH = twoStory ? h * 0.52 : h;
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(w, lowerH, d), M.stone);
+    lower.position.y = lowerH * 0.5;
+    lower.castShadow = true; lower.receiveShadow = true;
+    grp.add(lower);
+
+    let roofBaseY = lowerH;
+    let upperW = w, upperD = d;
+
+    // Optional overhanging half-timbered 2nd story (classic medieval tavern/inn)
+    if (twoStory) {
+      const upperH = h * 0.48;
+      upperW = w + 1.1; upperD = d + 1.1;
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(upperW, upperH, upperD), M.plaster);
+      upper.position.y = lowerH + upperH * 0.5;
+      upper.castShadow = true; upper.receiveShadow = true;
+      grp.add(upper);
+
+      // Timber corner & horizontal beams
+      const beamH = new THREE.Mesh(new THREE.BoxGeometry(upperW + 0.16, 0.35, upperD + 0.16), M.timber);
+      beamH.position.y = lowerH + 0.15;
+      grp.add(beamH);
+      const beamTop = new THREE.Mesh(new THREE.BoxGeometry(upperW + 0.16, 0.35, upperD + 0.16), M.timber);
+      beamTop.position.y = lowerH + upperH - 0.1;
+      grp.add(beamTop);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, upperH, 0.42), M.timber);
+          post.position.set(sx * (upperW * 0.5 - 0.1), lowerH + upperH * 0.5, sz * (upperD * 0.5 - 0.1));
+          grp.add(post);
+        }
+      }
+      roofBaseY = lowerH + upperH;
+    }
+
+    // Pitched 3D gable roof (triangular prism built from extruded/rotated roof slopes)
+    const roofMat = roofType === 'thatch' ? M.thatchRoof : roofType === 'red' ? M.redRoof : M.slateRoof;
+    const roofH = Math.max(3.6, upperD * 0.46);
+    const slopeLen = Math.hypot(upperD * 0.5 + 1.1, roofH);
+    const slopeAng = Math.atan2(roofH, upperD * 0.5 + 1.1);
+    for (const side of [-1, 1]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(upperW + 1.6, 0.48, slopeLen), roofMat);
+      panel.position.set(0, roofBaseY + roofH * 0.48, side * (upperD * 0.25 + 0.32));
+      panel.rotation.x = side * slopeAng;
+      panel.castShadow = true; panel.receiveShadow = true;
+      grp.add(panel);
+    }
+    // Gable end triangles (solid stone/plaster fill under the roof)
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(-upperD * 0.5, 0);
+    gableShape.lineTo(upperD * 0.5, 0);
+    gableShape.lineTo(0, roofH);
+    gableShape.closePath();
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.35, bevelEnabled: false });
+    gableGeo.rotateY(Math.PI / 2);
+    const gMat = twoStory ? M.plaster : M.stone;
+    for (const sx of [-1, 1]) {
+      const gMesh = new THREE.Mesh(gableGeo, gMat);
+      gMesh.position.set(sx * (upperW * 0.5 - 0.18), roofBaseY, 0);
+      grp.add(gMesh);
+    }
+    // Ridge beam
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(upperW + 1.8, 0.45, 0.45), M.timber);
+    ridge.position.set(0, roofBaseY + roofH, 0);
+    grp.add(ridge);
+
+    // Arched oak front door
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.2, 0.32), M.doorWood);
+    door.position.set(0, 1.6, d * 0.5 + 0.08);
+    grp.add(door);
+
+    // Warm glowing mullioned windows on front & back
+    const winOffsets = w >= 15 ? [-w * 0.32, w * 0.32] : [-w * 0.28, w * 0.28];
+    for (const wx of winOffsets) {
+      for (const sz of [-1, 1]) {
+        const win1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 0.22), M.windowGlow);
+        win1.position.set(wx, Math.min(3.0, lowerH * 0.56), sz * (d * 0.5 + 0.04));
+        grp.add(win1);
+        if (twoStory) {
+          const win2 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 0.22), M.windowGlow);
+          win2.position.set(wx, lowerH + (roofBaseY - lowerH) * 0.52, sz * (upperD * 0.5 + 0.05));
+          grp.add(win2);
+        }
+      }
+    }
+
+    // Optional stone chimney
+    if (chimney) {
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(1.5, roofH + 3.2, 1.5), M.stone);
+      chim.position.set(upperW * 0.32, roofBaseY + roofH * 0.55, -upperD * 0.18);
+      chim.castShadow = true;
+      grp.add(chim);
+    }
+
+    // Optional chapel belltower steeple
+    if (steeple) {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(5.6, h + 9.5, 5.6), M.stone);
+      tower.position.set(0, (h + 9.5) * 0.5, -d * 0.38);
+      tower.castShadow = true; tower.receiveShadow = true;
+      grp.add(tower);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(4.2, 11.5, 4), M.slateRoof);
+      spire.rotation.y = Math.PI * 0.25;
+      spire.position.set(0, h + 9.5 + 5.6, -d * 0.38);
+      spire.castShadow = true;
+      grp.add(spire);
+      const belfryWin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.8, 5.9), M.windowGlow);
+      belfryWin.position.set(0, h + 6.5, -d * 0.38);
+      grp.add(belfryWin);
+    }
+
+    // Optional front wooden tavern porch
+    if (porch) {
+      const pRoof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.32, 3.0), M.timber);
+      pRoof.position.set(0, 3.6, d * 0.5 + 1.5);
+      pRoof.rotation.x = 0.22;
+      grp.add(pRoof);
+      for (const sx of [-2.8, 2.8]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.6, 0.32), M.timber);
+        post.position.set(sx, 1.8, d * 0.5 + 2.7);
+        grp.add(post);
+      }
+    }
+
+    grp.position.set(x, y, z);
+    grp.rotation.y = rotY;
+    this.realmGroup.add(grp);
+
+    const colR = Math.max(w, d) * 0.54;
+    const totalH = roofBaseY + roofH + (steeple ? 12 : 0);
+    this.colliders.push({ x, z, r: colR, maxY: y + totalH });
+    this.destructibles.push({
+      mesh: grp,
+      pos: new THREE.Vector3(x, y + roofBaseY * 0.65, z),
+      groundY: y,
+      roofY: y + roofBaseY + roofH * 0.55,
+      rotY,
+      width: w,
+      height: totalH,
+      radius: colR + 2.5,
+      hp: twoStory || steeple ? 190 : 140,
+      maxHp: twoStory || steeple ? 190 : 140,
+      destroyed: false,
+      kind: 'painted_structure',
+      label,
+      colorHex: 0x3b2a1e,
+      burning: false,
+      burnTimer: 0,
+      burnHoles: 0,
+    });
+    return grp;
+  }
+
+  _build3DWindmill(x, z, rotY = -0.4) {
+    const M = this._getVillageMaterials();
+    const y = getTerrainHeight(x, z) - 0.5;
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 5.4, 16.5, 12), M.stone);
+    body.position.y = 7.2; body.castShadow = true; body.receiveShadow = true;
+    grp.add(body);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(4.2, 5.2, 12), M.slateRoof);
+    cap.position.y = 17.8; cap.castShadow = true;
+    grp.add(cap);
+    const hub = new THREE.Group();
+    hub.position.set(0, 14.5, 4.1);
+    for (let i = 0; i < 4; i++) {
+      const arm = new THREE.Group();
+      arm.rotation.z = (i * Math.PI) / 2;
+      const spar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 9.8, 0.25), M.timber);
+      spar.position.y = 4.9;
+      const sail = new THREE.Mesh(new THREE.BoxGeometry(1.85, 7.6, 0.08), M.plaster);
+      sail.position.set(0.85, 5.4, 0.06);
+      arm.add(spar, sail);
+      hub.add(arm);
+    }
+    grp.add(hub);
+    grp.position.set(x, y, z);
+    grp.rotation.y = rotY;
+    this.realmGroup.add(grp);
+    this.colliders.push({ x, z, r: 5.8, maxY: y + 20 });
+    return grp;
+  }
+
+  _build3DMarketStall(x, z, rotY = 0, colorIdx = 0) {
+    const M = this._getVillageMaterials();
+    const y = getTerrainHeight(x, z) - 0.15;
+    const grp = new THREE.Group();
+    const cloth = colorIdx % 3 === 0 ? M.clothRed : colorIdx % 3 === 1 ? M.clothBlue : M.clothGold;
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.35, 2.2), M.timber);
+    counter.position.y = 0.7; counter.castShadow = true;
+    grp.add(counter);
+    for (const sx of [-2.4, 2.4]) {
+      for (const sz of [-0.95, 0.95]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), M.timber);
+        post.position.set(sx, 1.8, sz);
+        grp.add(post);
+      }
+    }
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.18, 3.0), cloth);
+    awning.position.set(0, 3.7, 0);
+    awning.rotation.x = 0.18;
+    awning.castShadow = true;
+    grp.add(awning);
+    grp.position.set(x, y, z);
+    grp.rotation.y = rotY;
+    this.realmGroup.add(grp);
+    this.colliders.push({ x, z, r: 2.6, maxY: y + 3.8 });
+    return grp;
+  }
+
+  _build3DFountain(x, z) {
+    const M = this._getVillageMaterials();
+    const y = getTerrainHeight(x, z) - 0.1;
+    const grp = new THREE.Group();
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 1.4, 16), M.stone);
+    basin.position.y = 0.7; basin.receiveShadow = true; basin.castShadow = true;
+    grp.add(basin);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.25, 16), M.waterBlue);
+    water.position.y = 1.25;
+    grp.add(water);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.15, 4.6, 10), M.stone);
+    spire.position.y = 2.6; spire.castShadow = true;
+    grp.add(spire);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.1, 0.75, 12), M.stone);
+    bowl.position.y = 4.6;
+    grp.add(bowl);
+    grp.position.set(x, y, z);
+    this.realmGroup.add(grp);
+    this.colliders.push({ x, z, r: 4.5, maxY: y + 5.2 });
+    return grp;
+  }
+
   _placePaintedStructure(texPath, x, z, width, height, rotY = 0, crossed = false, colliderR = 5) {
     // Sample lowest corner across footprint & sink foundation firmly into sloped ground (zero floating buildings!)
     const half = Math.max(4, width * 0.36);
@@ -1252,18 +1531,24 @@ export class OpenWorldBuilder {
     this.realmGroup.add(cPlaza);
 
     if (realmId === 'european') {
-      // Pure European Highlands: thatched cottages, windmill, fountain, merchant cart, castle keep, watchtowers & gatehouse
-      this._placePaintedStructure('./assets/fantasy/euro_fountain.png', vx, vz, 11, 11, 0, true, 3.5);
-      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', vx - 29, vz - 18, 22, 20, 0.45, false, 7);
-      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', vx + 29, vz - 16, 20, 17, -0.5, false, 6.5);
-      this._placePaintedStructure('./assets/fantasy/bldg_chapel_real.png', vx - 28, vz + 22, 24, 28, 2.1, false, 7.5);
-      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx + 27, vz + 20, 17, 15, -1.8, false, 6);
-      this._placePaintedStructure('./assets/fantasy/euro_windmill.png', vx + 46, vz - 32, 22, 28, -0.4, false, 7);
+      // v11.3: Full 3D Cohesive Highland Village (zero flat 2D cardboard cutouts!)
+      this._build3DFountain(vx, vz);
+      this._build3DMedievalBuilding(vx - 26, vz - 16, { w: 18, d: 13, h: 11.5, rotY: 0.42, roofType: 'slate', twoStory: true, porch: true, label: 'The Wyvern Crown Tavern' });
+      this._build3DMedievalBuilding(vx + 27, vz - 14, { w: 15, d: 11, h: 8.2, rotY: -0.48, roofType: 'red', chimney: true, label: 'Emberhearth Blacksmith Forge' });
+      this._build3DMedievalBuilding(vx - 25, vz + 20, { w: 14, d: 20, h: 10.5, rotY: 2.05, roofType: 'slate', steeple: true, chimney: false, label: 'Highland Stone Chapel' });
+      this._build3DMedievalBuilding(vx + 25, vz + 18, { w: 13, d: 10, h: 7.4, rotY: -1.75, roofType: 'thatch', label: 'Thatched Highland Cottage' });
+      this._build3DMedievalBuilding(vx - 4,  vz - 30, { w: 14, d: 10, h: 8.5, rotY: 0.08, roofType: 'red', twoStory: true, label: 'Guildmaster Hall' });
+      this._build3DMedievalBuilding(vx + 40, vz + 4,  { w: 12, d: 9.5, h: 7.0, rotY: -1.35, roofType: 'thatch', label: 'East Lane Cottage' });
+      this._build3DMedievalBuilding(vx - 40, vz + 2,  { w: 12, d: 9.5, h: 7.2, rotY: 1.45, roofType: 'slate', label: 'West Meadow Cottage' });
+      this._build3DMedievalBuilding(vx + 10, vz + 32, { w: 13, d: 9.5, h: 7.5, rotY: -2.8, roofType: 'thatch', label: 'South Gatehouse Cottage' });
+      this._build3DWindmill(vx + 46, vz - 32, -0.45);
+      // Central 3D Market Stalls around the cobblestone plaza
+      this._build3DMarketStall(vx - 11, vz + 5, 0.6, 0);
+      this._build3DMarketStall(vx + 11, vz - 7, -0.7, 1);
+      this._build3DMarketStall(vx - 8,  vz - 12, 0.2, 2);
       // Lakeside Outpost Hamlet near the shore
-      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', 112, 145, 21, 19, -0.6, false, 7);
-      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', 136, 128, 19, 16, 0.4, false, 6);
-      this._placePaintedStructure('./assets/fantasy/euro_cart.png', vx + 16, vz + 22, 9, 7, -0.8, false, 3);
-      this._placePaintedStructure('./assets/fantasy/castle_gatehouse.png', vx, vz + 38, 26, 22, 0, false, 6);
+      this._build3DMedievalBuilding(112, 145, { w: 16, d: 11, h: 9.5, rotY: -0.6, roofType: 'slate', twoStory: true, porch: true, label: 'Lakeside Inn' });
+      this._build3DMedievalBuilding(136, 128, { w: 13, d: 10, h: 7.4, rotY: 0.4, roofType: 'thatch', label: 'Fisherman Cottage' });
       this._addDragonMarketShrine(vx + 16, vz + 2, 'Emberhearth Royal Dragon Market', def.bannerTex);
 
       this._placeLandmarkGlb('./assets/models/kit_european_castle.glb', cx, cz - 14, 6.2, 0.0, 22, mySeq);
