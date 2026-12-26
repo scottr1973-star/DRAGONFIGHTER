@@ -764,7 +764,7 @@ export class OpenWorldBuilder {
     merged.setAttribute('uv', new THREE.BufferAttribute(mUv, 2));
     merged.setIndex(new THREE.BufferAttribute(mIdx, 1));
 
-    const maxTufts = 3600;
+    const maxTufts = 5200;
     const inst = new THREE.InstancedMesh(merged, mat, maxTufts);
     inst.receiveShadow = true;
     const dummy = new THREE.Object3D();
@@ -772,9 +772,9 @@ export class OpenWorldBuilder {
     let seed = 1337;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-    for (let attempt = 0; attempt < 11000 && placed < maxTufts; attempt++) {
+    for (let attempt = 0; attempt < 16000 && placed < maxTufts; attempt++) {
       // Cluster richly around Emberhearth Village (185, 195), lakeside meadows, and Highland castle hills!
-      const nearVillage = attempt < 5200;
+      const nearVillage = attempt < 8200;
       const cx = nearVillage ? 185 : 0;
       const cz = nearVillage ? 195 : -120;
       const spread = nearVillage ? 240 : 480;
@@ -1601,7 +1601,265 @@ export class OpenWorldBuilder {
   }
 
   // Strictly theme-pure architecture — ZERO cross-pollination across worlds!
+  _getArchMaterials() {
+    if (this._realArchMats) return this._realArchMats;
+    const timberTex = this._loadTex('./assets/textures/arch_timber_plaster.jpg', 2, 1, true);
+    const slateTex = this._loadTex('./assets/textures/arch_slate_roof.jpg', 3, 2, true);
+    const stoneTex = this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2, true);
+    const stoneNorm = this._loadTex('./assets/textures/tex_castle_ashlar_normal.jpg', 2, 2, false);
+    const pagodaTex = this._loadTex('./assets/textures/tex_chinese_pagoda_albedo.jpg', 2, 2, true);
+    const staveTex = this._loadTex('./assets/textures/tex_norse_stave_albedo.jpg', 2, 2, true);
+    const aztecTex = this._loadTex('./assets/textures/tex_aztec_temple_albedo.jpg', 2, 2, true);
+    const winTex = this._loadTex('./assets/textures/arch_medieval_window.jpg', 1, 1, true);
+    const doorTex = this._loadTex('./assets/textures/arch_medieval_door.jpg', 1, 1, true);
+
+    this._realArchMats = {
+      timber: new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.86, metalness: 0.04 }),
+      slate: new THREE.MeshStandardMaterial({ map: slateTex, roughness: 0.78, metalness: 0.08 }),
+      stone: new THREE.MeshStandardMaterial({ map: stoneTex, normalMap: stoneNorm, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.88, metalness: 0.05 }),
+      darkWood: new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.9, metalness: 0.04 }),
+      goldTrim: new THREE.MeshStandardMaterial({ color: 0xd4a438, roughness: 0.35, metalness: 0.78 }),
+      bannerRed: new THREE.MeshStandardMaterial({ color: 0x9c181e, roughness: 0.68, side: THREE.DoubleSide }),
+      pagoda: new THREE.MeshStandardMaterial({ map: pagodaTex, roughness: 0.72, metalness: 0.12 }),
+      pagodaRoof: new THREE.MeshStandardMaterial({ color: 0x1e4d46, roughness: 0.55, metalness: 0.22 }),
+      stave: new THREE.MeshStandardMaterial({ map: staveTex, roughness: 0.88, metalness: 0.06 }),
+      aztec: new THREE.MeshStandardMaterial({ map: aztecTex, roughness: 0.86, metalness: 0.06 }),
+      win: new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0xffb454), emissiveIntensity: 0.52, roughness: 0.55 }),
+      door: new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.82, metalness: 0.12 }),
+      water: new THREE.MeshStandardMaterial({ color: 0x166d7a, roughness: 0.12, metalness: 0.28 }),
+      forgeGlow: new THREE.MeshStandardMaterial({ color: 0xff6214, emissive: new THREE.Color(0xff4e08), emissiveIntensity: 2.2, roughness: 0.4 }),
+    };
+    return this._realArchMats;
+  }
+
+  // Helper: pitched 3D triangular prism gable roof
+  _makeGableRoof(w, h, d, mat) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-w * 0.5, 0);
+    shape.lineTo(w * 0.5, 0);
+    shape.lineTo(0, h);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+    geo.translate(0, 0, -d * 0.5);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // v12.0: 100% SOLID 3D ARCHITECTURAL BUILDINGS (Zero X-shaped fake billboards!)
+  _buildReal3DBuilding(kind, x, z, rotY = 0, scale = 1.0, colRadius = 8.0) {
+    const M = this._getArchMaterials();
+    const y = Math.max(WATER_LEVEL + 0.4, getTerrainHeight(x, z));
+    const grp = new THREE.Group();
+    grp.position.set(x, y - 0.35, z);
+    grp.rotation.y = rotY;
+    grp.scale.setScalar(scale);
+
+    const addWin = (px, py, pz, ry, w = 2.0, h = 2.6) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.win);
+      m.position.set(px, py, pz);
+      m.rotation.y = ry;
+      grp.add(m);
+    };
+    const addDoor = (px, py, pz, ry, w = 2.6, h = 4.0) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.door);
+      m.position.set(px, py, pz);
+      m.rotation.y = ry;
+      grp.add(m);
+    };
+
+    if (kind === 'tavern') {
+      // Stone lower story + overhanging half-timbered upper story + steep slate gable roof + chimney + porch
+      const base = new THREE.Mesh(new THREE.BoxGeometry(15.5, 5.2, 11.5), M.stone);
+      base.position.y = 2.6; base.castShadow = true; base.receiveShadow = true;
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(16.6, 5.4, 12.6), M.timber);
+      upper.position.y = 7.9; upper.castShadow = true; upper.receiveShadow = true;
+      const roof = this._makeGableRoof(14.2, 5.8, 17.8, M.slate);
+      roof.rotation.y = Math.PI / 2;
+      roof.position.y = 10.5;
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(2.1, 6.4, 2.1), M.stone);
+      chimney.position.set(5.2, 13.8, -2.8); chimney.castShadow = true;
+      // Front wooden awning porch
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 3.0), M.slate);
+      awning.position.set(0, 4.5, 7.0); awning.rotation.x = 0.25;
+      for (const px of [-2.4, 2.4]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 4.4, 0.35), M.darkWood);
+        post.position.set(px, 2.2, 8.2);
+        grp.add(post);
+      }
+      grp.add(base, upper, roof, chimney, awning);
+      addDoor(0, 2.0, 5.82, 0, 2.6, 3.9);
+      for (const wx of [-4.6, 4.6]) {
+        addWin(wx, 3.0, 5.82, 0, 2.1, 2.5);
+        addWin(wx, 8.0, 6.36, 0, 2.2, 2.7);
+        addWin(wx, 8.0, -6.36, Math.PI, 2.2, 2.7);
+      }
+      addWin(0, 8.0, 6.36, 0, 2.2, 2.7);
+      for (const wz of [-2.8, 2.8]) {
+        addWin(8.36, 8.0, wz, Math.PI / 2, 2.1, 2.6);
+        addWin(-8.36, 8.0, wz, -Math.PI / 2, 2.1, 2.6);
+      }
+    } else if (kind === 'forge') {
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(13.5, 6.4, 10.5), M.stone);
+      hall.position.y = 3.2; hall.castShadow = true; hall.receiveShadow = true;
+      const roof = this._makeGableRoof(12.2, 4.8, 15.0, M.slate);
+      roof.rotation.y = Math.PI / 2;
+      roof.position.y = 6.35;
+      const stack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 8.8, 2.6), M.stone);
+      stack.position.set(-4.5, 9.6, -2.5); stack.castShadow = true;
+      // Glowing smithy hearth & open timber porch
+      const leanRoof = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.4, 5.2), M.slate);
+      leanRoof.position.set(1.5, 4.8, 7.6); leanRoof.rotation.x = 0.22;
+      const hearth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.8, 2.2), M.stone);
+      hearth.position.set(-1.2, 0.9, 6.4);
+      const fire = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 1.2), M.forgeGlow);
+      fire.position.set(-1.2, 1.9, 6.4);
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.8), M.darkWood);
+      anvil.position.set(2.8, 0.55, 7.6);
+      grp.add(hall, roof, stack, leanRoof, hearth, fire, anvil);
+      addDoor(3.2, 2.0, 5.32, 0, 2.5, 3.8);
+      addWin(-3.4, 3.6, 5.32, 0, 2.1, 2.5);
+      addWin(6.82, 3.6, 0, Math.PI / 2, 2.1, 2.5);
+      addWin(-6.82, 3.6, 0, -Math.PI / 2, 2.1, 2.5);
+    } else if (kind === 'chapel') {
+      // Grand 3D stone cathedral nave + twin square bell towers with steep slate spires & gilded crosses
+      const nave = new THREE.Mesh(new THREE.BoxGeometry(14.5, 11.5, 22.0), M.stone);
+      nave.position.y = 5.75; nave.castShadow = true; nave.receiveShadow = true;
+      const naveRoof = this._makeGableRoof(16.0, 7.2, 23.2, M.slate);
+      naveRoof.position.y = 11.45;
+      grp.add(nave, naveRoof);
+      for (const tx of [-5.8, 5.8]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(5.6, 20.5, 5.6), M.stone);
+        tower.position.set(tx, 10.25, 9.2); tower.castShadow = true;
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(4.4, 10.5, 4), M.slate);
+        spire.position.set(tx, 25.6, 9.2); spire.rotation.y = Math.PI / 4; spire.castShadow = true;
+        const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.6, 0.24), M.goldTrim);
+        crossV.position.set(tx, 31.8, 9.2);
+        const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.24, 0.24), M.goldTrim);
+        crossH.position.set(tx, 32.3, 9.2);
+        grp.add(tower, spire, crossV, crossH);
+        addWin(tx, 16.0, 12.06, 0, 2.0, 3.2);
+        addWin(tx, 9.5, 12.06, 0, 1.9, 2.8);
+      }
+      addDoor(0, 2.9, 11.08, 0, 4.2, 5.6);
+      addWin(0, 8.6, 11.08, 0, 3.2, 3.6);
+      for (const wz of [-6.0, 0.0, 6.0]) {
+        addWin(7.32, 6.2, wz, Math.PI / 2, 2.2, 4.2);
+        addWin(-7.32, 6.2, wz, -Math.PI / 2, 2.2, 4.2);
+      }
+    } else if (kind === 'cottage') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(11.0, 3.4, 8.8), M.stone);
+      base.position.y = 1.7; base.castShadow = true; base.receiveShadow = true;
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.8, 9.4), M.timber);
+      upper.position.y = 5.3; upper.castShadow = true; upper.receiveShadow = true;
+      const roof = this._makeGableRoof(10.8, 4.6, 12.8, M.slate);
+      roof.rotation.y = Math.PI / 2;
+      roof.position.y = 7.15;
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4.8, 1.6), M.stone);
+      chimney.position.set(3.4, 10.2, -1.8);
+      grp.add(base, upper, roof, chimney);
+      addDoor(0, 1.75, 4.46, 0, 2.2, 3.4);
+      addWin(-3.4, 5.2, 4.76, 0, 1.8, 2.2);
+      addWin(3.4, 5.2, 4.76, 0, 1.8, 2.2);
+      addWin(0, 5.2, -4.76, Math.PI, 1.9, 2.2);
+      addWin(5.86, 5.2, 0, Math.PI / 2, 1.8, 2.2);
+      addWin(-5.86, 5.2, 0, -Math.PI / 2, 1.8, 2.2);
+    } else if (kind === 'windmill') {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 5.8, 18.0, 12), M.stone);
+      tower.position.y = 9.0; tower.castShadow = true; tower.receiveShadow = true;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(4.6, 5.2, 12), M.slate);
+      cap.position.y = 20.5; cap.castShadow = true;
+      const hub = new THREE.Group();
+      hub.position.set(0, 16.5, 4.5);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.8, 8), M.darkWood);
+      axle.rotation.x = Math.PI / 2;
+      hub.add(axle);
+      for (let b = 0; b < 4; b++) {
+        const bladeGrp = new THREE.Group();
+        bladeGrp.rotation.z = (b * Math.PI) / 2;
+        const spar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 10.5, 0.25), M.darkWood);
+        spar.position.y = 5.4;
+        const sail = new THREE.Mesh(new THREE.BoxGeometry(2.1, 8.2, 0.08), M.timber);
+        sail.position.set(1.1, 6.0, 0.06);
+        bladeGrp.add(spar, sail);
+        hub.add(bladeGrp);
+      }
+      grp.add(tower, cap, hub);
+      addDoor(0, 1.9, 5.55, 0, 2.2, 3.6);
+      addWin(0, 9.5, 4.85, 0, 1.7, 2.3);
+      if (!this.windmillHubs) this.windmillHubs = [];
+      this.windmillHubs.push(hub);
+    } else if (kind === 'fountain') {
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.2, 1.5, 8), M.stone);
+      basin.position.y = 0.75; basin.receiveShadow = true;
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 0.2, 8), M.water);
+      water.position.y = 1.45;
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 4.6, 8), M.stone);
+      ped.position.y = 2.8;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 1.2, 0.9, 8), M.stone);
+      bowl.position.y = 4.9;
+      grp.add(basin, water, ped, bowl);
+    } else if (kind === 'gatehouse') {
+      for (const tx of [-7.5, 7.5]) {
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.5, 19.5, 10), M.stone);
+        tw.position.set(tx, 9.75, 0); tw.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(4.8, 6.2, 10), M.slate);
+        cap.position.set(tx, 22.4, 0); cap.castShadow = true;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.2, 6), M.darkWood);
+        pole.position.set(tx, 27.0, 0);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.2), M.bannerRed);
+        flag.position.set(tx + 1.4, 28.4, 0);
+        grp.add(tw, cap, pole, flag);
+        addWin(tx, 12.5, 4.25, 0, 2.0, 2.8);
+        addWin(tx, 12.5, -4.25, Math.PI, 2.0, 2.8);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(11.5, 7.0, 6.5), M.stone);
+      bridge.position.y = 11.5; bridge.castShadow = true;
+      grp.add(bridge);
+      addWin(0, 12.0, 3.32, 0, 2.4, 3.0);
+    } else if (kind === 'pagoda') {
+      for (let t = 0; t < 4; t++) {
+        const r = 8.5 - t * 1.4;
+        const h = 5.4;
+        const y0 = t * 5.2 + h * 0.5;
+        const tier = new THREE.Mesh(new THREE.BoxGeometry(r * 1.5, h, r * 1.5), M.pagoda);
+        tier.position.y = y0; tier.castShadow = true;
+        const eaves = new THREE.Mesh(new THREE.ConeGeometry(r * 1.42, 2.8, 4), M.pagodaRoof);
+        eaves.position.y = y0 + h * 0.5 + 1.0; eaves.rotation.y = Math.PI / 4;
+        grp.add(tier, eaves);
+      }
+    } else if (kind === 'stave') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(13.0, 7.0, 16.0), M.stave);
+      base.position.y = 3.5; base.castShadow = true;
+      const r1 = this._makeGableRoof(15.2, 6.5, 17.5, M.slate); r1.position.y = 6.9;
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(8.0, 5.5, 10.0), M.stave);
+      upper.position.y = 11.5;
+      const r2 = this._makeGableRoof(9.6, 6.2, 11.4, M.slate); r2.position.y = 14.2;
+      grp.add(base, r1, upper, r2);
+      addDoor(0, 2.2, 8.08, 0, 2.8, 4.2);
+      addWin(0, 11.8, 5.08, 0, 2.0, 2.6);
+    } else if (kind === 'pyramid') {
+      for (let s = 0; s < 5; s++) {
+        const w = 22.0 - s * 3.6;
+        const step = new THREE.Mesh(new THREE.BoxGeometry(w, 3.4, w), M.aztec);
+        step.position.y = s * 3.4 + 1.7; step.castShadow = true; step.receiveShadow = true;
+        grp.add(step);
+      }
+      const temple = new THREE.Mesh(new THREE.BoxGeometry(5.2, 4.2, 5.2), M.aztec);
+      temple.position.y = 19.1;
+      const goldCap = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.7, 5.6), M.goldTrim);
+      goldCap.position.y = 21.5;
+      grp.add(temple, goldCap);
+    }
+
+    this.realmGroup.add(grp);
+    if (colRadius > 0 && Array.isArray(this.colliders)) this.colliders.push({ x, z, r: colRadius * scale });
+    return grp;
+  }
+
   _buildThemePureArchitecture(realmId, def, mySeq) {
+    this.windmillHubs = [];
     const vx = 185, vz = 195, vy = getTerrainHeight(vx, vz);
     const cx = 0, cz = -310, cy = getTerrainHeight(cx, cz);
 
@@ -1614,66 +1872,55 @@ export class OpenWorldBuilder {
     this.realmGroup.add(cPlaza);
 
     if (realmId === 'european') {
-      // v11.5: Restored Photorealistic Highland Village (studio-rendered PBR stone/timber tavern, forge, chapel, cottages, windmill & fountain with crossed 360° depth!)
-      this._placePaintedStructure('./assets/fantasy/euro_fountain.png', vx, vz, 11, 11, 0, true, 3.5);
-      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', vx - 28, vz - 18, 23, 21, 0.45, true, 7.5);
-      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', vx + 28, vz - 16, 21, 18, -0.5, true, 7);
-      this._placePaintedStructure('./assets/fantasy/bldg_chapel_real.png', vx - 27, vz + 22, 25, 29, 2.1, true, 8);
-      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx + 26, vz + 20, 18, 16, -1.8, true, 6.5);
-      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx - 4, vz - 32, 19, 17, 0.1, true, 6.5);
-      this._placePaintedStructure('./assets/fantasy/euro_cottage.png', vx + 40, vz + 4, 17, 15, -1.3, true, 6);
-      this._placePaintedStructure('./assets/fantasy/euro_windmill.png', vx + 46, vz - 32, 23, 29, -0.4, true, 7.5);
+      // v12.0: 100% REAL SOLID 3D MEDIEVAL VILLAGE & CITADEL (Zero X-shaped fake billboards!)
+      this._buildReal3DBuilding('fountain', vx, vz, 0, 1.0, 5.8);
+      this._buildReal3DBuilding('tavern', vx - 28, vz - 18, 0.45, 1.05, 9.0);
+      this._buildReal3DBuilding('forge', vx + 28, vz - 16, -0.5, 1.0, 8.0);
+      this._buildReal3DBuilding('chapel', vx - 27, vz + 22, 2.1, 1.0, 10.5);
+      this._buildReal3DBuilding('cottage', vx + 26, vz + 20, -1.8, 1.0, 7.0);
+      this._buildReal3DBuilding('cottage', vx - 4, vz - 32, 0.1, 1.05, 7.0);
+      this._buildReal3DBuilding('cottage', vx + 40, vz + 4, -1.3, 0.95, 6.5);
+      this._buildReal3DBuilding('windmill', vx + 46, vz - 32, -0.4, 1.0, 6.5);
       // Lakeside Outpost Hamlet near the shore
-      this._placePaintedStructure('./assets/fantasy/bldg_tavern_real.png', 112, 145, 21, 19, -0.6, true, 7);
-      this._placePaintedStructure('./assets/fantasy/bldg_forge_real.png', 136, 128, 19, 16, 0.4, true, 6.5);
-      this._placePaintedStructure('./assets/fantasy/euro_cart.png', vx + 16, vz + 22, 9, 7, -0.8, true, 3);
-      this._placePaintedStructure('./assets/fantasy/castle_gatehouse.png', vx, vz + 38, 26, 22, 0, false, 6.5);
+      this._buildReal3DBuilding('tavern', 112, 145, -0.6, 0.92, 8.0);
+      this._buildReal3DBuilding('forge', 136, 128, 0.4, 0.9, 7.5);
+      this._buildReal3DBuilding('gatehouse', vx, vz + 38, 0, 1.0, 6.0);
       this._addDragonMarketShrine(vx + 16, vz + 2, 'Emberhearth Royal Dragon Market', def.bannerTex);
 
       this._placeLandmarkGlb('./assets/models/kit_european_castle.glb', cx, cz - 14, 6.2, 0.0, 22, mySeq);
-      this._placePaintedStructure('./assets/fantasy/landmark_european_castle.png', cx, cz - 46, 56, 62, 0, false, 14);
-      this._placePaintedStructure('./assets/fantasy/castle_gatehouse.png', cx, cz + 44, 34, 28, 0, false, 8);
-      this._placePaintedStructure('./assets/fantasy/castle_watchtower.png', cx - 44, cz - 18, 22, 36, 0.4, false, 6);
-      this._placePaintedStructure('./assets/fantasy/castle_watchtower.png', cx + 44, cz - 18, 22, 36, -0.4, false, 6);
-      this._placePaintedStructure('./assets/fantasy/gargoyle_stone.png', cx - 18, cz + 46, 9, 11, 0.2, true, 3);
-      this._placePaintedStructure('./assets/fantasy/gargoyle_stone.png', cx + 18, cz + 46, 9, 11, -0.2, true, 3);
+      this._buildReal3DBuilding('gatehouse', cx, cz + 44, 0, 1.25, 8.0);
+      this._buildReal3DBuilding('chapel', cx - 44, cz - 18, 0.4, 1.1, 11.0);
+      this._buildReal3DBuilding('tavern', cx + 44, cz - 18, -0.4, 1.15, 9.5);
       this._addDragonMarketShrine(cx + 22, cz + 14, 'Highland Citadel Dragon Stable', def.bannerTex);
     } else if (realmId === 'chinese') {
-      // Pure Imperial Jade Sky: Pagoda sanctuaries & Chinese banners only!
       this._placeLandmarkGlb('./assets/models/kit_chinese_pagoda.glb', vx, vz - 18, 4.6, 0.2, 15, mySeq);
-      this._placePaintedStructure('./assets/fantasy/landmark_chinese_pagoda.png', vx - 28, vz + 12, 26, 34, 0.5, true, 7);
-      this._placePaintedStructure('./assets/fantasy/landmark_chinese_pagoda.png', vx + 28, vz + 14, 26, 34, -0.5, true, 7);
+      this._buildReal3DBuilding('pagoda', vx - 28, vz + 12, 0.5, 1.0, 8.0);
+      this._buildReal3DBuilding('pagoda', vx + 28, vz + 14, -0.5, 1.0, 8.0);
       this._addDragonMarketShrine(vx + 12, vz + 22, 'Blossom Terrace Dragon Trader', def.bannerTex);
 
       this._placeLandmarkGlb('./assets/models/kit_chinese_pagoda.glb', cx, cz - 12, 6.6, 0.0, 22, mySeq);
-      this._placePaintedStructure('./assets/fantasy/landmark_chinese_pagoda.png', cx - 42, cz - 20, 34, 46, 0.4, true, 9);
-      this._placePaintedStructure('./assets/fantasy/landmark_chinese_pagoda.png', cx + 42, cz - 20, 34, 46, -0.4, true, 9);
+      this._buildReal3DBuilding('pagoda', cx - 42, cz - 20, 0.4, 1.25, 10.0);
+      this._buildReal3DBuilding('pagoda', cx + 42, cz - 20, -0.4, 1.25, 10.0);
       this._addDragonMarketShrine(cx + 22, cz + 18, 'Imperial Jade Dragon Stable', def.bannerTex);
     } else if (realmId === 'nordic') {
-      // Pure Frostspire Fjord: Norse Stave Halls, stone gargoyles & Nordic banners only!
       this._placeLandmarkGlb('./assets/models/kit_norse_stave.glb', vx, vz - 18, 4.5, 0.3, 15, mySeq);
-      this._placePaintedStructure('./assets/fantasy/landmark_norse_stave.png', vx - 28, vz + 10, 26, 34, 0.6, true, 7);
-      this._placePaintedStructure('./assets/fantasy/landmark_norse_stave.png', vx + 28, vz + 12, 26, 34, -0.6, true, 7);
+      this._buildReal3DBuilding('stave', vx - 28, vz + 10, 0.6, 1.0, 8.5);
+      this._buildReal3DBuilding('stave', vx + 28, vz + 12, -0.6, 1.0, 8.5);
       this._addDragonMarketShrine(vx - 10, vz + 22, 'Frosthold Drake Outfitter', def.bannerTex);
 
       this._placeLandmarkGlb('./assets/models/kit_norse_stave.glb', cx, cz - 14, 6.4, 0.0, 22, mySeq);
-      this._placePaintedStructure('./assets/fantasy/landmark_norse_stave.png', cx - 42, cz - 16, 32, 42, 0.4, true, 9);
-      this._placePaintedStructure('./assets/fantasy/landmark_norse_stave.png', cx + 42, cz - 16, 32, 42, -0.4, true, 9);
-      this._placePaintedStructure('./assets/fantasy/gargoyle_stone.png', cx - 18, cz + 38, 9, 11, 0.2, true, 3);
-      this._placePaintedStructure('./assets/fantasy/gargoyle_stone.png', cx + 18, cz + 38, 9, 11, -0.2, true, 3);
+      this._buildReal3DBuilding('stave', cx - 42, cz - 16, 0.4, 1.2, 10.0);
+      this._buildReal3DBuilding('stave', cx + 42, cz - 16, -0.4, 1.2, 10.0);
       this._addDragonMarketShrine(cx + 22, cz + 16, 'Frostspire Jarl Dragon Stable', def.bannerTex);
     } else if (realmId === 'aztec') {
-      // Pure Solar Quetzal Mesa: Aztec Sun Pyramids, bronze guardians & Quetzal banners only!
       this._placeLandmarkGlb('./assets/models/kit_aztec_pyramid.glb', vx, vz - 20, 4.4, 0.3, 18, mySeq);
-      this._placePaintedStructure('./assets/fantasy/landmark_aztec_pyramid.png', vx - 30, vz + 14, 30, 28, 0.5, false, 8);
-      this._placePaintedStructure('./assets/fantasy/gargoyle_bronze.png', vx + 24, vz + 18, 9, 11, -0.4, true, 3);
+      this._buildReal3DBuilding('pyramid', vx - 30, vz + 14, 0.5, 0.85, 10.0);
+      this._buildReal3DBuilding('pyramid', vx + 28, vz + 16, -0.4, 0.78, 9.0);
       this._addDragonMarketShrine(vx + 10, vz + 24, 'Quetzal Sun Dragon Market', def.bannerTex);
 
       this._placeLandmarkGlb('./assets/models/kit_aztec_pyramid.glb', cx, cz - 14, 6.8, 0.0, 26, mySeq);
-      this._placePaintedStructure('./assets/fantasy/landmark_aztec_pyramid.png', cx - 46, cz - 18, 42, 40, 0.5, false, 10);
-      this._placePaintedStructure('./assets/fantasy/landmark_aztec_pyramid.png', cx + 46, cz - 18, 42, 40, -0.5, false, 10);
-      this._placePaintedStructure('./assets/fantasy/gargoyle_bronze.png', cx - 22, cz + 38, 10, 12, 0.2, true, 3);
-      this._placePaintedStructure('./assets/fantasy/gargoyle_bronze.png', cx + 22, cz + 38, 10, 12, -0.2, true, 3);
+      this._buildReal3DBuilding('pyramid', cx - 46, cz - 18, 0.5, 1.15, 12.0);
+      this._buildReal3DBuilding('pyramid', cx + 46, cz - 18, -0.5, 1.15, 12.0);
       this._addDragonMarketShrine(cx + 24, cz + 18, 'Solar Temple Dragon Stable', def.bannerTex);
     }
   }
@@ -2016,7 +2263,24 @@ export class OpenWorldBuilder {
         const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 3.8, 4), trimMat);
         roof.position.y = 7.1;
         roof.rotation.y = Math.PI / 4;
-        hut.add(body, roof);
+        // Photorealistic oak arched door & glowing candlelit stone windows on every cottage
+        const hDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.8), this._archDoorMat);
+        hDoor.position.set(0, 1.45, 3.04);
+        const hWinL = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), this._archWinMat);
+        hWinL.position.set(-2.15, 3.1, 3.04);
+        const hWinR = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), this._archWinMat);
+        hWinR.position.set(2.15, 3.1, 3.04);
+        const hWinSide = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), this._archWinMat);
+        hWinSide.position.set(3.64, 3.1, 0);
+        hWinSide.rotation.y = Math.PI / 2;
+        const hBannerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6), trimMat);
+        hBannerPole.position.set(0, 9.6, 0);
+        const hPennant = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.8, 0.85),
+          new THREE.MeshStandardMaterial({ color: realmId === 'chinese' ? 0xd9a74a : 0xa81c22, roughness: 0.65, side: THREE.DoubleSide })
+        );
+        hPennant.position.set(0.9, 10.6, 0);
+        hut.add(body, roof, hDoor, hWinL, hWinR, hWinSide, hBannerPole, hPennant);
         this.realmGroup.add(hut);
 
         this.destructibles.push({

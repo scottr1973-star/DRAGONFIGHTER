@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER v11.1 — Realm-Pure Open World &amp; Combat</title>
+  <title>DRAGON FIGHTER v12.0 — Realm-Pure Open World &amp; Combat</title>
   <meta name="theme-color" content="#0b1116" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Dragon Fighter" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-  <link rel="stylesheet" href="./src/openworld/openworld.css?v=11.1" />
+  <link rel="stylesheet" href="./src/openworld/openworld.css?v=12.0" />
   <script type="importmap">
   {
     "imports": {
@@ -58,23 +59,26 @@
       </div>
     </div>
 
-    <div class="top-right">
-      <button id="btnCam" class="f-btn" type="button">3RD CAM</button>
-      <button id="btnMarket" class="f-btn gold" type="button">MARKET &amp; STABLE</button>
-      <button id="btnCall" class="f-btn" type="button">CALL DRAGON</button>
-      <button id="btnTouch" class="f-btn" type="button">PAD</button>
-      <button id="btnFull" class="f-btn" type="button">FULL</button>
-      <a href="./index.html" class="f-btn">ARCADE MODE</a>
+    <div class="top-right-stack">
+      <div class="top-right">
+        <button id="btnCam" class="f-btn" type="button">3RD CAM</button>
+        <button id="btnMarket" class="f-btn gold" type="button">MARKET &amp; STABLE</button>
+        <button id="btnCall" class="f-btn" type="button">CALL DRAGON</button>
+        <button id="btnTouch" class="f-btn" type="button">PAD</button>
+        <button id="btnPhoto" class="f-btn" type="button" title="Toggle Clean Photo Mode (P)">HUD</button>
+        <button id="btnFull" class="f-btn" type="button">FULL</button>
+        <a href="./index.html" class="f-btn">ARCADE</a>
+      </div>
+      <!-- REALM-PURE STREAMING WORLD SWITCHER (Stacked cleanly under action bar, zero overlap) -->
+      <div id="realmBar" aria-label="Travel to Realm">
+        <button class="r-chip active" data-realm="european" type="button">1 · Highlands</button>
+        <button class="r-chip" data-realm="chinese" type="button">2 · Jade Sky</button>
+        <button class="r-chip" data-realm="nordic" type="button">3 · Frostspire</button>
+        <button class="r-chip" data-realm="aztec" type="button">4 · Quetzal</button>
+      </div>
     </div>
   </div>
-
-  <!-- REALM-PURE STREAMING WORLD SWITCHER -->
-  <div id="realmBar" aria-label="Travel to Realm">
-    <button class="r-chip active" data-realm="european" type="button">1 · Highlands</button>
-    <button class="r-chip" data-realm="chinese" type="button">2 · Jade Sky</button>
-    <button class="r-chip" data-realm="nordic" type="button">3 · Frostspire</button>
-    <button class="r-chip" data-realm="aztec" type="button">4 · Quetzal</button>
-  </div>
+  <button id="btnShowHud" class="f-btn photo-restore" type="button">SHOW HUD</button>
 
   <!-- CONTEXTUAL INTERACT PROMPT & TOAST -->
   <button id="interactPrompt" class="hidden" type="button">PRESS [E] TO INTERACT</button>
@@ -172,5 +176,15 @@
 </div>
 
 <script type="module" src="./src/openworld/openworldMain.js?v=11.1"></script>
+<script>
+(function(){
+  const toggle = () => document.body.classList.toggle('photo-mode');
+  document.getElementById('btnPhoto')?.addEventListener('click', toggle);
+  document.getElementById('btnShowHud')?.addEventListener('click', toggle);
+  window.addEventListener('keydown', (e) => {
+    if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey) toggle();
+  });
+})();
+</script>
 </body>
 </html>

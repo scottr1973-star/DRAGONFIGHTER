@@ -180,9 +180,20 @@ export class CombatSystem {
 
     this.bloodTex = makeBloodDecalTex();
     this.shadowTex = makeContactShadowTex();
-    this.bloodDropGeo = new THREE.SphereGeometry(0.11, 6, 5);
-    this.bloodMatBright = new THREE.MeshBasicMaterial({ color: 0xcc0a12 });
-    this.bloodMatDark = new THREE.MeshBasicMaterial({ color: 0x6e0308 });
+    this.bloodDropGeo = new THREE.SphereGeometry(0.085, 6, 5);
+    this.bloodMatBright = new THREE.MeshStandardMaterial({ color: 0x6e0408, roughness: 0.12, metalness: 0.10 });
+    this.bloodMatDark = new THREE.MeshStandardMaterial({ color: 0x2e0103, roughness: 0.14, metalness: 0.08 });
+    this.bloodMistTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const rg = g.createRadialGradient(64, 64, 4, 64, 64, 60);
+      rg.addColorStop(0, 'rgba(95, 4, 8, 0.72)');
+      rg.addColorStop(0.45, 'rgba(65, 2, 5, 0.36)');
+      rg.addColorStop(1, 'rgba(40, 0, 2, 0)');
+      g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    })();
+    this.bloodMists = [];
     this.decalGeo = new THREE.PlaneGeometry(1, 1);
     this.decalGeo.rotateX(-Math.PI / 2);
 
@@ -274,23 +285,97 @@ export class CombatSystem {
     const y = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(x, z));
     const grp = new THREE.Group();
 
-    // v11.2: 3D Articulated Warrior Rig (real 3D pitch lean, roll stride, wind-up crouch, cleave lunge & death collapse!)
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      transparent: true,
-      alphaTest: 0.22,
-      side: THREE.DoubleSide,
-      roughness: 0.52,
-      metalness: 0.18,
-      color: 0xffffff,
-    });
+    // v12.0: REAL 3D ARTICULATED ARMORED WARRIOR RIG (independent legs, arms, shield, 3D blade, cape & helmet!)
+    const realmPal = {
+      european: { armor: 0x7a828c, cloth: 0x8b161c, trim: 0xc9a042, skin: 0xd8b294 },
+      chinese:  { armor: 0x8d2922, cloth: 0x1c4a3e, trim: 0xdcb24c, skin: 0xdcb896 },
+      nordic:   { armor: 0x525a64, cloth: 0x2a3b4e, trim: 0x9aa4b0, skin: 0xdab89c },
+      aztec:    { armor: 0xb88628, cloth: 0x1c5c42, trim: 0xe2b838, skin: 0xb88058 },
+    }[this.realmId] || { armor: 0x7a828c, cloth: 0x8b161c, trim: 0xc9a042, skin: 0xd8b294 };
+
+    const mat = new THREE.MeshStandardMaterial({ color: realmPal.armor, roughness: 0.34, metalness: 0.72 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: realmPal.cloth, roughness: 0.82, metalness: 0.06, side: THREE.DoubleSide });
+    const trimMat = new THREE.MeshStandardMaterial({ color: realmPal.trim, roughness: 0.32, metalness: 0.78 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.88 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.85, metalness: 0.12 });
+
     const sprite = new THREE.Group();
-    sprite.position.y = 0.0;
-    const bodyCard = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), mat);
-    bodyCard.position.y = 0.5;
-    bodyCard.castShadow = true;
-    sprite.add(bodyCard);
-    sprite.scale.set(2.35, 3.15, 1);
+    const pelvis = new THREE.Group();
+    pelvis.position.y = 1.05;
+    sprite.add(pelvis);
+
+    // Armored Torso & Pauldrons
+    const torso = new THREE.Group();
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.78, 0.38), mat);
+    chest.position.y = 0.42; chest.castShadow = true;
+    const surcoat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.41), clothMat);
+    surcoat.position.y = 0.32;
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.42), trimMat);
+    belt.position.y = 0.06;
+    torso.add(chest, surcoat, belt);
+
+    // Sculpted Helmeted Head & Crest
+    const head = new THREE.Group();
+    head.position.y = 0.92;
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat);
+    helm.scale.set(0.95, 1.12, 1.0); helm.castShadow = true;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.22), bootMat);
+    visor.position.set(0, 0.01, 0.15);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.38), clothMat);
+    crest.position.set(0, 0.24, -0.04);
+    head.add(helm, visor, crest);
+    torso.add(head);
+
+    // Flowing Back Cape
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.25), clothMat);
+    cape.position.set(0, 0.18, -0.24);
+    cape.rotation.x = 0.14;
+    torso.add(cape);
+
+    // Left Arm + 3D Shield
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.44, 0.72, 0);
+    const lPauldron = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), mat);
+    const lLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.085, 0.72, 8), mat);
+    lLimb.position.y = -0.34; lLimb.castShadow = true;
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.76, 0.56), clothMat);
+    shield.position.set(-0.14, -0.42, 0.12); shield.castShadow = true;
+    const shieldRim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.58), trimMat);
+    shieldRim.position.set(-0.14, -0.42, 0.12);
+    leftArm.add(lPauldron, lLimb, shield, shieldRim);
+    torso.add(leftArm);
+
+    // Right Arm + 3D Steel Longsword / Weapon
+    const rightArm = new THREE.Group();
+    rightArm.position.set(0.44, 0.72, 0);
+    const rPauldron = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), mat);
+    const rLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.085, 0.72, 8), mat);
+    rLimb.position.y = -0.34; rLimb.castShadow = true;
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.08), trimMat);
+    hilt.position.set(0, -0.68, 0.18);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 1.32), steelMat);
+    blade.position.set(0, -0.68, 0.86); blade.castShadow = true;
+    rightArm.add(rPauldron, rLimb, hilt, blade);
+    torso.add(rightArm);
+
+    pelvis.add(torso);
+
+    // Independently Articulated Left & Right Legs
+    const makeLeg = (sx) => {
+      const leg = new THREE.Group();
+      leg.position.set(sx * 0.19, 0, 0);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.105, 0.56, 8), mat);
+      thigh.position.y = -0.28; thigh.castShadow = true;
+      const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 0.52, 8), bootMat);
+      greave.position.y = -0.78; greave.castShadow = true;
+      leg.add(thigh, greave);
+      return leg;
+    };
+    const leftLeg = makeLeg(-1);
+    const rightLeg = makeLeg(1);
+    pelvis.add(leftLeg, rightLeg);
+
+    sprite.scale.setScalar(1.18);
     grp.add(sprite);
 
     // Grounded shadow disc
@@ -323,6 +408,7 @@ export class CombatSystem {
       id: idx,
       grp,
       sprite,
+      rig: { pelvis, torso, head, leftArm, rightArm, leftLeg, rightLeg, cape },
       mat,
       hpBg,
       hpFill,
@@ -407,21 +493,32 @@ export class CombatSystem {
   }
 
   // Spawn visceral gruesome crimson blood spray & arterial splatter particles + persistent ground blood pool
-  spawnBloodSpray(origin, impactDir, count = 24, spawnPool = true) {
+  spawnBloodSpray(origin, impactDir, count = 28, spawnPool = true) {
+    // 1. Fine crimson arterial mist burst at impact point
+    const mistMat = new THREE.SpriteMaterial({ map: this.bloodMistTex, transparent: true, opacity: 0.78, depthWrite: false });
+    const mist = new THREE.Sprite(mistMat);
+    mist.position.copy(origin);
+    mist.position.y += 0.15;
+    mist.scale.set(0.65, 0.65, 1);
+    this.group.add(mist);
+    this.bloodMists.push({ sprite: mist, mat: mistMat, age: 0, maxAge: 0.48, vel: impactDir ? impactDir.clone().multiplyScalar(1.8) : new THREE.Vector3(0, 0.4, 0) });
+
+    // 2. High-velocity directional liquid arterial droplets stretched along trajectory
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(this.bloodDropGeo, i % 3 === 0 ? this.bloodMatDark : this.bloodMatBright);
+      const m = new THREE.Mesh(this.bloodDropGeo, i % 2 === 0 ? this.bloodMatDark : this.bloodMatBright);
       m.position.copy(origin);
-      m.position.y += (Math.random() - 0.35) * 0.85;
-      const sc = 0.55 + Math.random() * 1.45;
-      m.scale.setScalar(sc);
+      m.position.y += (Math.random() - 0.35) * 0.65;
+      const r = 0.42 + Math.random() * 1.15;
+      m.scale.set(r * 0.55, r * 0.55, r * 1.9);
       this.group.add(m);
 
+      const spread = i < count * 0.45 ? 4.2 : 9.2;
       const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 9.5 + (impactDir ? impactDir.x * 6.5 : 0),
-        2.5 + Math.random() * 6.8,
-        (Math.random() - 0.5) * 9.5 + (impactDir ? impactDir.z * 6.5 : 0)
+        (Math.random() - 0.5) * spread + (impactDir ? impactDir.x * (5.5 + Math.random() * 5.0) : 0),
+        1.8 + Math.random() * 5.6,
+        (Math.random() - 0.5) * spread + (impactDir ? impactDir.z * (5.5 + Math.random() * 5.0) : 0)
       );
-      this.bloodParticles.push({ mesh: m, vel, life: 0.65 + Math.random() * 0.55 });
+      this.bloodParticles.push({ mesh: m, vel, baseR: r, grounded: false, life: 0.85 + Math.random() * 0.65 });
     }
 
     if (spawnPool) {
@@ -889,82 +986,136 @@ export class CombatSystem {
             en.state = 'CHASE';
           }
         } else {
-          // Living athletic pursuit: running stride bounce, shoulder sway & combat strafe
-          en.sprite.scale.set(2.35, 3.15, 1);
+          // Natural athletic pursuit & bipedal stride
+          en.sprite.scale.setScalar(1.18);
           if (dist > 3.1) {
             const nx = dx / Math.max(0.01, dist);
             const nz = dz / Math.max(0.01, dist);
-            const spd = 6.5;
-            const strafe = dist < 9 ? Math.sin(time * 2.2 + en.id) * 0.45 * en.strafeDir : 0;
-            en.pos.x += (nx - nz * strafe) * spd * dt;
-            en.pos.z += (nz + nx * strafe) * spd * dt;
-            en.stridePhase += dt * 12;
-            en.sprite.position.y = 1.56 + Math.abs(Math.sin(en.stridePhase)) * 0.22;
-            en.sprite.rotation.z = Math.sin(en.stridePhase) * 0.09;
-          } else if (en.attackCd <= 0) {
-            en.state = 'WINDUP';
-            en.stateTimer = 0.42;
+            const spd = 6.2;
+            const strafe = dist < 9 ? Math.sin(time * 2.0 + en.id) * 0.42 * en.strafeDir : 0;
+            en.moveVx = (nx - nz * strafe) * spd;
+            en.moveVz = (nz + nx * strafe) * spd;
+            en.pos.x += en.moveVx * dt;
+            en.pos.z += en.moveVz * dt;
+            en.stridePhase += dt * 9.5;
+          } else {
+            en.moveVx = 0; en.moveVz = 0;
+            if (en.attackCd <= 0) {
+              en.state = 'WINDUP';
+              en.stateTimer = 0.42;
+            }
           }
         }
       } else {
-        // Guard patrol around home anchor
-        en.sprite.scale.set(2.35, 3.15, 1);
-        const a = time * 0.35 + en.id * 1.4;
+        // Natural guard patrol around home anchor
+        en.sprite.scale.setScalar(1.18);
+        const a = time * 0.32 + en.id * 1.4;
         const tx = en.homeX + Math.cos(a) * 10;
         const tz = en.homeZ + Math.sin(a) * 10;
         const pdx = tx - en.pos.x;
         const pdz = tz - en.pos.z;
         const pd = Math.hypot(pdx, pdz);
         if (pd > 0.4) {
-          en.pos.x += (pdx / pd) * 2.6 * dt;
-          en.pos.z += (pdz / pd) * 2.6 * dt;
-          en.stridePhase += dt * 6;
+          en.moveVx = (pdx / pd) * 2.5;
+          en.moveVz = (pdz / pd) * 2.5;
+          en.pos.x += en.moveVx * dt;
+          en.pos.z += en.moveVz * dt;
+          en.stridePhase += dt * 5.2;
+        } else {
+          en.moveVx = 0; en.moveVz = 0;
         }
       }
 
-      en.pos.y = Math.max(WATER_LEVEL + 0.2, getTerrainHeight(en.pos.x, en.pos.z));
+      en.pos.y = Math.max(WATER_LEVEL + 0.1, getTerrainHeight(en.pos.x, en.pos.z));
       en.grp.position.copy(en.pos);
-      // Smoothly orient warrior body toward camera/player on Y-axis so 3D pitch & roll leans look natural!
-      if (camera) {
-        const faceYaw = Math.atan2(camera.position.x - en.pos.x, camera.position.z - en.pos.z);
-        en.sprite.rotation.y = faceYaw;
+
+      // Face player when engaged, or smoothly face actual walking direction during patrol
+      let targetYaw = en.sprite.rotation.y;
+      if (en.engaged && isOnFoot) {
+        targetYaw = Math.atan2(playerPos.x - en.pos.x, playerPos.z - en.pos.z);
+      } else if (Math.hypot(en.moveVx || 0, en.moveVz || 0) > 0.2) {
+        targetYaw = Math.atan2(en.moveVx, en.moveVz);
       }
-      // Dynamic 3D combat choreography: forward sprint lean, wind-up rear-back, explosive lunge & stride bob
-      if (en.state === 'WINDUP') {
-        en.sprite.rotation.x = -0.26; // Rear back dramatically before swinging
-        en.sprite.rotation.z = -0.24;
-        en.sprite.position.y = 0.14;
-      } else if (en.state === 'STRIKE') {
-        en.sprite.rotation.x = 0.34;  // Explosive forward cleave lunge!
-        en.sprite.rotation.z = 0.28;
-        en.sprite.position.y = 0.0;
-      } else if (en.state === 'STAGGER') {
-        en.sprite.rotation.x = -0.32; // Recoil knockback!
-        en.sprite.position.y = 0.04;
-      } else if (en.engaged && isOnFoot) {
-        en.sprite.rotation.x = 0.16 + Math.sin(en.stridePhase * 2) * 0.06; // Athletic forward charge lean
-        en.sprite.rotation.z = Math.sin(en.stridePhase) * 0.11;
-        en.sprite.position.y = Math.abs(Math.sin(en.stridePhase)) * 0.24;
-      } else {
-        en.sprite.rotation.x = 0.04 * Math.sin(time * 2 + en.id);
-        en.sprite.rotation.z = Math.sin(en.stridePhase) * 0.05;
-        en.sprite.position.y = Math.abs(Math.sin(en.stridePhase)) * 0.10;
+      const dYaw = Math.atan2(Math.sin(targetYaw - en.sprite.rotation.y), Math.cos(targetYaw - en.sprite.rotation.y));
+      en.sprite.rotation.y += dYaw * Math.min(1, dt * 8.5);
+
+      // Articulated 3D bipedal gait & combat swordplay choreography
+      const rig = en.rig;
+      const moveSpeed = Math.hypot(en.moveVx || 0, en.moveVz || 0);
+      const strideAmp = moveSpeed > 4.0 ? 0.68 : (moveSpeed > 0.5 ? 0.42 : 0.0);
+      const sw = Math.sin(en.stridePhase);
+      if (rig) {
+        rig.leftLeg.rotation.x = sw * strideAmp;
+        rig.rightLeg.rotation.x = -sw * strideAmp;
+        rig.pelvis.position.y = 1.05 + Math.abs(Math.cos(en.stridePhase)) * (strideAmp * 0.08);
+        rig.cape.rotation.x = 0.16 + Math.min(0.45, moveSpeed * 0.055) + Math.sin(time * 4 + en.id) * 0.06;
+
+        if (en.state === 'WINDUP') {
+          rig.torso.rotation.x = -0.18;
+          rig.torso.rotation.y = -0.35;
+          rig.rightArm.rotation.x = -2.15;
+          rig.leftArm.rotation.x = -0.55;
+        } else if (en.state === 'STRIKE') {
+          rig.torso.rotation.x = 0.24;
+          rig.torso.rotation.y = 0.42;
+          rig.rightArm.rotation.x = 1.05;
+          rig.leftArm.rotation.x = -0.25;
+        } else if (en.state === 'STAGGER') {
+          rig.torso.rotation.x = -0.32;
+          rig.torso.rotation.y = 0.0;
+          rig.rightArm.rotation.x = -0.7;
+          rig.leftArm.rotation.x = -0.8;
+        } else {
+          rig.torso.rotation.x = moveSpeed > 4.0 ? 0.14 : 0.03 + Math.sin(time * 2.2 + en.id) * 0.025;
+          rig.torso.rotation.y = -sw * (strideAmp * 0.18);
+          rig.rightArm.rotation.x = -0.35 - sw * (strideAmp * 0.65);
+          rig.leftArm.rotation.x = -0.42 + sw * (strideAmp * 0.55);
+        }
       }
+      en.sprite.rotation.x = 0;
+      en.sprite.rotation.z = 0;
+      en.sprite.position.y = 0;
     }
 
     this.activeBattleTimer = maxRemain;
     this.cb.onBattleStatus?.(aliveEngaged, maxRemain);
 
-    // 4. Update Gruesome Blood Spray Particles
+    // 4. Update Velocity-Stretched Liquid Arterial Blood Spray & Aerosol Mist
+    for (let i = this.bloodMists.length - 1; i >= 0; i--) {
+      const bm = this.bloodMists[i];
+      bm.age += dt;
+      const p = bm.age / bm.maxAge;
+      bm.sprite.position.addScaledVector(bm.vel, dt);
+      const s = 0.65 + p * 2.4;
+      bm.sprite.scale.set(s, s, 1);
+      bm.mat.opacity = Math.max(0, 0.72 * (1 - p));
+      if (bm.age >= bm.maxAge) {
+        this.group.remove(bm.sprite);
+        bm.mat.dispose();
+        this.bloodMists.splice(i, 1);
+      }
+    }
     for (let i = this.bloodParticles.length - 1; i >= 0; i--) {
       const bp = this.bloodParticles[i];
       bp.life -= dt;
-      bp.vel.y -= 20 * dt;
-      bp.mesh.position.addScaledVector(bp.vel, dt);
-      const gy = Math.max(WATER_LEVEL, getTerrainHeight(bp.mesh.position.x, bp.mesh.position.z));
-      if (bp.mesh.position.y < gy + 0.05) {
-        bp.mesh.position.y = gy + 0.05;
-        bp.vel.set(0, 0, 0);
+      if (!bp.grounded) {
+        bp.vel.y -= 22 * dt;
+        bp.vel.multiplyScalar(1 - Math.min(0.15, dt * 1.4));
+        const nextX = bp.mesh.position.x + bp.vel.x * dt;
+        const nextY = bp.mesh.position.y + bp.vel.y * dt;
+        const nextZ = bp.mesh.position.z + bp.vel.z * dt;
+        const spd = bp.vel.length();
+        bp.mesh.lookAt(nextX, nextY, nextZ);
+        bp.mesh.scale.set(bp.baseR * 0.45, bp.baseR * 0.45, bp.baseR * (1.2 + Math.min(3.5, spd * 0.24)));
+        bp.mesh.position.set(nextX, nextY, nextZ);
+        const gy = Math.max(WATER_LEVEL, getTerrainHeight(bp.mesh.position.x, bp.mesh.position.z));
+        if (bp.mesh.position.y <= gy + 0.04) {
+          bp.mesh.position.y = gy + 0.03;
+          bp.vel.set(0, 0, 0);
+          bp.grounded = true;
+          bp.mesh.rotation.set(0, Math.random() * Math.PI * 2, 0);
+          bp.mesh.scale.set(bp.baseR * 1.85, 0.08, bp.baseR * 1.85);
+        }
       }
       if (bp.life <= 0) {
         this.group.remove(bp.mesh);
