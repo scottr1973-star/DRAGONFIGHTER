@@ -3,6 +3,7 @@
 // full memory disposal on realm transitions, Realm Border Portal Gates, sky-reflective GLSL water,
 // waterfalls, PBR stone viaducts, and 3-plane sun-dappled forests.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createKeyStarFlare } from '../graphics/lensFlare.js';
 import { REALMS } from '../skins/realmRegistry.js';
 
@@ -283,6 +284,7 @@ export class OpenWorldBuilder {
     this.marketZones = [];
     this.portals = [];
     this.destructibles = [];
+    this.enterableBuildings = [];
     this.debris = [];
     this.firePatches = [];
     this._scorchGeo = new THREE.CircleGeometry(1, 14);
@@ -492,6 +494,7 @@ export class OpenWorldBuilder {
     this.marketZones = [];
     this.portals = [];
     this.destructibles = [];
+    this.enterableBuildings = [];
     this.debris = [];
     this.firePatches = [];
     this.shockwaves = [];
@@ -1853,9 +1856,299 @@ export class OpenWorldBuilder {
       grp.add(temple, goldCap);
     }
 
+    // v13.0: Register enterable 3D buildings with a warm glowing doorway lantern!
+    const enterableMeta = {
+      tavern:  { label: 'Highland Tavern',    doorZ: 6.2,  style: 'tavern' },
+      forge:   { label: 'Blacksmith Forge',   doorZ: 5.8,  style: 'forge' },
+      chapel:  { label: 'Stone Chapel',       doorZ: 8.6,  style: 'chapel' },
+      cottage: { label: 'Village Cottage',    doorZ: 5.0,  style: 'cottage' },
+      pagoda:  { label: 'Jade Sanctuary Hall',doorZ: 6.4,  style: 'pagoda' },
+      stave:   { label: 'Nordic Mead Hall',   doorZ: 6.6,  style: 'stave' },
+      pyramid: { label: 'Sun Temple Chamber', doorZ: 7.4,  style: 'pyramid' },
+    }[kind];
+    if (enterableMeta) {
+      const ldz = enterableMeta.doorZ;
+      const lantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffd27a })
+      );
+      lantern.position.set(0, 4.35, ldz * 0.92);
+      grp.add(lantern);
+      const sinR = Math.sin(rotY);
+      const cosR = Math.cos(rotY);
+      const distOut = (ldz + 2.2) * scale;
+      const doorX = x + sinR * distOut;
+      const doorZ = z + cosR * distOut;
+      this.enterableBuildings.push({
+        id: `${kind}_${Math.round(x)}_${Math.round(z)}`,
+        kind,
+        style: enterableMeta.style,
+        label: enterableMeta.label,
+        x, z,
+        doorX,
+        doorZ,
+        doorY: Math.max(WATER_LEVEL + 0.3, getTerrainHeight(doorX, doorZ)),
+        rotY,
+        scale,
+        radius: Math.max(10.5, colRadius * scale + 3.2),
+      });
+    }
+
     this.realmGroup.add(grp);
     if (colRadius > 0 && Array.isArray(this.colliders)) this.colliders.push({ x, z, r: colRadius * scale });
     return grp;
+  }
+
+  updateInterior(dt) {
+    if (this._interiorMixer) this._interiorMixer.update(dt);
+  }
+
+  // v13.0: Build a real, warmly lit, furnished 3D Building Interior Chamber at Y = 1200!
+  buildInteriorChamber(bldg) {
+    this.clearInteriorChamber();
+    const M = this._getArchMaterials();
+    const grp = new THREE.Group();
+    grp.position.set(0, 1200, 0);
+
+    const W = 16.0, H = 5.6, D = 14.0;
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: this.matCobble.map || M.stone.map,
+      color: 0x6b5c4d,
+      roughness: 0.84,
+      metalness: 0.06,
+    });
+    const wallMat = (bldg.style === 'pagoda')
+      ? new THREE.MeshStandardMaterial({ color: 0x6f221c, roughness: 0.72, metalness: 0.08 })
+      : (bldg.style === 'pyramid'
+        ? new THREE.MeshStandardMaterial({ map: M.stone.map, color: 0x9b8763, roughness: 0.85, metalness: 0.05 })
+        : M.timber);
+    const stoneWallMat = M.stone;
+    const beamMat = M.darkWood;
+
+    // Floor & Ceiling
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    grp.add(floor);
+
+    // Woven central hearth rug
+    const rugColor = bldg.style === 'pagoda' ? 0x9b1c1c : (bldg.style === 'stave' ? 0x264b73 : (bldg.style === 'pyramid' ? 0xb57c24 : 0x6e1f24));
+    const rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 5.2),
+      new THREE.MeshStandardMaterial({ color: rugColor, roughness: 0.94, metalness: 0.02 })
+    );
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0, 0.03, -0.4);
+    grp.add(rug);
+
+    const ceil = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, D),
+      new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.92 })
+    );
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.y = H;
+    grp.add(ceil);
+
+    // 4 Solid Interior Walls (lower stone wainscot + upper timber/plaster)
+    const addWall = (w, h, x, y, z, ry, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.45), mat);
+      m.position.set(x, y, z);
+      m.rotation.y = ry;
+      m.receiveShadow = true;
+      grp.add(m);
+    };
+    // Back (-Z), Front (+Z), Left (-X), Right (+X)
+    addWall(W, 2.0, 0, 1.0, -D / 2, 0, stoneWallMat);
+    addWall(W, H - 2.0, 0, 2.0 + (H - 2.0) / 2, -D / 2, 0, wallMat);
+    addWall(W, 2.0, 0, 1.0, D / 2, 0, stoneWallMat);
+    addWall(W, H - 2.0, 0, 2.0 + (H - 2.0) / 2, D / 2, 0, wallMat);
+    addWall(D, 2.0, -W / 2, 1.0, 0, Math.PI / 2, stoneWallMat);
+    addWall(D, H - 2.0, -W / 2, 2.0 + (H - 2.0) / 2, 0, Math.PI / 2, wallMat);
+    addWall(D, 2.0, W / 2, 1.0, 0, Math.PI / 2, stoneWallMat);
+    addWall(D, H - 2.0, W / 2, 2.0 + (H - 2.0) / 2, 0, Math.PI / 2, wallMat);
+
+    // Exposed Ceiling Timber Rafters & Corner Pillars
+    for (let bz = -5.2; bz <= 5.2; bz += 2.6) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.42, 0.42), beamMat);
+      beam.position.set(0, H - 0.24, bz);
+      grp.add(beam);
+    }
+    for (const px of [-W / 2 + 0.45, W / 2 - 0.45]) {
+      for (const pz of [-D / 2 + 0.45, 0, D / 2 - 0.45]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, H, 0.55), beamMat);
+        col.position.set(px, H / 2, pz);
+        grp.add(col);
+      }
+    }
+
+    // Glowing Sunlit Interior Windows on Left & Right Walls
+    for (const side of [-1, 1]) {
+      for (const wz of [-3.2, 2.6]) {
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.4), M.win);
+        win.position.set(side * (W / 2 - 0.26), 3.2, wz);
+        win.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        grp.add(win);
+      }
+    }
+
+    // Crackling Stone Fireplace / Forge Hearth on Back Wall
+    const hearth = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 1.4), stoneWallMat);
+    hearth.position.set(0, 1.8, -D / 2 + 0.72);
+    grp.add(hearth);
+    const firebox = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 1.7, 0.8),
+      new THREE.MeshBasicMaterial({ color: 0x1a0804 })
+    );
+    firebox.position.set(0, 0.95, -D / 2 + 1.15);
+    grp.add(firebox);
+
+    const fireCore = new THREE.Mesh(
+      new THREE.ConeGeometry(0.68, 1.45, 7),
+      new THREE.MeshBasicMaterial({ color: 0xffaa2b })
+    );
+    fireCore.position.set(0, 1.05, -D / 2 + 1.52);
+    grp.add(fireCore);
+
+    const hearthLight = new THREE.PointLight(0xff9b3d, 6.2, 22, 1.4);
+    hearthLight.position.set(0, 2.2, -D / 2 + 2.2);
+    grp.add(hearthLight);
+
+    const ambientFill = new THREE.PointLight(0xffe7c2, 3.2, 24, 1.2);
+    ambientFill.position.set(0, 4.6, 1.5);
+    grp.add(ambientFill);
+
+    // Theme-specific 3D Furnishings
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78, metalness: 0.05 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.42, metalness: 0.78 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.32, metalness: 0.82 });
+
+    // Supply Counter & Glowing Supply Chest (Interactive Restock Station!)
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.15, 1.25), woodMat);
+    counter.position.set(-4.6, 0.58, -3.4);
+    grp.add(counter);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.82, 0.9), woodMat);
+    chest.position.set(-4.6, 1.56, -3.4);
+    grp.add(chest);
+    const chestTrim = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.14, 0.96), goldMat);
+    chestTrim.position.set(-4.6, 1.62, -3.4);
+    grp.add(chestTrim);
+
+    // v14.0: Real 3D Rigged Village Blacksmith / Shopkeeper standing behind the Supply Counter!
+    const keeperAnchor = new THREE.Group();
+    keeperAnchor.position.set(-4.6, 0.0, -4.65);
+    keeperAnchor.rotation.y = 0.25;
+    grp.add(keeperAnchor);
+    const keeperUrl = bldg.style === 'pagoda'
+      ? './assets/npcs/npc_chinese_archer.glb'
+      : (bldg.style === 'stave'
+        ? './assets/npcs/npc_nordic_hunter.glb'
+        : (bldg.style === 'pyramid'
+          ? './assets/npcs/npc_aztec_jaguar.glb'
+          : './assets/npcs/npc_european_blacksmith.glb'));
+    if (!this._interiorLoader) this._interiorLoader = new GLTFLoader();
+    this._interiorLoader.load(keeperUrl, (gltf) => {
+      if (this.interiorGroup !== grp) return;
+      const npc = gltf.scene;
+      npc.scale.setScalar(1.16);
+      npc.traverse((o) => {
+        if (o.isMesh || o.isSkinnedMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.frustumCulled = false;
+          if (o.material && o.material.map) {
+            o.material.map.colorSpace = THREE.SRGBColorSpace;
+            o.material.needsUpdate = true;
+          }
+        }
+      });
+      keeperAnchor.add(npc);
+      const mixer = new THREE.AnimationMixer(npc);
+      const idleClip = (gltf.animations || []).find((c) => c.name === 'Idle') || (gltf.animations || [])[0];
+      if (idleClip) mixer.clipAction(idleClip).play();
+      this._interiorMixer = mixer;
+    }, undefined, () => {});
+
+    if (bldg.style === 'forge') {
+      // Blacksmith Anvil + Quench Barrel + Weapon Rack
+      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.85, 10), woodMat);
+      stump.position.set(0.4, 0.42, -1.2);
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 0.62), ironMat);
+      anvil.position.set(0.4, 1.08, -1.2);
+      grp.add(stump, anvil);
+    } else if (bldg.style === 'chapel' || bldg.style === 'pyramid') {
+      // Sanctuary Altar + Twin Golden Braziers
+      const altar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 1.4), stoneWallMat);
+      altar.position.set(0, 0.6, -2.6);
+      grp.add(altar);
+      for (const bx of [-3.2, 3.2]) {
+        const braz = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 1.35, 10), goldMat);
+        braz.position.set(bx, 0.68, -2.4);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 6), new THREE.MeshBasicMaterial({ color: 0xffb830 }));
+        flame.position.set(bx, 1.62, -2.4);
+        grp.add(braz, flame);
+      }
+    } else {
+      // Tavern / Hall Long Oak Table + Benches + Ale Kegs
+      const table = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.18, 1.7), woodMat);
+      table.position.set(3.2, 1.0, -0.4);
+      grp.add(table);
+      for (const lx of [1.2, 5.2]) {
+        for (const lz of [-1.0, 0.2]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.18), beamMat);
+          leg.position.set(lx, 0.5, lz);
+          grp.add(leg);
+        }
+      }
+      for (const bz of [-1.8, 1.0]) {
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.14, 0.52), woodMat);
+        bench.position.set(3.2, 0.52, bz);
+        grp.add(bench);
+      }
+    }
+
+    // Wooden Barrels & Supply Crates in corners
+    for (const [bx, bz] of [[5.8, -5.0], [6.4, -3.9], [-6.2, 3.6], [5.8, 4.2]]) {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.46, 1.28, 12), woodMat);
+      barrel.position.set(bx, 0.64, bz);
+      grp.add(barrel);
+    }
+
+    // Heavy Oak Exit Door on Front Wall (+Z) with glowing brass handle & lintel light
+    const exitFrame = new THREE.Mesh(new THREE.BoxGeometry(3.1, 4.1, 0.35), beamMat);
+    exitFrame.position.set(0, 2.05, D / 2 - 0.26);
+    const exitDoor = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 3.7), M.door);
+    exitDoor.position.set(0, 1.88, D / 2 - 0.46);
+    exitDoor.rotation.y = Math.PI;
+    const exitBeacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe082 })
+    );
+    exitBeacon.position.set(0, 4.25, D / 2 - 0.55);
+    grp.add(exitFrame, exitDoor, exitBeacon);
+
+    this.scene.add(grp);
+    this._interiorGroup = grp;
+    this._interiorAnim = { fireCore, hearthLight };
+    return {
+      spawnPos: new THREE.Vector3(0, 1200, 4.6),
+      supplyPos: new THREE.Vector3(-4.6, 1200, -3.4),
+      exitPos: new THREE.Vector3(0, 1200, 6.2),
+      bounds: { minX: -6.9, maxX: 6.9, minZ: -5.5, maxZ: 6.1, floorY: 1200 },
+    };
+  }
+
+  clearInteriorChamber() {
+    if (!this._interiorGroup) return;
+    this.scene.remove(this._interiorGroup);
+    this._interiorGroup = null;
+    this._interiorAnim = null;
+  }
+
+  updateInteriorChamber(time) {
+    if (!this._interiorAnim) return;
+    const flick = 0.88 + Math.sin(time * 13.0) * 0.10 + Math.cos(time * 21.0) * 0.06;
+    this._interiorAnim.fireCore.scale.set(1.0, flick, 1.0);
+    this._interiorAnim.hearthLight.intensity = 5.6 + Math.sin(time * 11.0) * 1.1;
   }
 
   _buildThemePureArchitecture(realmId, def, mySeq) {

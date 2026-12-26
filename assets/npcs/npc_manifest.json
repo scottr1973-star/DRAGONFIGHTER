@@ -1,0 +1,166 @@
+{
+  "engine": "Moonskai Character Engine v5.0",
+  "game": "Dragon Fighter v14.0",
+  "npcs": [
+    {
+      "id": "npc_european_knight",
+      "file": "./assets/npcs/npc_european_knight.glb",
+      "realm": "european",
+      "role": "melee",
+      "name": "Highland Knight",
+      "height_m": 1.84,
+      "size_kb": 1418.4,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    },
+    {
+      "id": "npc_european_archer",
+      "file": "./assets/npcs/npc_european_archer.glb",
+      "realm": "european",
+      "role": "ranged",
+      "name": "Highland Ranger",
+      "height_m": 1.78,
+      "size_kb": 1329.2,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    },
+    {
+      "id": "npc_european_blacksmith",
+      "file": "./assets/npcs/npc_european_blacksmith.glb",
+      "realm": "european",
+      "role": "friendly",
+      "name": "Village Blacksmith",
+      "height_m": 1.8,
+      "size_kb": 1307.9,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    },
+    {
+      "id": "npc_chinese_halberdier",
+      "file": "./assets/npcs/npc_chinese_halberdier.glb",
+      "realm": "chinese",
+      "role": "melee",
+      "name": "Jade Halberdier",
+      "height_m": 1.83,
+      "size_kb": 1538.5,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    },
+    {
+      "id": "npc_chinese_archer",
+      "file": "./assets/npcs/npc_chinese_archer.glb",
+      "realm": "chinese",
+      "role": "ranged",
+      "name": "Jade Sky Scout",
+      "height_m": 1.76,
+      "size_kb": 1465.6,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    },
+    {
+      "id": "npc_nordic_raider",
+      "file": "./assets/npcs/npc_nordic_raider.glb",
+      "realm": "nordic",
+      "role": "melee",
+      "name": "Frostspire Raider",
+      "height_m": 1.88,
+      "size_kb": 1639.4,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    },
+    {
+      "id": "npc_nordic_hunter",
+      "file": "./assets/npcs/npc_nordic_hunter.glb",
+      "realm": "nordic",
+      "role": "ranged",
+      "name": "Frostspire Hunter",
+      "height_m": 1.82,
+      "size_kb": 1507.2,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    },
+    {
+      "id": "npc_aztec_jaguar",
+      "file": "./assets/npcs/npc_aztec_jaguar.glb",
+      "realm": "aztec",
+      "role": "melee",
+      "name": "Jaguar Warrior",
+      "height_m": 1.79,
+      "size_kb": 1660.8,
+      "vertices": 1084,
+      "triangles": 2048,
+      "bones": 23,
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Attack_Melee",
+        "Hit_React",
+        "Death"
+      ]
+    }
+  ]
+}

@@ -17,9 +17,9 @@ import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { FireballVfxManager } from '../graphics/fireballFx.js';
 import { VolumetricExplosionManager } from '../graphics/explosionFx.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=10.2';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=14.0';
 import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=10.2';
-import { CombatSystem } from './CombatSystem.js?v=10.2';
+import { CombatSystem } from './CombatSystem.js?v=14.0';
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
@@ -56,6 +56,15 @@ const footCrosshair = document.getElementById('footCrosshair');
 const realmTransition = document.getElementById('realmTransition');
 const rtTitle = document.getElementById('rtTitle');
 const rtSub = document.getElementById('rtSub');
+const pauseModal = document.getElementById('pauseModal');
+const btnPause = document.getElementById('btnPause');
+const btnResumeGame = document.getElementById('btnResumeGame');
+const btnSwapWeapon = document.getElementById('btnSwapWeapon');
+const btnExitInterior = document.getElementById('btnExitInterior');
+const psHpEl = document.getElementById('psHp');
+const psGoldEl = document.getElementById('psGold');
+const psArrowsEl = document.getElementById('psArrows');
+const psWeaponEl = document.getElementById('psWeapon');
 
 // Three.js Renderer + Post-Processing
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -155,6 +164,14 @@ const state = {
   lastMouseY: 0,
   currentInteract: null,
   portalCooldown: 0,
+  paused: false,
+  bowDrawing: false,
+  bowDraw: 0,
+  bowReleaseRecoil: 0,
+  inInterior: false,
+  interiorBldg: null,
+  interiorMeta: null,
+  exteriorReturn: null,
 };
 
 let activeDragonRig = null;
@@ -180,7 +197,12 @@ function createFirstPersonWeaponRig() {
     });
   };
 
-  // RIGHT ARM PIVOT (v11.4: anchored cleanly below bottom sight line — zero floating ghost arm!)
+  // Dedicated camera-space warm fill light so the 3D bow wood, leather, gold & steel arrow gleam realistically
+  const fpLight = new THREE.PointLight(0xfff1d6, 2.4, 4.5);
+  fpLight.position.set(0.25, 0.35, -0.15);
+  root.add(fpLight);
+
+  // RIGHT ARM PIVOT (Melee Weapons)
   const rightArmPivot = new THREE.Group();
   rightArmPivot.position.set(0.36, -0.48, -0.58);
   rightArmPivot.renderOrder = 30;
@@ -197,13 +219,8 @@ function createFirstPersonWeaponRig() {
     return m;
   };
 
-  // Solid armored upper-arm / shoulder sleeve extending far below the bottom viewport edge so the arm NEVER floats
   const sleeveMat = new THREE.MeshStandardMaterial({
-    color: 0x3b332e,
-    roughness: 0.62,
-    metalness: 0.45,
-    depthTest: false,
-    depthWrite: false,
+    color: 0x3b332e, roughness: 0.62, metalness: 0.45, depthTest: false, depthWrite: false,
   });
   const upperArmSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.95, 12), sleeveMat);
   upperArmSleeve.position.set(0.24, -0.52, 0.04);
@@ -215,25 +232,202 @@ function createFirstPersonWeaponRig() {
   const axeCard     = makeWeaponCard('./assets/combat/fp_arm_nordic_axe_real.png',    1.16, 1.16, 0.02, 0.08, 0.03);
   const guandaoCard = makeWeaponCard('./assets/combat/fp_arm_chinese_blade_real.png', 1.16, 1.16, 0.02, 0.08, 0.03);
   const macuaCard   = makeWeaponCard('./assets/combat/fp_arm_aztec_club_real.png',    1.16, 1.16, 0.02, 0.08, 0.03);
-  const bowCard     = makeWeaponCard('./assets/combat/wpn_longbow.png',               0.94, 0.94, -0.02, 0.04, 0.02);
-  axeCard.visible = guandaoCard.visible = macuaCard.visible = bowCard.visible = false;
-  rightArmPivot.add(swordCard, axeCard, guandaoCard, macuaCard, bowCard);
+  axeCard.visible = guandaoCard.visible = macuaCard.visible = false;
+  rightArmPivot.add(swordCard, axeCard, guandaoCard, macuaCard);
 
-  // LEFT ARM SHIELD REMOVED (v11.4: clean unobstructed left field of view)
+  // v13.0: CENTERED REALISTIC 3D SCULPTED LONGBOW + DYNAMIC BOWSTRING + NOCKED 3D ARROW!
+  const bowPivot = new THREE.Group();
+  bowPivot.position.set(0.08, -0.14, -0.56);
+  bowPivot.rotation.set(0.02, 0.08, 0.22);
+  bowPivot.visible = false;
+  bowPivot.renderOrder = 32;
+  root.add(bowPivot);
+
+  const bowWoodMat = new THREE.MeshStandardMaterial({
+    color: 0x5c361a, roughness: 0.52, metalness: 0.12, depthTest: false, depthWrite: false,
+  });
+  const bowLeatherMat = new THREE.MeshStandardMaterial({
+    color: 0x2b1910, roughness: 0.78, metalness: 0.06, depthTest: false, depthWrite: false,
+  });
+  const bowGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xd9a84e, roughness: 0.28, metalness: 0.85, depthTest: false, depthWrite: false,
+  });
+  const bowSteelMat = new THREE.MeshStandardMaterial({
+    color: 0xd8e2ec, roughness: 0.22, metalness: 0.90, depthTest: false, depthWrite: false,
+  });
+  const bowStringMat = new THREE.MeshBasicMaterial({
+    color: 0xeae0c8, depthTest: false, depthWrite: false,
+  });
+
+  // Central riser + leather grip
+  const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.22, 12), bowLeatherMat);
+  riser.renderOrder = 34;
+  bowPivot.add(riser);
+  for (const gy of [-0.115, 0.115]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.022, 12), bowGoldMat);
+    band.position.y = gy;
+    band.renderOrder = 35;
+    bowPivot.add(band);
+  }
+  // Arrow rest shelf
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.016, 0.048), bowGoldMat);
+  shelf.position.set(-0.028, 0.055, -0.005);
+  shelf.renderOrder = 35;
+  bowPivot.add(shelf);
+
+  // Upper & Lower Curved Flexing Limbs (pivot at riser ends so they physically bend backward on draw!)
+  const upperLimbPivot = new THREE.Group();
+  upperLimbPivot.position.set(0, 0.11, 0);
+  bowPivot.add(upperLimbPivot);
+
+  const upperCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.0, 0.0),
+    new THREE.Vector3(0, 0.18, -0.02),
+    new THREE.Vector3(0, 0.36, 0.05),
+    new THREE.Vector3(0, 0.48, 0.14),
+  ]);
+  const upperLimb = new THREE.Mesh(new THREE.TubeGeometry(upperCurve, 16, 0.013, 10, false), bowWoodMat);
+  upperLimb.renderOrder = 34;
+  const upperNock = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.05, 8), bowGoldMat);
+  upperNock.position.set(0, 0.49, 0.15);
+  upperNock.rotation.x = 0.6;
+  upperNock.renderOrder = 35;
+  upperLimbPivot.add(upperLimb, upperNock);
+
+  const lowerLimbPivot = new THREE.Group();
+  lowerLimbPivot.position.set(0, -0.11, 0);
+  bowPivot.add(lowerLimbPivot);
+
+  const lowerCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.0, 0.0),
+    new THREE.Vector3(0, -0.18, -0.02),
+    new THREE.Vector3(0, -0.36, 0.05),
+    new THREE.Vector3(0, -0.48, 0.14),
+  ]);
+  const lowerLimb = new THREE.Mesh(new THREE.TubeGeometry(lowerCurve, 16, 0.013, 10, false), bowWoodMat);
+  lowerLimb.renderOrder = 34;
+  const lowerNock = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.05, 8), bowGoldMat);
+  lowerNock.position.set(0, -0.49, 0.15);
+  lowerNock.rotation.x = Math.PI - 0.6;
+  lowerNock.renderOrder = 35;
+  lowerLimbPivot.add(lowerLimb, lowerNock);
+
+  // Dynamic 2-Segment Taut Bowstring (upper tip -> nock point -> lower tip)
+  const strSegGeo = new THREE.CylinderGeometry(0.0042, 0.0042, 1.0, 6);
+  const strUpper = new THREE.Mesh(strSegGeo, bowStringMat);
+  const strLower = new THREE.Mesh(strSegGeo, bowStringMat);
+  strUpper.renderOrder = 33;
+  strLower.renderOrder = 33;
+  bowPivot.add(strUpper, strLower);
+
+  // Nocked 3D Feathered Arrow (slides straight back with the string!)
+  const arrowGroup = new THREE.Group();
+  arrowGroup.position.set(-0.032, 0.065, 0.02);
+  arrowGroup.renderOrder = 36;
+  const arrowShaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0075, 0.0075, 0.78, 8),
+    new THREE.MeshStandardMaterial({ color: 0x7a4e2a, roughness: 0.65, depthTest: false, depthWrite: false })
+  );
+  arrowShaft.rotation.x = Math.PI / 2;
+  arrowShaft.position.z = -0.14;
+  arrowShaft.renderOrder = 36;
+
+  const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.095, 4), bowSteelMat);
+  arrowHead.rotation.x = -Math.PI / 2;
+  arrowHead.position.z = -0.56;
+  arrowHead.renderOrder = 37;
+
+  const fletchMat = new THREE.MeshBasicMaterial({ color: 0xd92b2b, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+  for (let f = 0; f < 3; f++) {
+    const vane = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.11), fletchMat);
+    vane.position.set(0, 0, 0.18);
+    vane.rotation.x = Math.PI / 2;
+    vane.rotation.z = (f * Math.PI * 2) / 3;
+    vane.renderOrder = 37;
+    arrowGroup.add(vane);
+  }
+  arrowGroup.add(arrowShaft, arrowHead);
+  bowPivot.add(arrowGroup);
+
+  const _strA = new THREE.Vector3();
+  const _strB = new THREE.Vector3();
+  const _strMid = new THREE.Vector3();
+  const _strDir = new THREE.Vector3();
+  const _upAxis = new THREE.Vector3(0, 1, 0);
+
+  function positionStringSegment(mesh, p1, p2) {
+    _strMid.copy(p1).add(p2).multiplyScalar(0.5);
+    _strDir.copy(p2).sub(p1);
+    const len = _strDir.length();
+    mesh.position.copy(_strMid);
+    mesh.scale.set(1, Math.max(0.001, len), 1);
+    if (len > 0.0001) {
+      mesh.quaternion.setFromUnitVectors(_upAxis, _strDir.normalize());
+    }
+  }
+
+  function updateBowDrawPose(draw, recoil, walkBobX, walkBobY, hasArrows) {
+    const d = Math.max(0, Math.min(1, draw));
+    const flex = d * 0.24 - recoil * 0.08;
+    upperLimbPivot.rotation.x = flex;
+    lowerLimbPivot.rotation.x = -flex;
+
+    // Upper & lower nock tip positions in bowPivot local space
+    const tipY = 0.58 - d * 0.04;
+    const tipZ = 0.145 + d * 0.10;
+    const nockY = 0.065;
+    const nockZ = 0.145 + d * 0.34 - recoil * 0.06;
+
+    _strA.set(0, tipY, tipZ);
+    _strB.set(-0.012, nockY, nockZ);
+    positionStringSegment(strUpper, _strA, _strB);
+
+    _strA.set(0, -tipY, tipZ);
+    positionStringSegment(strLower, _strA, _strB);
+
+    // Slide nocked arrow back with string; briefly hide right after shot while re-nocking
+    arrowGroup.visible = hasArrows && recoil < 0.35;
+    arrowGroup.position.set(-0.028, nockY, nockZ - 0.22);
+
+    // Classic realistic archery sight-line: full curved bow, V-pulled string & arrow pointing straight at crosshair!
+    const sway = 1.0 - d * 0.65;
+    bowPivot.position.set(
+      0.20 - d * 0.075 + walkBobX * sway,
+      -0.18 + d * 0.065 - walkBobY * sway + recoil * 0.03,
+      -0.82 + d * 0.07 + recoil * 0.05
+    );
+    bowPivot.rotation.set(
+      0.03 - d * 0.02 + recoil * 0.08,
+      0.16 - d * 0.06,
+      0.28 - d * 0.10
+    );
+  }
+  updateBowDrawPose(0, 0, 0, 0, true);
+
   const leftArmPivot = new THREE.Group();
   leftArmPivot.visible = false;
   root.add(leftArmPivot);
 
   camera.add(root);
   return {
-    root, rightArmPivot, leftArmPivot,
-    weapons: { european: swordCard, nordic: axeCard, chinese: guandaoCard, aztec: macuaCard, bow: bowCard },
+    root, rightArmPivot, leftArmPivot, bowPivot,
+    weapons: { european: swordCard, nordic: axeCard, chinese: guandaoCard, aztec: macuaCard, bow: bowPivot },
+    updateBowDrawPose,
     setWeapon(realmId, isBow) {
       Object.values(this.weapons).forEach((w) => { w.visible = false; });
-      if (isBow) this.weapons.bow.visible = true;
-      else (this.weapons[realmId] || this.weapons.european).visible = true;
+      rightArmPivot.visible = !isBow;
+      bowPivot.visible = isBow;
       upperArmSleeve.visible = !isBow;
       leftArmPivot.visible = false;
+      if (!isBow) {
+        (this.weapons[realmId] || this.weapons.european).visible = true;
+      } else {
+        // Tint bow limbs & fletching to match realm!
+        const tints = { european: 0x5c361a, chinese: 0x1d5c46, nordic: 0x695a4c, aztec: 0x7c481c };
+        const fletches = { european: 0xd92b2b, chinese: 0x20b284, nordic: 0xdbeeff, aztec: 0x28c76f };
+        bowWoodMat.color.setHex(tints[realmId] || 0x5c361a);
+        fletchMat.color.setHex(fletches[realmId] || 0xd92b2b);
+      }
     },
   };
 }
@@ -487,10 +681,35 @@ function triggerNovaOrSwitchWeapon() {
   showToast('Inferno Nova Unleashed!');
 }
 
-function triggerOnFootAttack() {
-  if (state.mode !== 'FOOT') return;
-  const aimDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-  combat.triggerAttack(state.riderPos, aimDir);
+function triggerOnFootAttack(drawPower = 0.8) {
+  if (state.mode !== 'FOOT' || state.inInterior) return;
+  const aimDir = new THREE.Vector3();
+  camera.getWorldDirection(aimDir);
+  combat.triggerAttack(state.riderPos, aimDir, drawPower);
+}
+
+function startBowDrawOrMelee() {
+  if (state.mode !== 'FOOT' || state.inInterior) return;
+  if (combat.equippedSlot === 'bow' && combat.hasBow) {
+    if (combat.arrowsCount <= 0) {
+      triggerOnFootAttack(0.5);
+      return;
+    }
+    state.bowDrawing = true;
+  } else {
+    triggerOnFootAttack();
+  }
+}
+
+function releaseBowDraw() {
+  if (!state.bowDrawing) return;
+  const power = Math.max(0.28, state.bowDraw);
+  state.bowDrawing = false;
+  state.bowDraw = 0;
+  state.bowReleaseRecoil = 1.0;
+  if (state.mode === 'FOOT' && !state.inInterior && combat.equippedSlot === 'bow') {
+    triggerOnFootAttack(power);
+  }
 }
 
 // --- MODE TRANSITIONS: FLY <-> CRAWL <-> ON FOOT ---
@@ -607,6 +826,103 @@ async function tameAndRideWild(wild) {
 }
 
 // --- DRAGON MARKET & STABLE UI ---
+function isGameplayPaused() {
+  return !state.started || state.paused || state.marketOpen || state.transitioning;
+}
+
+function updatePauseStats() {
+  if (!psHpEl) return;
+  const hp = Math.round(combat.playerHp ?? 100);
+  const maxHp = Math.round(combat.playerMaxHp ?? 100);
+  const arrows = combat.arrowsCount ?? 0;
+  const theme = combat.theme || {};
+  const label = combat.equippedSlot === 'bow' ? (theme.bowName || 'Realm Longbow') : (theme.meleeName || 'Realm Sword');
+  psHpEl.textContent = `${hp} / ${maxHp}`;
+  psGoldEl.textContent = `${profile.gold}`;
+  psArrowsEl.textContent = `${arrows}`;
+  psWeaponEl.textContent = label;
+}
+
+function setPaused(val) {
+  if (!state.started) return;
+  state.paused = Boolean(val);
+  if (state.paused) {
+    state.bowDrawing = false;
+    state.bowDraw = 0;
+    state.breathing = false;
+    state.draggingLook = false;
+    updatePauseStats();
+  }
+  pauseModal?.classList.toggle('hidden', !state.paused);
+  if (btnPause) btnPause.textContent = state.paused ? '▶ RESUME' : '⏸ PAUSE';
+}
+
+function swapWeaponAction() {
+  if (!state.started) return;
+  // If on dragon, gently dismount or toggle weapon so the player can always swap!
+  if (state.mode !== 'FOOT') {
+    combat.toggleWeapon();
+    showToast(`Equipped ${combat.getWeaponHudState().label} (Press F to dismount and use!)`);
+    updateWeaponHud();
+    updatePauseStats();
+    return;
+  }
+  combat.toggleWeapon();
+  state.bowDrawing = false;
+  state.bowDraw = 0;
+  updateWeaponHud();
+  updatePauseStats();
+}
+
+function enterBuildingInterior(bldg) {
+  if (!bldg || state.inInterior) return;
+  state.exteriorReturn = {
+    x: bldg.doorX,
+    y: bldg.doorY,
+    z: bldg.doorZ,
+    yaw: bldg.rotY,
+    wasFirstPerson: state.firstPerson,
+  };
+  state.interiorBldg = bldg;
+  state.interiorMeta = world.buildInteriorChamber(bldg);
+  state.inInterior = true;
+  state.mode = 'FOOT';
+  state.firstPerson = true;
+  state.riderPos.copy(state.interiorMeta.spawnPos);
+  state.riderVelY = 0;
+  state.riderGrounded = true;
+  state.camYaw = 0;
+  state.camPitch = 0.04;
+  state.bowDrawing = false;
+  state.bowDraw = 0;
+  btnExitInterior?.classList.remove('hidden');
+  battleBanner?.classList.add('hidden');
+  if (fpWeaponRig) fpWeaponRig.root.visible = false;
+  updateHudLabels();
+  showToast(`Entered ${bldg.label} — Safe Sanctuary! Walk to the chest to restock or door to exit.`);
+  audio.play('relic', 0.42, 0.92);
+}
+
+function exitBuildingInterior() {
+  if (!state.inInterior) return;
+  world.clearInteriorChamber();
+  state.inInterior = false;
+  const ret = state.exteriorReturn;
+  if (ret) {
+    state.riderPos.set(ret.x, ret.y, ret.z);
+    state.camYaw = ret.yaw + Math.PI;
+    state.camPitch = 0.06;
+    state.firstPerson = ret.wasFirstPerson;
+  }
+  state.interiorBldg = null;
+  state.interiorMeta = null;
+  btnExitInterior?.classList.add('hidden');
+  if (fpWeaponRig && state.firstPerson && state.mode === 'FOOT') fpWeaponRig.root.visible = true;
+  updateHudLabels();
+  showToast('Stepped back outside.');
+  audio.play('flap', 0.35, 1.15);
+}
+
 function openMarket(open) {
   state.marketOpen = open;
   marketModal.classList.toggle('hidden', !open);
@@ -764,6 +1080,9 @@ function triggerContextualInteract() {
   if (!state.currentInteract) return;
   const ci = state.currentInteract;
   if (ci.type === 'market') openMarket(true);
+  else if (ci.type === 'enter_building') enterBuildingInterior(ci.bldg);
+  else if (ci.type === 'exit_building') exitBuildingInterior();
+  else if (ci.type === 'interior_supply') setPaused(true);
   else if (ci.type === 'wild') tameAndRideWild(ci.wild);
   else if (ci.type === 'mount_own') toggleDismountOrMount();
   else if (ci.type === 'portal') transitionToRealm(ci.targetRealm);
@@ -872,7 +1191,7 @@ function bindJoystick(zoneId, knobId, outObj) {
 bindJoystick('stickMove', 'knobMove', state.stickMove);
 bindJoystick('stickLook', 'knobLook', state.stickLook);
 
-function bindHold(id, prop, onDownExtra = null) {
+function bindHold(id, prop, onDownExtra = null, onUpExtra = null) {
   const el = document.getElementById(id);
   if (!el) return;
   let pid = null;
@@ -881,13 +1200,17 @@ function bindHold(id, prop, onDownExtra = null) {
     el.classList.add('active'); state[prop] = true;
     if (onDownExtra) onDownExtra();
   });
-  const end = (e) => { if (e.pointerId !== pid) return; pid = null; el.classList.remove('active'); state[prop] = false; };
+  const end = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null; el.classList.remove('active'); state[prop] = false;
+    if (onUpExtra) onUpExtra();
+  };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 }
 bindHold('tBoost', 'touchBoost');
-bindHold('tFireL', 'touchFireL', () => { if (state.mode === 'FOOT') triggerOnFootAttack(); });
-bindHold('tFireR', 'touchFireR', () => { if (state.mode === 'FOOT') triggerOnFootAttack(); });
+bindHold('tFireL', 'touchFireL', () => { if (state.mode === 'FOOT') startBowDrawOrMelee(); }, () => { if (state.mode === 'FOOT') releaseBowDraw(); });
+bindHold('tFireR', 'touchFireR', () => { if (state.mode === 'FOOT') startBowDrawOrMelee(); }, () => { if (state.mode === 'FOOT') releaseBowDraw(); });
 
 document.getElementById('tLand')?.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleLandOrTakeoff(); });
 document.getElementById('tDismount')?.addEventListener('pointerdown', (e) => { e.preventDefault(); toggleDismountOrMount(); });
@@ -900,7 +1223,31 @@ realmChips.forEach((chip) => {
   chip.addEventListener('click', () => transitionToRealm(chip.dataset.realm));
 });
 
-document.getElementById('btnMarket').addEventListener('click', () => openMarket(!state.marketOpen));
+btnPause?.addEventListener('click', () => setPaused(!state.paused));
+btnResumeGame?.addEventListener('click', () => setPaused(false));
+btnSwapWeapon?.addEventListener('click', swapWeaponAction);
+btnExitInterior?.addEventListener('click', exitBuildingInterior);
+document.getElementById('btnBuyPotion')?.addEventListener('click', () => {
+  if (combat.playerHp >= combat.playerMaxHp) { showToast('Health is already full!'); return; }
+  if (profile.gold < 40) { showToast('Need 40 Gold for a Vitality Potion!'); return; }
+  profile.gold -= 40;
+  combat.playerHp = combat.playerMaxHp;
+  saveProfile(); updateHudLabels(); updatePauseStats();
+  audio.play('relic', 0.55, 1.15);
+  showToast('❤️ Restored to 100 HP!');
+});
+document.getElementById('btnBuyArrows')?.addEventListener('click', () => {
+  if (profile.gold < 30) { showToast('Need 30 Gold for +20 Arrows!'); return; }
+  profile.gold -= 30;
+  combat.hasBow = true;
+  combat.arrowsCount += 20;
+  saveProfile(); updateHudLabels(); updatePauseStats();
+  audio.play('relic', 0.55, 1.25);
+  showToast('🏹 Restocked +20 Arrows!');
+});
+document.getElementById('btnPauseSwap')?.addEventListener('click', swapWeaponAction);
+document.getElementById('btnPauseMarket')?.addEventListener('click', () => { setPaused(false); openMarket(true); });
+document.getElementById('btnMarket').addEventListener('click', () => { if (state.paused) setPaused(false); openMarket(!state.marketOpen); });
 document.getElementById('btnCloseMarket').addEventListener('click', () => openMarket(false));
 document.getElementById('btnCall').addEventListener('click', callDragonToRider);
 document.getElementById('btnTouch').addEventListener('click', () => setTouchVisible(!state.touchVisible));
@@ -931,34 +1278,46 @@ document.getElementById('splashHeroImg')?.addEventListener('click', startOpenWor
 window.addEventListener('keydown', (e) => {
   state.keys[e.code] = true;
   if (!state.started || state.transitioning) return;
-  if (e.code === 'KeyB') { openMarket(!state.marketOpen); return; }
-  if (state.marketOpen) {
-    if (e.code === 'Escape') openMarket(false);
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (state.marketOpen) { openMarket(false); return; }
+    setPaused(!state.paused);
     return;
   }
-  if (e.code === 'KeyL') toggleLandOrTakeoff();
-  if (e.code === 'KeyF') toggleDismountOrMount();
-  if (e.code === 'KeyC') callDragonToRider();
+  if (e.code === 'KeyB') { if (state.paused) setPaused(false); openMarket(!state.marketOpen); return; }
+  if (state.marketOpen || state.paused) return;
+  if (e.code === 'KeyL' && !state.inInterior) toggleLandOrTakeoff();
+  if (e.code === 'KeyF' && !state.inInterior) toggleDismountOrMount();
+  if (e.code === 'KeyC' && !state.inInterior) callDragonToRider();
   if (e.code === 'KeyE') triggerContextualInteract();
-  if (e.code === 'KeyV') toggleCameraView();
-  if (e.code === 'KeyR') triggerRollOrJump();
-  if (e.code === 'KeyM' || e.code === 'KeyG' || e.code === 'Tab') { e.preventDefault(); triggerNovaOrSwitchWeapon(); }
-  if (e.code === 'KeyQ' && state.mode === 'FOOT') triggerOnFootAttack();
-  if (e.code === 'Digit1') transitionToRealm('european');
-  if (e.code === 'Digit2') transitionToRealm('chinese');
-  if (e.code === 'Digit3') transitionToRealm('nordic');
-  if (e.code === 'Digit4') transitionToRealm('aztec');
+  if (e.code === 'KeyV' && !state.inInterior) toggleCameraView();
+  if (e.code === 'KeyR' && !state.inInterior) triggerRollOrJump();
+  if (e.code === 'KeyG' || e.code === 'KeyX' || e.code === 'Tab') { e.preventDefault(); swapWeaponAction(); }
+  if (e.code === 'KeyM') { e.preventDefault(); triggerNovaOrSwitchWeapon(); }
+  if (e.code === 'KeyQ' && state.mode === 'FOOT' && !e.repeat) startBowDrawOrMelee();
+  if (!state.inInterior) {
+    if (e.code === 'Digit1') transitionToRealm('european');
+    if (e.code === 'Digit2') transitionToRealm('chinese');
+    if (e.code === 'Digit3') transitionToRealm('nordic');
+    if (e.code === 'Digit4') transitionToRealm('aztec');
+  }
 });
-window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
+window.addEventListener('keyup', (e) => {
+  state.keys[e.code] = false;
+  if (e.code === 'KeyQ' && state.bowDrawing) releaseBowDraw();
+});
+window.addEventListener('wheel', (e) => {
+  if (isGameplayPaused() || state.mode !== 'FOOT') return;
+  if (Math.abs(e.deltaY) > 10) swapWeaponAction();
+}, { passive: true });
 
 canvas.addEventListener('mousedown', (e) => {
-  if (!state.started || state.marketOpen || state.transitioning) return;
+  if (isGameplayPaused()) return;
   if (e.button === 0) {
     state.draggingLook = true;
     state.lastMouseX = e.clientX;
     state.lastMouseY = e.clientY;
   } else if (e.button === 2) {
-    if (state.mode === 'FOOT') triggerOnFootAttack();
+    if (state.mode === 'FOOT') startBowDrawOrMelee();
     else state.breathing = true;
   }
 });
@@ -978,7 +1337,10 @@ window.addEventListener('mousemove', (e) => {
 });
 window.addEventListener('mouseup', (e) => {
   if (e.button === 0) state.draggingLook = false;
-  if (e.button === 2) state.breathing = false;
+  if (e.button === 2) {
+    state.breathing = false;
+    if (state.bowDrawing) releaseBowDraw();
+  }
 });
 
 window.addEventListener('resize', () => {
@@ -1035,7 +1397,7 @@ function animate(now) {
 
   if (state.portalCooldown > 0) state.portalCooldown = Math.max(0, state.portalCooldown - dt);
 
-  if (state.started && !state.marketOpen && !state.transitioning) {
+  if (!isGameplayPaused()) {
     const { flySpeed, crawlSpeed, goldMult } = getEffectiveStats();
 
     // FIXED RIGHT JOYSTICK: Works smoothly in BOTH 1st-Person & 3rd-Person!
@@ -1163,9 +1525,16 @@ function animate(now) {
       const vx = (-sinY * nF + cosY * nR) * walkSpd;
       const vz = (-cosY * nF - sinY * nR) * walkSpd;
 
-      state.riderPos.x = THREE.MathUtils.clamp(state.riderPos.x + vx * dt, -2100, 2100);
-      state.riderPos.z = THREE.MathUtils.clamp(state.riderPos.z + vz * dt, -2100, 2100);
-      world.resolveGroundCollision(state.riderPos, 0.7);
+      if (state.inInterior && state.interiorMeta) {
+      world.updateInterior(dt);
+        const b = state.interiorMeta.bounds;
+        state.riderPos.x = THREE.MathUtils.clamp(state.riderPos.x + vx * dt, b.minX, b.maxX);
+        state.riderPos.z = THREE.MathUtils.clamp(state.riderPos.z + vz * dt, b.minZ, b.maxZ);
+      } else {
+        state.riderPos.x = THREE.MathUtils.clamp(state.riderPos.x + vx * dt, -2100, 2100);
+        state.riderPos.z = THREE.MathUtils.clamp(state.riderPos.z + vz * dt, -2100, 2100);
+        world.resolveGroundCollision(state.riderPos, 0.7);
+      }
 
       if (state.keys['Space'] && state.riderGrounded) {
         state.riderVelY = 9.2;
@@ -1174,7 +1543,9 @@ function animate(now) {
       }
       state.riderVelY -= 21 * dt;
       state.riderPos.y += state.riderVelY * dt;
-      const gy = Math.max(WATER_LEVEL + 0.15, getTerrainHeight(state.riderPos.x, state.riderPos.z));
+      const gy = (state.inInterior && state.interiorMeta)
+        ? state.interiorMeta.bounds.floorY
+        : Math.max(WATER_LEVEL + 0.15, getTerrainHeight(state.riderPos.x, state.riderPos.z));
       if (state.riderPos.y <= gy) {
         state.riderPos.y = gy;
         state.riderVelY = 0;
@@ -1239,18 +1610,35 @@ function animate(now) {
           rx = -1.20 * e; ry = 0.93 * e; rz = 1.07 * e;
         }
 
-        fpWeaponRig.rightArmPivot.position.set(0.36 + walkBobX + px * 0.72, -0.48 - walkBobY + py * 0.55, -0.58 + pz * 0.25);
-        fpWeaponRig.rightArmPivot.rotation.set(rx * 0.25, ry * 0.35, rz * 0.65);
-
-        // Left photorealistic armored shield braces inward during cleave!
-        const brace = s > 0 ? Math.sin(s * Math.PI) : 0;
-        fpWeaponRig.leftArmPivot.position.set(-0.46 - walkBobX * 0.7 + brace * 0.14, -0.36 - walkBobY * 0.7 + brace * 0.09, -0.74 + brace * 0.06);
-        fpWeaponRig.leftArmPivot.rotation.set(brace * 0.08, brace * 0.18, -brace * 0.16);
-
+        if (combat.equippedSlot === 'bow' && combat.hasBow) {
+          if (state.bowDrawing) {
+            state.bowDraw = Math.min(1.0, state.bowDraw + dt * 1.55);
+          } else {
+            state.bowDraw = Math.max(0.0, state.bowDraw - dt * 5.0);
+          }
+          if (state.bowReleaseRecoil > 0) {
+            state.bowReleaseRecoil = Math.max(0.0, state.bowReleaseRecoil - dt * 4.5);
+          }
+          fpWeaponRig.updateBowDrawPose(state.bowDraw, state.bowReleaseRecoil, walkBobX, walkBobY, combat.arrowsCount > 0);
+          if (footCrosshair) {
+            footCrosshair.classList.toggle('drawing', state.bowDraw > 0.08);
+            const cScale = 1.0 - state.bowDraw * 0.36;
+            footCrosshair.style.transform = `scale(${cScale.toFixed(3)})`;
+          }
+        } else {
+          state.bowDrawing = false;
+          state.bowDraw = 0;
+          if (footCrosshair) {
+            footCrosshair.classList.remove('drawing');
+            footCrosshair.style.transform = '';
+          }
+          fpWeaponRig.rightArmPivot.position.set(0.36 + walkBobX + px * 0.72, -0.48 - walkBobY + py * 0.55, -0.58 + pz * 0.25);
+          fpWeaponRig.rightArmPivot.rotation.set(rx * 0.25, ry * 0.35, rz * 0.65);
+        }
       }
 
-      // Repeat melee/bow attack if holding touch strike button
-      if ((state.touchFireL || state.touchFireR) && combat.attackCd <= 0) {
+      // Repeat melee slash if holding touch strike button (bow uses hold-to-draw, release-to-fire!)
+      if ((state.touchFireL || state.touchFireR) && combat.equippedSlot !== 'bow' && combat.attackCd <= 0) {
         triggerOnFootAttack();
       }
     }
@@ -1347,7 +1735,14 @@ function animate(now) {
 
     // Contextual Interact Prompts
     let prompt = null;
-    for (const mz of world.marketZones) {
+    if (state.inInterior && state.interiorMeta) {
+      if (state.riderPos.distanceTo(state.interiorMeta.exitPos) < 3.4) {
+        prompt = { type: 'exit_building', text: `[E] / TAP — EXIT ${state.interiorBldg.label.toUpperCase()}` };
+      } else if (state.riderPos.distanceTo(state.interiorMeta.supplyPos) < 3.6) {
+        prompt = { type: 'interior_supply', text: '[E] / TAP — OPEN SAFE SUPPLIES & RESTOCK' };
+      }
+    }
+    if (!prompt && !state.inInterior) for (const mz of world.marketZones) {
       if (Math.hypot(activePos.x - mz.x, activePos.z - mz.z) < mz.r + (state.mode === 'FOOT' ? 2 : 6)) {
         prompt = { type: 'market', text: `[E] / TAP — OPEN ${mz.name.toUpperCase()}` };
         break;
@@ -1361,7 +1756,17 @@ function animate(now) {
         }
       }
     }
-    if (!prompt) {
+    if (!prompt && !state.inInterior && state.mode === 'FOOT' && Array.isArray(world.enterableBuildings)) {
+      for (const eb of world.enterableBuildings) {
+        const dDoor = Math.hypot(activePos.x - eb.doorX, activePos.z - eb.doorZ);
+        const dCenter = Math.hypot(activePos.x - eb.x, activePos.z - eb.z);
+        if (dDoor < 7.5 || dCenter < eb.radius + 3.2) {
+          prompt = { type: 'enter_building', bldg: eb, text: `[E] / TAP — ENTER ${eb.label.toUpperCase()}` };
+          break;
+        }
+      }
+    }
+    if (!prompt && !state.inInterior) {
       const nearWild = wildManager.findNearestWild(activePos, state.mode === 'FOOT' ? 14 : 22);
       if (nearWild) {
         prompt = { type: 'wild', wild: nearWild, text: `[E] / TAP — TAME & RIDE WILD ${nearWild.spec.name.toUpperCase()}` };
@@ -1387,7 +1792,17 @@ function animate(now) {
     }
     const gy = Math.max(WATER_LEVEL, getTerrainHeight(activePos.x, activePos.z));
     const alt = Math.max(0, Math.round(activePos.y - gy));
-    locInfoEl.textContent = `${world.realmDef.title} • ${nearestLm.name} (${Math.round(nearestD)}m) • Alt ${alt}m`;
+    locInfoEl.textContent = state.inInterior && state.interiorBldg
+      ? `${state.interiorBldg.label} (Safe Interior Sanctuary)`
+      : `${world.realmDef.title} • ${nearestLm.name} (${Math.round(nearestD)}m) • Alt ${alt}m`;
+  }
+
+  const targetFov = (state.mode === 'FOOT' && combat.equippedSlot === 'bow' && state.bowDraw > 0.02)
+    ? (66 - state.bowDraw * 12)
+    : 66;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+    camera.updateProjectionMatrix();
   }
 
   // --- CAMERA: 1ST-PERSON (WITH RIGHT-STICK FREE-LOOK!) OR 3RD-PERSON CHASE ---
@@ -1428,10 +1843,13 @@ function animate(now) {
   }
 
   try {
-    fireballVfx.update(dt, time, true);
-    explosions.update(dt);
-    world.update(dt, time, activePos);
-    updateWaterRipples(dt);
+    if (state.inInterior) {
+      world.updateInteriorChamber(time);
+    } else if (!isGameplayPaused()) {
+      fireballVfx.update(dt, time, true);
+      explosions.update(dt);
+      world.update(dt, time, activePos);
+      updateWaterRipples(dt);
     const cloudMistEl = document.getElementById('cloudMistOverlay');
     if (cloudMistEl && world.getCloudDensityAt) {
       const cd = world.getCloudDensityAt(camera.position);
@@ -1474,9 +1892,12 @@ function animate(now) {
       battleBanner.textContent = `🐉 SKY BATTLE • ${skyBattle.engagedCount} Hostile Dragon Rider${skyBattle.engagedCount > 1 ? 's' : ''} • ${mins}:${secs}`;
       battleBanner.classList.remove('hidden');
     }
-    combat.checkGroundFireIgnition((pt) => world.isPointInFire(pt));
-    combat.update(dt, time, activePos, state.mode === 'FOOT', camera);
-    drawMinimap(activePos, state.mode === 'FOOT' ? state.camYaw : state.dragonYaw);
+      combat.checkGroundFireIgnition((pt) => world.isPointInFire(pt));
+      combat.update(dt, time, activePos, state.mode === 'FOOT', camera);
+    }
+    if (!state.inInterior) {
+      drawMinimap(activePos, state.mode === 'FOOT' ? state.camYaw : state.dragonYaw);
+    }
   } catch (err) {
     console.warn('World update error:', err);
   }
@@ -1490,4 +1911,4 @@ function animate(now) {
 
 requestAnimationFrame(animate);
 
-window.__DF_TEST__ = { state, camera, world, combat, toggleDismountOrMount, triggerOnFootAttack, toggleCameraView, enterWorld: () => document.getElementById('btnEnterWorld')?.click() };
+window.__DF_TEST__ = { state, camera, world, combat, toggleDismountOrMount, triggerOnFootAttack, toggleCameraView, swapWeaponAction, setPaused, enterBuildingInterior, exitBuildingInterior, enterWorld: () => document.getElementById('btnEnterWorld')?.click() };

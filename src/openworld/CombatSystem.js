@@ -1,6 +1,51 @@
 // Dragon Fighter v10.0 — Close-Quarters Combat, Realm-Pure Warrior NPCs,
 // Discoverable Realm-Matched Bows & Arrows, 90-Second Persistent Battles & Gruesome Blood/Gore VFX
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const REALM_NPC_GLBS = {
+  european: [
+    { url: './assets/npcs/npc_european_knight.glb', role: 'melee', label: 'Highland Knight' },
+    { url: './assets/npcs/npc_european_archer.glb', role: 'ranged', label: 'Highland Ranger' },
+  ],
+  chinese: [
+    { url: './assets/npcs/npc_chinese_halberdier.glb', role: 'melee', label: 'Jade Halberdier' },
+    { url: './assets/npcs/npc_chinese_archer.glb', role: 'ranged', label: 'Jade Sky Scout' },
+  ],
+  nordic: [
+    { url: './assets/npcs/npc_nordic_raider.glb', role: 'melee', label: 'Frostspire Raider' },
+    { url: './assets/npcs/npc_nordic_hunter.glb', role: 'ranged', label: 'Frostspire Hunter' },
+  ],
+  aztec: [
+    { url: './assets/npcs/npc_aztec_jaguar.glb', role: 'melee', label: 'Jaguar Warrior' },
+  ],
+};
+
+function cloneSkinnedGLB(source) {
+  const sourceLookup = new Map();
+  const cloneLookup = new Map();
+  const clone = source.clone(true);
+
+  const parallelTraverse = (a, b, cb) => {
+    cb(a, b);
+    for (let i = 0; i < a.children.length; i++) {
+      if (b.children[i]) parallelTraverse(a.children[i], b.children[i], cb);
+    }
+  };
+  parallelTraverse(source, clone, (srcNode, clnNode) => {
+    sourceLookup.set(clnNode, srcNode);
+    cloneLookup.set(srcNode, clnNode);
+  });
+
+  clone.traverse((node) => {
+    if (!node.isSkinnedMesh) return;
+    const srcMesh = sourceLookup.get(node);
+    const srcBones = srcMesh.skeleton.bones;
+    const clnBones = srcBones.map((b) => cloneLookup.get(b));
+    node.bind(new THREE.Skeleton(clnBones, srcMesh.skeleton.boneInverses), node.bindMatrix);
+  });
+  return clone;
+}
 import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.2';
 
 export const REALM_COMBAT_THEMES = {
@@ -199,8 +244,8 @@ export class CombatSystem {
 
     this.playerHp = 100;
     this.playerMaxHp = 100;
-    this.hasBow = false;
-    this.arrowsCount = 0;
+    this.hasBow = true;
+    this.arrowsCount = 24;
     this.equippedSlot = 'melee'; // 'melee' | 'bow'
     this.attackCd = 0;
     this.swingAnim = 0; // 0..1 swing arc animation
@@ -404,7 +449,7 @@ export class CombatSystem {
     this.group.add(grp);
 
     const maxHp = 110 + (idx % 3) * 25;
-    this.enemies.push({
+    const enemyObj = {
       id: idx,
       grp,
       sprite,
@@ -427,7 +472,131 @@ export class CombatSystem {
       strafeDir: idx % 2 === 0 ? 1 : -1,
       hitFlash: 0,
       deathTimer: 0,
+      glbReady: false,
+      mixer: null,
+      actions: null,
+      activeActionName: null,
+      glbMat: null,
+    };
+    this.enemies.push(enemyObj);
+    this._attachRealGlbNpc(enemyObj, idx);
+  }
+
+
+  _loadNpcGlb(url) {
+    if (!this._glbLoader) this._glbLoader = new GLTFLoader();
+    if (!this._glbCache) this._glbCache = new Map();
+    if (this._glbCache.has(url)) return this._glbCache.get(url);
+    const pr = new Promise((resolve, reject) => {
+      this._glbLoader.load(url, resolve, undefined, reject);
     });
+    this._glbCache.set(url, pr);
+    return pr;
+  }
+
+  _playEnemyAnim(en, name, fade = 0.2, loopOnce = false) {
+    if (!en.actions) return;
+    const next = en.actions[name] || en.actions.Idle;
+    if (!next || en.activeActionName === name) return;
+    const prev = en.activeActionName ? en.actions[en.activeActionName] : null;
+    next.reset();
+    next.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, loopOnce ? 1 : Infinity);
+    next.clampWhenFinished = loopOnce;
+    next.setEffectiveWeight(1);
+    next.play();
+    if (prev && prev !== next) prev.crossFadeTo(next, fade, true);
+    en.activeActionName = name;
+  }
+
+  _buildNpcHandWeapon(role, realmId) {
+    const g = new THREE.Group();
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d8e0, roughness: 0.24, metalness: 0.86 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5d3a1e, roughness: 0.78, metalness: 0.08 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8aa46, roughness: 0.30, metalness: 0.82 });
+    if (role === 'ranged') {
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.022, 6, 16, Math.PI * 0.92), woodMat);
+      bow.rotation.z = -Math.PI * 0.46;
+      bow.position.set(0, 0.02, 0.14);
+      g.add(bow);
+    } else if (realmId === 'chinese') {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 1.85, 6), woodMat);
+      shaft.rotation.x = Math.PI * 0.5;
+      shaft.position.z = 0.55;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.44), steelMat);
+      blade.position.z = 1.48;
+      g.add(shaft, blade);
+    } else if (realmId === 'aztec') {
+      const club = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 1.05), woodMat);
+      club.position.z = 0.52;
+      const obs = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.14, 0.72), new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.18, metalness: 0.65 }));
+      obs.position.z = 0.64;
+      g.add(club, obs);
+    } else {
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.06), goldMat);
+      hilt.position.z = 0.10;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.028, 1.05), steelMat);
+      blade.position.z = 0.64;
+      g.add(hilt, blade);
+    }
+    return g;
+  }
+
+  _attachRealGlbNpc(en, idx) {
+    const roster = REALM_NPC_GLBS[this.realmId] || REALM_NPC_GLBS.european;
+    const spec = roster[idx % roster.length];
+    if (!spec) return;
+    const targetRealm = this.realmId;
+    this._loadNpcGlb(spec.url).then((gltf) => {
+      if (this.realmId !== targetRealm || !en.grp.parent) return;
+      const model = cloneSkinnedGLB(gltf.scene);
+      let skinMat = null;
+      let rightHand = null;
+      let leftHand = null;
+      model.traverse((o) => {
+        if (o.isBone && o.name === 'RightHand') rightHand = o;
+        if (o.isBone && o.name === 'LeftHand') leftHand = o;
+        if (o.isMesh || o.isSkinnedMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.frustumCulled = false;
+          if (o.material) {
+            o.material = o.material.clone();
+            o.material.transparent = false;
+            o.material.envMapIntensity = 0.95;
+            if (o.material.map) {
+              o.material.map.colorSpace = THREE.SRGBColorSpace;
+              o.material.map.anisotropy = 4;
+            }
+            o.material.needsUpdate = true;
+            if (!skinMat) skinMat = o.material;
+          }
+        }
+      });
+
+      const wpn = this._buildNpcHandWeapon(spec.role, targetRealm);
+      if (spec.role === 'ranged' && leftHand) leftHand.add(wpn);
+      else if (rightHand) rightHand.add(wpn);
+
+      en.sprite.clear();
+      en.sprite.add(model);
+      en.sprite.scale.setScalar(1.18);
+      en.sprite.position.set(0, 0, 0);
+      en.sprite.rotation.set(0, en.sprite.rotation.y, 0);
+
+      const mixer = new THREE.AnimationMixer(model);
+      const actions = {};
+      for (const clip of gltf.animations || []) {
+        actions[clip.name] = mixer.clipAction(clip);
+      }
+      en.mixer = mixer;
+      en.actions = actions;
+      en.glbMat = skinMat;
+      en.glbReady = true;
+      en.rig = null;
+      en.npcRole = spec.role;
+      en.npcLabel = spec.label;
+      this._playEnemyAnim(en, 'Idle', 0.0, false);
+    }).catch(() => {});
   }
 
   _spawnPickup(type, x, z, tex, label, tintHex = 0xffffff) {
@@ -552,22 +721,23 @@ export class CombatSystem {
     }
   }
 
-  // Trigger player melee slash or realm-matched bow shot!
-  triggerAttack(playerPos, aimDir) {
+  // Trigger player melee slash or realm-matched bow shot (with realistic drawPower 0.25..1.0)!
+  triggerAttack(playerPos, aimDir, drawPower = 0.75) {
     if (this.attackCd > 0) return false;
 
     if (this.equippedSlot === 'bow' && this.hasBow) {
       if (this.arrowsCount <= 0) {
-        this.cb.showToast?.(`Out of ${this.theme.arrowName}! Switching to ${this.theme.meleeName}.`);
+        this.cb.showToast?.(`Out of ${this.theme.arrowName}! Restock in Pause/Supplies or inside a Tavern.`);
         this.equippedSlot = 'melee';
         this.cb.onWeaponChanged?.(this.getWeaponHudState());
         return false;
       }
+      const pwr = Math.max(0.25, Math.min(1.0, drawPower));
       this.arrowsCount--;
-      this.attackCd = 0.42;
+      this.attackCd = 0.34;
       this.swingAnim = 1.0;
-      this._fireArrow(playerPos, aimDir);
-      this.audio.play('flap', 0.45, 1.85);
+      this._fireArrow(playerPos, aimDir, pwr);
+      this.audio.play('flap', 0.48 + pwr * 0.16, 1.65 + pwr * 0.45);
       this.cb.onWeaponChanged?.(this.getWeaponHudState());
       return true;
     }
@@ -599,7 +769,7 @@ export class CombatSystem {
     return true;
   }
 
-  _fireArrow(playerPos, aimDir) {
+  _fireArrow(playerPos, aimDir, drawPower = 0.75) {
     const grp = new THREE.Group();
     const dir = aimDir.clone().normalize();
     const shaft = new THREE.Mesh(
@@ -625,10 +795,13 @@ export class CombatSystem {
     grp.lookAt(start.clone().add(dir));
     this.group.add(grp);
 
+    const arrowSpeed = 56 + drawPower * 54;
+    const arrowDmg = Math.round(30 + drawPower * 48);
     this.arrows.push({
       grp,
-      vel: dir.multiplyScalar(68),
-      life: 2.8,
+      vel: dir.multiplyScalar(arrowSpeed),
+      dmg: arrowDmg,
+      life: 3.2,
       stuck: false,
     });
   }
@@ -832,8 +1005,13 @@ export class CombatSystem {
     for (const en of this.enemies) {
       if (!en.alive) {
         en.deathTimer -= dt;
-        en.sprite.rotation.x = Math.max(-Math.PI * 0.48, en.sprite.rotation.x - dt * 4.8);
-        en.sprite.position.y = Math.max(0.08, en.sprite.position.y - dt * 1.4);
+        if (en.glbReady && en.mixer) {
+          this._playEnemyAnim(en, 'Death', 0.14, true);
+          en.mixer.update(dt);
+        } else {
+          en.sprite.rotation.x = Math.max(-Math.PI * 0.48, en.sprite.rotation.x - dt * 4.8);
+          en.sprite.position.y = Math.max(0.08, en.sprite.position.y - dt * 1.4);
+        }
         if (en.burnTimer && en.burnTimer > 0) {
           en.burnTimer = Math.max(0, en.burnTimer - dt);
           en.mat.color.setHex(0x281410);
@@ -898,7 +1076,18 @@ export class CombatSystem {
         }
       }
 
-      if (en.hitFlash > 0) {
+      if (en.glbReady && en.glbMat) {
+        if (en.hitFlash > 0) {
+          en.hitFlash -= dt;
+          en.glbMat.emissive.setHex(0x6e1010);
+        } else if (en.burnTimer && en.burnTimer > 0) {
+          en.glbMat.emissive.setHex(0x7a2a06);
+        } else if (en.state === 'WINDUP') {
+          en.glbMat.emissive.setHex(0x3a2408);
+        } else {
+          en.glbMat.emissive.setHex(0x000000);
+        }
+      } else if (en.hitFlash > 0) {
         en.hitFlash -= dt;
         en.mat.color.setHex(0xff3a3a);
       } else if (en.state === 'WINDUP') {
@@ -943,7 +1132,7 @@ export class CombatSystem {
         en.stateTimer -= dt;
         // Weighty recoil stagger tilt & crouch on hit
         en.sprite.rotation.z = Math.sin(en.stateTimer * 28) * 0.26;
-        en.sprite.scale.set(2.55, 2.82, 1);
+        if (!en.glbReady) en.sprite.scale.set(2.55, 2.82, 1);
         if (en.stateTimer <= 0) {
           en.sprite.rotation.z = 0;
           en.state = en.engaged ? 'CHASE' : 'PATROL';
@@ -952,9 +1141,7 @@ export class CombatSystem {
         if (en.state === 'WINDUP') {
           en.stateTimer -= dt;
           // Dramatic telegraph wind-up: warrior rears back before cleaving
-          en.sprite.scale.set(2.62, 3.32, 1);
-          en.sprite.rotation.z = -0.22;
-          en.sprite.position.y = 1.66;
+          if (!en.glbReady) { en.sprite.scale.set(2.62, 3.32, 1); en.sprite.rotation.z = -0.22; en.sprite.position.y = 1.66; }
           if (en.stateTimer <= 0) {
             // Execute explosive forward melee strike lunge!
             en.state = 'STRIKE';
@@ -978,9 +1165,7 @@ export class CombatSystem {
           }
         } else if (en.state === 'STRIKE') {
           en.stateTimer -= dt;
-          en.sprite.scale.set(2.75, 3.05, 1);
-          en.sprite.rotation.z = 0.26;
-          en.sprite.position.y = 1.48;
+          if (!en.glbReady) { en.sprite.scale.set(2.75, 3.05, 1); en.sprite.rotation.z = 0.26; en.sprite.position.y = 1.48; }
           if (en.stateTimer <= 0) {
             en.sprite.rotation.z = 0;
             en.state = 'CHASE';
@@ -1044,7 +1229,20 @@ export class CombatSystem {
       const moveSpeed = Math.hypot(en.moveVx || 0, en.moveVz || 0);
       const strideAmp = moveSpeed > 4.0 ? 0.68 : (moveSpeed > 0.5 ? 0.42 : 0.0);
       const sw = Math.sin(en.stridePhase);
-      if (rig) {
+      if (en.glbReady && en.mixer) {
+        if (en.state === 'STAGGER') {
+          this._playEnemyAnim(en, 'Hit_React', 0.1, false);
+        } else if (en.state === 'WINDUP' || en.state === 'STRIKE') {
+          this._playEnemyAnim(en, 'Attack_Melee', 0.12, false);
+        } else if (moveSpeed > 4.0) {
+          this._playEnemyAnim(en, 'Run', 0.18, false);
+        } else if (moveSpeed > 0.35) {
+          this._playEnemyAnim(en, 'Walk', 0.18, false);
+        } else {
+          this._playEnemyAnim(en, 'Idle', 0.22, false);
+        }
+        en.mixer.update(dt);
+      } else if (rig) {
         rig.leftLeg.rotation.x = sw * strideAmp;
         rig.rightLeg.rotation.x = -sw * strideAmp;
         rig.pelvis.position.y = 1.05 + Math.abs(Math.cos(en.stridePhase)) * (strideAmp * 0.08);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER v12.0 — Realm-Pure Open World &amp; Combat</title>
+  <title>DRAGON FIGHTER v14.0 — Realm-Pure Open World &amp; Combat</title>
   <meta name="theme-color" content="#0b1116" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-  <link rel="stylesheet" href="./src/openworld/openworld.css?v=12.0" />
+  <link rel="stylesheet" href="./src/openworld/openworld.css?v=14.0" />
   <script type="importmap">
   {
     "imports": {
@@ -61,11 +61,14 @@
 
     <div class="top-right-stack">
       <div class="top-right">
+        <button id="btnPause" class="f-btn gold" type="button" title="Pause &amp; Supplies (P / Esc)">⏸ PAUSE</button>
+        <button id="btnSwapWeapon" class="f-btn" type="button" title="Switch Sword / Bow (G / X / Wheel)">⚔️/🏹 SWAP</button>
+        <button id="btnExitInterior" class="f-btn gold hidden" type="button">🚪 EXIT BUILDING</button>
         <button id="btnCam" class="f-btn" type="button">3RD CAM</button>
         <button id="btnMarket" class="f-btn gold" type="button">MARKET &amp; STABLE</button>
         <button id="btnCall" class="f-btn" type="button">CALL DRAGON</button>
         <button id="btnTouch" class="f-btn" type="button">PAD</button>
-        <button id="btnPhoto" class="f-btn" type="button" title="Toggle Clean Photo Mode (P)">HUD</button>
+        <button id="btnPhoto" class="f-btn" type="button" title="Toggle Clean Photo Mode (H)">HUD</button>
         <button id="btnFull" class="f-btn" type="button">FULL</button>
         <a href="./index.html" class="f-btn">ARCADE</a>
       </div>
@@ -118,7 +121,7 @@
   </div>
 
   <div id="desktopHint">
-    <b>W/S</b> Fly/Walk • <b>Right Stick/Drag</b> Look 1st &amp; 3rd • <b>V</b> 1st/3rd POV • <b>R/Space</b> Roll/Jump • <b>Q/Click</b> Flame/Strike • <b>M/X</b> Nova/Bow • <b>1–4</b> Travel Realms • <b>F</b> Dismount • <b>E</b> Interact
+    <b>W/S</b> Fly/Walk • <b>Right Stick/Drag</b> Look 1st &amp; 3rd • <b>V</b> 1st/3rd POV • <b>R/Space</b> Roll/Jump • <b>Q/Click</b> Flame/Strike • <b>G/X/Wheel</b> Swap Sword &amp; Bow • <b>Hold Q/Click</b> Draw Bow • <b>P/Esc</b> Pause &amp; Supplies • <b>E</b> Enter Buildings • <b>F</b> Dismount
   </div>
 
   <!-- DRAGON MARKET & STABLE MODAL -->
@@ -142,6 +145,34 @@
     </div>
   </div>
 
+  <!-- PAUSE & SAFE SUPPLIES MODAL (FREEZES ALL COMBAT & ENEMIES) -->
+  <div id="pauseModal" class="hidden">
+    <div class="pause-card">
+      <div class="pause-head">
+        <div>
+          <h2>⏸ GAME PAUSED &amp; SUPPLIES</h2>
+          <div class="safe-badge">🛡️ SAFE ZONE — ALL ENEMIES &amp; DRAGONS FROZEN</div>
+        </div>
+        <button id="btnResumeGame" class="f-btn gold" type="button">▶ RESUME [P]</button>
+      </div>
+      <div class="pause-stats" id="pauseStatsRow">
+        <div class="ps-box"><span>HEALTH</span><b id="psHp">100 / 100</b></div>
+        <div class="ps-box"><span>GOLD</span><b id="psGold">600</b></div>
+        <div class="ps-box"><span>ARROWS</span><b id="psArrows">24</b></div>
+        <div class="ps-box"><span>EQUIPPED</span><b id="psWeapon">Royal Steel Longsword</b></div>
+      </div>
+      <div class="pause-actions">
+        <button id="btnBuyPotion" class="pk-btn heal" type="button">❤️ DRINK VITALITY POTION (40 GOLD)</button>
+        <button id="btnBuyArrows" class="pk-btn ammo" type="button">🏹 RESTOCK +20 ARROWS (30 GOLD)</button>
+        <button id="btnPauseSwap" class="pk-btn swap" type="button">⚔️ / 🏹 SWITCH WEAPON (SWORD ↔ BOW)</button>
+        <button id="btnPauseMarket" class="pk-btn" type="button">🐉 OPEN DRAGON MARKET &amp; STABLE</button>
+      </div>
+      <div class="pause-tip">
+        <b>TIP:</b> Hold <b>Right-Click</b>, <b>Q</b>, or <b>STRIKE</b> with the Bow equipped to draw the string back and zoom in — release to fire a high-power arrow. Walk up to any Village Tavern, Forge, Chapel, Pagoda, Mead Hall, or Temple door and press <b>E</b> to enter!
+      </div>
+    </div>
+  </div>
+
   <!-- MEMORY-SAVING REALM BORDER TRANSITION OVERLAY -->
   <div id="realmTransition" class="hidden">
     <div class="rt-inner">
@@ -158,7 +189,7 @@
         <img src="./assets/dragon_fighter_splash.jpg" alt="Dragon Fighter 2026 Open World" />
         <div class="splash-play-badge">▶ CLICK TO MOUNT DRAGON</div>
       </div>
-      <div class="welcome-kicker">DRAGON FIGHTER v11.6 • PHOTOREALISTIC HIGHLANDS OPEN WORLD &amp; COMBAT PWA</div>
+      <div class="welcome-kicker">DRAGON FIGHTER v14.0 • PHOTOREALISTIC HIGHLANDS OPEN WORLD &amp; COMBAT PWA</div>
       <h1>SKIES OF VALDORIA</h1>
       <p class="welcome-sub">
         Expanded 4.6km wild mountain &amp; skyscape frontier, solid 3rd-person dragons, full-motion 3D armored first-person weapon combat, volumetric spreading forest fires, exploding burning buildings, and breachable castle walls.
@@ -175,14 +206,14 @@
   </div>
 </div>
 
-<script type="module" src="./src/openworld/openworldMain.js?v=11.1"></script>
+<script type="module" src="./src/openworld/openworldMain.js?v=14.0"></script>
 <script>
 (function(){
   const toggle = () => document.body.classList.toggle('photo-mode');
   document.getElementById('btnPhoto')?.addEventListener('click', toggle);
   document.getElementById('btnShowHud')?.addEventListener('click', toggle);
   window.addEventListener('keydown', (e) => {
-    if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey) toggle();
+    if ((e.key === 'h' || e.key === 'H') && !e.ctrlKey && !e.metaKey && !e.altKey) toggle();
   });
 })();
 </script>
