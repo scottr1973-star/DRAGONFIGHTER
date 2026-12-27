@@ -22,10 +22,25 @@ export function getTerrainHeight(x, z) {
   const broad = Math.sin(x * 0.0042) * Math.cos(z * 0.0042) * 28
               + Math.sin(x * 0.009 + 1.2) * Math.sin(z * 0.0085 - 0.6) * 14
               + Math.cos((x + z) * 0.0031) * 18;
-  const ridge = Math.abs(Math.sin(x * 0.0065 - z * 0.0045)) * 22;
-  const detail = Math.sin(x * 0.032) * Math.cos(z * 0.029) * 2.2;
+  // v16.0: Domain-warped organic alpine mountains (breaks up straight/geometric cliff top lines!)
+  const wx = x + Math.sin(z * 0.0048) * 62 + Math.cos((x - z) * 0.0029) * 34;
+  const wz = z + Math.cos(x * 0.0044) * 58 + Math.sin((x + z) * 0.0031) * 30;
+  const ridge = (0.55 + 0.45 * Math.sin(wx * 0.0058 - wz * 0.0041)) * 18
+              + Math.sin(wx * 0.0092 + wz * 0.0074) * 9.5;
+  const r1 = 1.0 - Math.abs(Math.sin(wx * 0.0075 + wz * 0.0056));
+  const r2 = 1.0 - Math.abs(Math.cos(wx * 0.0155 - wz * 0.0132 + 0.7));
+  const r3 = 1.0 - Math.abs(Math.sin(wx * 0.031 + wz * 0.027));
+  const erode = 0.65 + 0.35 * Math.sin(wx * 0.0038 - wz * 0.0046);
+  const crag = (Math.pow(r1, 1.55) * 15.0 + r2 * r2 * 6.8 + r3 * r3 * 2.8) * erode;
+  const detail = Math.sin(wx * 0.029) * Math.cos(wz * 0.026) * 2.4
+               + Math.sin(wx * 0.061 - wz * 0.054) * 0.9;
 
-  let h = 14 + broad * 0.65 + ridge * 0.55 + detail;
+  let h = 14 + broad * 0.65 + ridge * 0.52 + detail;
+  if (h > 20) {
+    const mt = Math.min(1, (h - 20) / 42);
+    const smoothMt = mt * mt * (3 - 2 * mt);
+    h += smoothMt * crag * 1.18;
+  }
 
   // Inner scenic mountain passes (r = 660..980)
   if (r > 660) {
@@ -38,8 +53,9 @@ export function getTerrainHeight(x, z) {
   if (r > 960) {
     const tf = Math.min(1, (r - 960) / 920);
     const smoothF = tf * tf * (3 - 2 * tf);
-    const alpinePeaks = Math.pow(Math.abs(Math.sin(x * 0.0024 + z * 0.0019) * Math.cos(z * 0.0027 - x * 0.0014)), 1.35) * 195;
-    const jaggedRidges = Math.abs(Math.sin(x * 0.0052 - z * 0.0048)) * 68;
+    const alpinePeaks = Math.pow(Math.abs(Math.sin(wx * 0.0023 + wz * 0.0018) * Math.cos(wz * 0.0026 - wx * 0.0015)), 1.25) * 185
+                      + Math.sin(wx * 0.0041 - wz * 0.0037) * 24;
+    const jaggedRidges = (0.5 + 0.5 * Math.sin(wx * 0.0049 - wz * 0.0044)) * 54 + Math.cos(wx * 0.011 + wz * 0.009) * 18;
     const canyonCarve = Math.sin(ang * 5.0 + Math.sin(r * 0.0035) * 1.4);
     if (canyonCarve < -0.35) {
       // Deep outer fjord / coastal sea bay plunging below water level
@@ -688,11 +704,13 @@ export class OpenWorldBuilder {
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 wn = normalize(vTriWorldNorm);
           float flatness = clamp(wn.y, 0.0, 1.0);
-          float cliffMask = smoothstep(0.84, 0.56, flatness);
-          float highRockMask = smoothstep(26.0, 52.0, vTriWorldPos.y) * smoothstep(0.94, 0.68, flatness);
-          float rockWeight = clamp(max(cliffMask, highRockMask), 0.0, 1.0);
-          // Snow ONLY clings to high alpine flat ledges so dark granite crags stay dramatic & never blow out white!
-          float snowWeight = smoothstep(68.0, 92.0, vTriWorldPos.y) * smoothstep(0.62, 0.88, flatness);
+          // v16.0: Organic noise-feathered cliff/ridge blending so mountain tops never have a hard polygon line!
+          float ridgeNoise = sin(vTriWorldPos.x * 0.022 + cos(vTriWorldPos.z * 0.019) * 2.1) * 0.09
+                           + cos(vTriWorldPos.x * 0.058 - vTriWorldPos.z * 0.052) * 0.05;
+          float cliffMask = smoothstep(0.88 + ridgeNoise, 0.44 + ridgeNoise, flatness);
+          float highRockMask = smoothstep(22.0, 66.0, vTriWorldPos.y + ridgeNoise * 48.0) * smoothstep(0.96, 0.58, flatness);
+          float rockWeight = clamp(max(cliffMask, highRockMask * 0.88), 0.0, 1.0);
+          float snowWeight = smoothstep(64.0 + ridgeNoise * 42.0, 98.0 + ridgeNoise * 42.0, vTriWorldPos.y) * smoothstep(0.54, 0.86, flatness);
           float shoreWeight = 1.0 - smoothstep(uWaterY + 0.3, uWaterY + 3.6, vTriWorldPos.y);
 
           // Rich filmic dual-octave Scottish highland grass (deep natural earthy greens + golden heather patches)
@@ -719,9 +737,11 @@ export class OpenWorldBuilder {
           splat = mix(splat, cliffCol, rockWeight);
           splat = mix(splat, snowCol, snowWeight);
 
-          // Blend gently with realm vertex palette (keeps European Highlands rich & earthy, Frostspire icy, Quetzal ochre)
+          // Blend gently with realm vertex palette + soft alpine ridge haze for photorealistic distant peaks
           vec3 realmTint = mix(vec3(1.0), diffuseColor.rgb * 1.35, 0.38);
-          diffuseColor.rgb = mix(splat * realmTint, splat * 0.96, max(rockWeight * 0.78, snowWeight * 0.75));`);
+          vec3 baseFinal = mix(splat * realmTint, splat * 0.96, max(rockWeight * 0.78, snowWeight * 0.75));
+          float ridgeHaze = smoothstep(55.0, 185.0, vTriWorldPos.y) * smoothstep(140.0, 920.0, length(cameraPosition - vTriWorldPos)) * 0.42;
+          diffuseColor.rgb = mix(baseFinal, vec3(0.68, 0.78, 0.89), ridgeHaze);`);
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -767,7 +787,8 @@ export class OpenWorldBuilder {
     merged.setAttribute('uv', new THREE.BufferAttribute(mUv, 2));
     merged.setIndex(new THREE.BufferAttribute(mIdx, 1));
 
-    const maxTufts = 5200;
+    // v16.0: Dense multi-layer grounded meadows (7,600 tall grasses + 1,800 wildflowers/ferns, ZERO floating!)
+    const maxTufts = 7600;
     const inst = new THREE.InstancedMesh(merged, mat, maxTufts);
     inst.receiveShadow = true;
     const dummy = new THREE.Object3D();
@@ -775,34 +796,71 @@ export class OpenWorldBuilder {
     let seed = 1337;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-    for (let attempt = 0; attempt < 16000 && placed < maxTufts; attempt++) {
-      // Cluster richly around Emberhearth Village (185, 195), lakeside meadows, and Highland castle hills!
-      const nearVillage = attempt < 8200;
+    for (let attempt = 0; attempt < 24000 && placed < maxTufts; attempt++) {
+      const nearVillage = attempt < 11000;
       const cx = nearVillage ? 185 : 0;
       const cz = nearVillage ? 195 : -120;
-      const spread = nearVillage ? 240 : 480;
+      const spread = nearVillage ? 260 : 540;
       const gx = cx + (rand() - 0.5) * spread * 2;
       const gz = cz + (rand() - 0.5) * spread * 2;
 
-      // Skip cobblestone plazas
       if (Math.hypot(gx - 185, gz - 195) < 42) continue;
       if (Math.hypot(gx - 0, gz + 310) < 62) continue;
 
       const gy = getTerrainHeight(gx, gz);
-      if (gy < WATER_LEVEL + 2.4 || gy > 46) continue;
-      const slope = Math.hypot(getTerrainHeight(gx + 3, gz) - gy, getTerrainHeight(gx, gz + 3) - gy) / 3;
-      if (slope > 0.55) continue;
+      if (gy < WATER_LEVEL + 2.0 || gy > 50) continue;
+      const gE = getTerrainHeight(gx + 1.2, gz), gW = getTerrainHeight(gx - 1.2, gz);
+      const gN = getTerrainHeight(gx, gz + 1.2), gS = getTerrainHeight(gx, gz - 1.2);
+      const slope = Math.hypot(gE - gW, gN - gS) / 2.4;
+      if (slope > 0.52) continue;
+      // Sample minimum terrain height across tuft footprint and sink -0.22m so ZERO grass blades float!
+      const minY = Math.min(gy, gE, gW, gN, gS);
 
-      const sc = 0.72 + rand() * 0.95;
-      dummy.position.set(gx, gy - 0.12, gz);
-      dummy.rotation.set(0, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
-      dummy.scale.set(sc, sc * (0.85 + rand() * 0.45), sc);
+      const sc = 0.74 + rand() * 1.02;
+      dummy.position.set(gx, minY - 0.22, gz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, (rand() - 0.5) * 0.12);
+      dummy.scale.set(sc, sc * (0.85 + rand() * 0.50), sc);
       dummy.updateMatrix();
       inst.setMatrixAt(placed++, dummy.matrix);
     }
     inst.count = placed;
     inst.instanceMatrix.needsUpdate = true;
     this.realmGroup.add(inst);
+
+    // Secondary grounded wildflower & forest fern undergrowth layer
+    const fernMat = new THREE.MeshStandardMaterial({
+      map: tuftTex,
+      color: realmId === 'aztec' ? 0xd8a842 : 0x7aa458,
+      transparent: true,
+      alphaTest: 0.34,
+      side: THREE.DoubleSide,
+      roughness: 0.85,
+    });
+    const maxFerns = 1800;
+    const fernInst = new THREE.InstancedMesh(merged, fernMat, maxFerns);
+    let fPlaced = 0;
+    for (let attempt = 0; attempt < 6000 && fPlaced < maxFerns; attempt++) {
+      const gx = (rand() - 0.5) * 1040;
+      const gz = (rand() - 0.5) * 1040;
+      if (Math.hypot(gx - 185, gz - 195) < 44) continue;
+      if (Math.hypot(gx - 0, gz + 310) < 64) continue;
+      const gy = getTerrainHeight(gx, gz);
+      if (gy < WATER_LEVEL + 2.2 || gy > 48) continue;
+      const minY = Math.min(
+        gy,
+        getTerrainHeight(gx + 1.1, gz), getTerrainHeight(gx - 1.1, gz),
+        getTerrainHeight(gx, gz + 1.1), getTerrainHeight(gx, gz - 1.1)
+      );
+      const sc = 0.60 + rand() * 0.72;
+      dummy.position.set(gx, minY - 0.20, gz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.set(sc * 1.15, sc * 0.72, sc * 1.15);
+      dummy.updateMatrix();
+      fernInst.setMatrixAt(fPlaced++, dummy.matrix);
+    }
+    fernInst.count = fPlaced;
+    fernInst.instanceMatrix.needsUpdate = true;
+    this.realmGroup.add(fernInst);
   }
 
   _buildWater() {
@@ -873,37 +931,51 @@ export class OpenWorldBuilder {
           vec2 wp = vWorldPos.xz;
           float eps = 0.55;
           float hC = waveH(wp, uTime);
-          float hX = waveH(wp + vec2(eps, 0.0), uTime);
-          float hZ = waveH(wp + vec2(0.0, eps), uTime);
-          vec3 N = normalize(vec3((hC - hX) * 3.1, 1.0, (hC - hZ) * 3.1));
+          // v16.0: Directional flowing river current + domain-warped pond ripples + textured caustics & sun highlights!
+          float lakeD = length(wp - vec2(10.0, 80.0)) / 145.0;
+          float riverCenterX = -40.0 + sin(wp.y * 0.012) * 75.0;
+          float inRiver = (wp.y > 105.0 && wp.y < 765.0) ? (1.0 - smoothstep(18.0, 46.0, abs(wp.x - riverCenterX))) : 0.0;
+          float riverSlopeX = cos(wp.y * 0.012) * 75.0 * 0.012;
+          vec2 flowDir = normalize(vec2(riverSlopeX, 1.0));
+          vec2 flowUv = wp - flowDir * (uTime * (2.6 + inRiver * 4.2));
+          vec2 warp = vec2(noise2(flowUv * 0.09 + uTime * 0.18), noise2(flowUv * 0.09 - uTime * 0.15 + 4.3));
+          vec2 wSample = wp + (warp - 0.5) * (3.2 + inRiver * 2.4);
+
+          float hX = waveH(wSample + vec2(eps, 0.0), uTime * (1.0 + inRiver * 0.45));
+          float hZ = waveH(wSample + vec2(0.0, eps), uTime * (1.0 + inRiver * 0.45));
+          // Fine capillary micro-ripples so water looks richly textured instead of flat polygons
+          float microX = (noise2(flowUv * 0.62 + vec2(0.25, 0.0)) - noise2(flowUv * 0.62)) * 0.32;
+          float microZ = (noise2(flowUv * 0.62 + vec2(0.0, 0.25)) - noise2(flowUv * 0.62)) * 0.32;
+          vec3 N = normalize(vec3((hC - hX) * 3.4 + microX, 1.0, (hC - hZ) * 3.4 + microZ));
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
 
-          float lakeD = length(wp - vec2(10.0, 80.0)) / 145.0;
-          float riverCenterX = -40.0 + sin(wp.y * 0.012) * 75.0;
           float riverD = (wp.y > 110.0 && wp.y < 760.0) ? (abs(wp.x - riverCenterX) / 36.0) : 2.0;
           float shoreFactor = clamp(min(lakeD, riverD), 0.0, 1.2);
 
-          // Rich deep Highland loch sapphire-to-emerald water with animated subsurface wave depth
-          vec3 bodyCol = mix(uDeepColor, uShallowColor, smoothstep(0.35, 0.95, shoreFactor));
-          bodyCol += vec3(0.06, 0.24, 0.28) * clamp((hC - 0.45) * 1.4, -0.15, 0.35);
+          // Subsurface depth shading + animated shimmering river/pond caustics
+          float caustic = pow(noise2(flowUv * 0.34 + warp * 1.4), 2.2) * (0.45 + 0.55 * smoothstep(0.3, 0.95, shoreFactor));
+          vec3 bodyCol = mix(uDeepColor, uShallowColor, smoothstep(0.28, 0.96, shoreFactor));
+          bodyCol += vec3(0.07, 0.28, 0.30) * clamp((hC - 0.42) * 1.4, -0.14, 0.36);
+          bodyCol += vec3(0.14, 0.32, 0.34) * caustic * 0.48;
 
-          // Controlled Fresnel sky reflection (capped at 0.46 so water NEVER washes out to flat pale grey!)
+          // Rich Fresnel sky reflection + crisp dual-lobe specular sunlight highlights
           vec3 R = reflect(-V, N);
           R.y = abs(R.y) * 0.85 + 0.12;
-          vec3 skyRefl = sampleSky(R) * vec3(0.62, 0.72, 0.82);
-          float fresnel = clamp(0.06 + 0.40 * pow(1.0 - max(dot(N, V), 0.0), 3.0), 0.06, 0.46);
+          vec3 skyRefl = sampleSky(R) * vec3(0.68, 0.78, 0.88);
+          float fresnel = clamp(0.08 + 0.48 * pow(1.0 - max(dot(N, V), 0.0), 3.2), 0.08, 0.56);
 
           vec3 col = mix(bodyCol, skyRefl, fresnel);
           vec3 H = normalize(L + V);
-          // Crisp golden sunlight sparkle glints on moving wavelets
-          col += uSunColor * (pow(max(dot(N, H), 0.0), 64.0) * 0.55 + pow(max(dot(N, H), 0.0), 320.0) * 2.8);
+          col += uSunColor * (pow(max(dot(N, H), 0.0), 48.0) * 0.45 + pow(max(dot(N, H), 0.0), 260.0) * 3.1);
 
-          float foamNoise = noise2(wp * 0.26 + vec2(uTime * 0.55, -uTime * 0.45));
-          float shoreBand = smoothstep(0.84, 0.97, shoreFactor) * (1.0 - smoothstep(0.97, 1.12, shoreFactor));
-          float shoreFoam = shoreBand * smoothstep(0.36, 0.72, foamNoise);
-          float crestFoam = smoothstep(0.80, 0.93, hC) * 0.14;
-          col = mix(col, vec3(0.88, 0.95, 1.0), clamp(shoreFoam * 0.65 + crestFoam, 0.0, 0.70));
+          // Flowing river streaks + gentle lapping shoreline foam
+          float foamNoise = noise2(flowUv * 0.28 + warp * 1.2);
+          float shoreBand = smoothstep(0.80, 0.96, shoreFactor) * (1.0 - smoothstep(0.96, 1.12, shoreFactor));
+          float shoreFoam = shoreBand * smoothstep(0.34, 0.70, foamNoise);
+          float riverStreaks = inRiver * smoothstep(0.64, 0.84, noise2(flowUv * vec2(0.45, 0.14))) * 0.24;
+          float crestFoam = smoothstep(0.78, 0.92, hC) * 0.14;
+          col = mix(col, vec3(0.90, 0.96, 1.0), clamp(shoreFoam * 0.68 + riverStreaks + crestFoam, 0.0, 0.76));
 
           float dist = length(cameraPosition - vWorldPos);
           float fogF = 1.0 - exp(-pow(dist * 0.00022, 2.0));
@@ -1627,8 +1699,8 @@ export class OpenWorldBuilder {
       pagodaRoof: new THREE.MeshStandardMaterial({ color: 0x1e4d46, roughness: 0.55, metalness: 0.22 }),
       stave: new THREE.MeshStandardMaterial({ map: staveTex, roughness: 0.88, metalness: 0.06 }),
       aztec: new THREE.MeshStandardMaterial({ map: aztecTex, roughness: 0.86, metalness: 0.06 }),
-      win: new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0xffb454), emissiveIntensity: 0.52, roughness: 0.55 }),
-      door: new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.82, metalness: 0.12 }),
+      win: new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0xffb454), emissiveIntensity: 0.52, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      door: new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.82, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       water: new THREE.MeshStandardMaterial({ color: 0x166d7a, roughness: 0.12, metalness: 0.28 }),
       forgeGlow: new THREE.MeshStandardMaterial({ color: 0xff6214, emissive: new THREE.Color(0xff4e08), emissiveIntensity: 2.2, roughness: 0.4 }),
     };
@@ -1692,16 +1764,16 @@ export class OpenWorldBuilder {
         grp.add(post);
       }
       grp.add(base, upper, roof, chimney, awning);
-      addDoor(0, 2.0, 5.82, 0, 2.6, 3.9);
+      addDoor(0, 2.0, 5.94, 0, 2.6, 3.9);
       for (const wx of [-4.6, 4.6]) {
-        addWin(wx, 3.0, 5.82, 0, 2.1, 2.5);
-        addWin(wx, 8.0, 6.36, 0, 2.2, 2.7);
-        addWin(wx, 8.0, -6.36, Math.PI, 2.2, 2.7);
+        addWin(wx, 3.0, 5.94, 0, 2.1, 2.5);
+        addWin(wx, 8.0, 6.48, 0, 2.2, 2.7);
+        addWin(wx, 8.0, -6.48, Math.PI, 2.2, 2.7);
       }
-      addWin(0, 8.0, 6.36, 0, 2.2, 2.7);
+      addWin(0, 8.0, 6.48, 0, 2.2, 2.7);
       for (const wz of [-2.8, 2.8]) {
-        addWin(8.36, 8.0, wz, Math.PI / 2, 2.1, 2.6);
-        addWin(-8.36, 8.0, wz, -Math.PI / 2, 2.1, 2.6);
+        addWin(8.48, 8.0, wz, Math.PI / 2, 2.1, 2.6);
+        addWin(-8.48, 8.0, wz, -Math.PI / 2, 2.1, 2.6);
       }
     } else if (kind === 'forge') {
       const hall = new THREE.Mesh(new THREE.BoxGeometry(13.5, 6.4, 10.5), M.stone);
@@ -1721,10 +1793,10 @@ export class OpenWorldBuilder {
       const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.8), M.darkWood);
       anvil.position.set(2.8, 0.55, 7.6);
       grp.add(hall, roof, stack, leanRoof, hearth, fire, anvil);
-      addDoor(3.2, 2.0, 5.32, 0, 2.5, 3.8);
-      addWin(-3.4, 3.6, 5.32, 0, 2.1, 2.5);
-      addWin(6.82, 3.6, 0, Math.PI / 2, 2.1, 2.5);
-      addWin(-6.82, 3.6, 0, -Math.PI / 2, 2.1, 2.5);
+      addDoor(3.2, 2.0, 5.46, 0, 2.5, 3.8);
+      addWin(-3.4, 3.6, 5.46, 0, 2.1, 2.5);
+      addWin(6.94, 3.6, 0, Math.PI / 2, 2.1, 2.5);
+      addWin(-6.94, 3.6, 0, -Math.PI / 2, 2.1, 2.5);
     } else if (kind === 'chapel') {
       // Grand 3D stone cathedral nave + twin square bell towers with steep slate spires & gilded crosses
       const nave = new THREE.Mesh(new THREE.BoxGeometry(14.5, 11.5, 22.0), M.stone);
@@ -2137,18 +2209,435 @@ export class OpenWorldBuilder {
     };
   }
 
+  _makeInteriorTex(kind) {
+    this._intTexCache = this._intTexCache || {};
+    if (this._intTexCache[kind]) return this._intTexCache[kind];
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const g = c.getContext('2d');
+    if (kind === 'oak_floor') {
+      g.fillStyle = '#4e331e'; g.fillRect(0, 0, 512, 512);
+      const planks = 8;
+      const ph = 512 / planks;
+      for (let i = 0; i < planks; i++) {
+        const y = i * ph;
+        const shade = (i % 3) * 9 - 8;
+        g.fillStyle = `rgb(${82 + shade},${54 + shade},${31 + Math.floor(shade * 0.6)})`;
+        g.fillRect(0, y + 2, 512, ph - 3);
+        for (let k = 0; k < 24; k++) {
+          g.strokeStyle = `rgba(34,18,8,${0.08 + (k % 4) * 0.04})`;
+          g.beginPath(); g.moveTo(0, y + 4 + (k * 2.6) % (ph - 6));
+          g.bezierCurveTo(170, y + (k * 5) % ph, 340, y + ((k + 3) * 4) % ph, 512, y + 4 + (k * 2.6) % (ph - 6));
+          g.stroke();
+        }
+        const seamX = ((i * 173 + 90) % 420) + 45;
+        g.fillStyle = '#24140a'; g.fillRect(seamX, y, 3, ph);
+        g.fillRect(0, y, 512, 3);
+        g.fillStyle = '#1d140f';
+        g.beginPath(); g.arc(seamX - 10, y + 12, 2.5, 0, Math.PI * 2); g.arc(seamX + 12, y + ph - 12, 2.5, 0, Math.PI * 2); g.fill();
+      }
+    } else if (kind === 'stone_wall') {
+      g.fillStyle = '#3b3732'; g.fillRect(0, 0, 512, 512);
+      const rows = 8; const rh = 512 / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = (r % 2) * -42;
+        while (x < 512) {
+          const w = 78 + ((r * 37 + Math.abs(x) * 13) % 54);
+          const v = 76 + ((r * 19 + Math.abs(x) * 7) % 34);
+          g.fillStyle = `rgb(${v + 4},${v},${v - 6})`;
+          g.fillRect(x + 3, r * rh + 3, w - 6, rh - 6);
+          g.strokeStyle = 'rgba(255,245,230,0.09)';
+          g.strokeRect(x + 4, r * rh + 4, w - 8, rh - 8);
+          x += w;
+        }
+      }
+    } else if (kind === 'plaster_timber') {
+      g.fillStyle = '#c8b89a'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = i % 2 ? 'rgba(92,72,48,0.06)' : 'rgba(255,248,230,0.07)';
+        g.fillRect((i * 73) % 512, (i * 137) % 512, 18, 12);
+      }
+      g.fillStyle = '#3a2414';
+      g.fillRect(0, 0, 512, 28); g.fillRect(0, 484, 512, 28);
+      g.fillRect(0, 0, 30, 512); g.fillRect(241, 0, 30, 512); g.fillRect(482, 0, 30, 512);
+      g.lineWidth = 22; g.strokeStyle = '#3a2414';
+      g.beginPath(); g.moveTo(15, 240); g.lineTo(256, 15); g.moveTo(497, 240); g.lineTo(256, 15); g.stroke();
+    } else if (kind === 'rug') {
+      g.fillStyle = '#6f181d'; g.fillRect(0, 0, 512, 512);
+      g.strokeStyle = '#d4a347'; g.lineWidth = 18; g.strokeRect(22, 22, 468, 468);
+      g.strokeStyle = '#243a5e'; g.lineWidth = 10; g.strokeRect(48, 48, 416, 416);
+      g.strokeStyle = '#e2be68'; g.lineWidth = 6; g.strokeRect(66, 66, 380, 380);
+      g.fillStyle = '#922228';
+      g.beginPath(); g.moveTo(256, 95); g.lineTo(405, 256); g.lineTo(256, 417); g.lineTo(107, 256); g.closePath(); g.fill();
+      g.strokeStyle = '#e2be68'; g.lineWidth = 5; g.stroke();
+      g.fillStyle = '#1e3554';
+      g.beginPath(); g.arc(256, 256, 56, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#f0ca72'; g.lineWidth = 4; g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    if (kind === 'oak_floor') tex.repeat.set(4, 3.5);
+    if (kind === 'stone_wall') tex.repeat.set(4, 1.2);
+    if (kind === 'plaster_timber') tex.repeat.set(3, 1);
+    this._intTexCache[kind] = tex;
+    return tex;
+  }
+
   clearInteriorChamber() {
-    if (!this._interiorGroup) return;
-    this.scene.remove(this._interiorGroup);
-    this._interiorGroup = null;
+    this._interiorMixer = null;
     this._interiorAnim = null;
+    if (this.staticGroup) this.staticGroup.visible = true;
+    if (this.realmGroup) this.realmGroup.visible = true;
+    if (this.interiorGroup) {
+      this.scene.remove(this.interiorGroup);
+      this.interiorGroup = null;
+      this.interiorMeta = null;
+    }
+  }
+
+  updateInterior(dt) {
+    if (this._interiorMixer) this._interiorMixer.update(dt);
+  }
+
+  // v15.0: ZERO-SHAKE Photorealistic Furnished 3D Building Interior at World Origin (0,0,0) with Exterior Hidden!
+  buildInteriorChamber(bldg) {
+    this.clearInteriorChamber();
+    if (this.staticGroup) this.staticGroup.visible = false;
+    if (this.realmGroup) this.realmGroup.visible = false;
+    const M = this._getArchMaterials();
+    const grp = new THREE.Group();
+    grp.position.set(0, 0, 0);
+
+    const W = 16.0, H = 5.8, D = 14.0;
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: this._makeInteriorTex('oak_floor'),
+      roughness: 0.68,
+      metalness: 0.06,
+    });
+    const stoneWallMat = new THREE.MeshStandardMaterial({
+      map: this._makeInteriorTex('stone_wall'),
+      roughness: 0.88,
+      metalness: 0.04,
+    });
+    const wallMat = (bldg.style === 'pagoda')
+      ? new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), color: 0xb85244, roughness: 0.72, metalness: 0.06 })
+      : (bldg.style === 'pyramid'
+        ? new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('stone_wall'), color: 0xc2ab82, roughness: 0.85, metalness: 0.04 })
+        : new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), roughness: 0.82, metalness: 0.04 }));
+    const beamMat = new THREE.MeshStandardMaterial({ color: 0x331f12, roughness: 0.82, metalness: 0.05 });
+
+    // Hand-Hewn Oak Plank Floor & Timber Ceiling
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    grp.add(floor);
+
+    const rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.8, 4.8),
+      new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('rug'), roughness: 0.92, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1 })
+    );
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0.4, 0.02, -0.4);
+    grp.add(rug);
+
+    const ceil = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, D),
+      new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('oak_floor'), color: 0x5c4230, roughness: 0.90 })
+    );
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.y = H;
+    grp.add(ceil);
+
+    // 4 Solid Photorealistic Walls (fieldstone wainscot + timber-framed upper plaster)
+    const addWall = (w, h, x, y, z, ry, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.48), mat);
+      m.position.set(x, y, z);
+      m.rotation.y = ry;
+      m.receiveShadow = true;
+      grp.add(m);
+    };
+    addWall(W, 2.0, 0, 1.0, -D / 2, 0, stoneWallMat);
+    addWall(W, H - 2.0, 0, 2.0 + (H - 2.0) / 2, -D / 2, 0, wallMat);
+    addWall(W, 2.0, 0, 1.0, D / 2, 0, stoneWallMat);
+    addWall(W, H - 2.0, 0, 2.0 + (H - 2.0) / 2, D / 2, 0, wallMat);
+    addWall(D, 2.0, -W / 2, 1.0, 0, Math.PI / 2, stoneWallMat);
+    addWall(D, H - 2.0, -W / 2, 2.0 + (H - 2.0) / 2, 0, Math.PI / 2, wallMat);
+    addWall(D, 2.0, W / 2, 1.0, 0, Math.PI / 2, stoneWallMat);
+    addWall(D, H - 2.0, W / 2, 2.0 + (H - 2.0) / 2, 0, Math.PI / 2, wallMat);
+
+    // Exposed Ceiling Timber Rafters & Corner Pillars
+    for (let bz = -5.2; bz <= 5.2; bz += 2.6) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.40, 0.38), beamMat);
+      beam.position.set(0, H - 0.22, bz);
+      grp.add(beam);
+    }
+    for (const px of [-W / 2 + 0.42, W / 2 - 0.42]) {
+      for (const pz of [-D / 2 + 0.42, 0, D / 2 - 0.42]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.52, H, 0.52), beamMat);
+        col.position.set(px, H / 2, pz);
+        grp.add(col);
+      }
+    }
+
+    // Glowing Sunlit Windows + Diagonal Volumetric Sunbeam Shafts
+    const beamLightMat = new THREE.MeshBasicMaterial({ color: 0xffe8b0, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide });
+    for (const side of [-1, 1]) {
+      for (const wz of [-3.2, 2.4]) {
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.4), M.win);
+        win.position.set(side * (W / 2 - 0.28), 3.3, wz);
+        win.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        grp.add(win);
+        if (side === 1) {
+          const shaft = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 6.2), beamLightMat);
+          shaft.position.set(W / 2 - 2.3, 2.0, wz);
+          shaft.rotation.set(0, -Math.PI / 2, 0.55);
+          grp.add(shaft);
+        }
+      }
+    }
+
+    // Wrought-Iron Hanging Medieval Chandelier with 6 Glowing Candles
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.38, metalness: 0.82 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.30, metalness: 0.84 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x56351d, roughness: 0.74, metalness: 0.05 });
+    const waxMat = new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.65 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc44d });
+
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), ironMat);
+    chain.position.set(0.2, H - 0.85, -0.4);
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.07, 8, 24), ironMat);
+    hoop.rotation.x = Math.PI / 2;
+    hoop.position.set(0.2, H - 1.65, -0.4);
+    grp.add(chain, hoop);
+    for (let ci = 0; ci < 6; ci++) {
+      const ca = (ci / 6) * Math.PI * 2;
+      const cx = 0.2 + Math.cos(ca) * 1.35;
+      const cz = -0.4 + Math.sin(ca) * 1.35;
+      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 6), waxMat);
+      candle.position.set(cx, H - 1.48, cz);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 5), flameMat);
+      fl.position.set(cx, H - 1.28, cz);
+      grp.add(candle, fl);
+    }
+
+    // Crackling Stone Fireplace / Forge Hearth on Back Wall with Logs & Embers
+    const hearth = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.8, 1.5), stoneWallMat);
+    hearth.position.set(0.4, 1.9, -D / 2 + 0.75);
+    const mantle = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.28, 1.75), beamMat);
+    mantle.position.set(0.4, 3.85, -D / 2 + 0.82);
+    grp.add(hearth, mantle);
+    const firebox = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.75, 0.85), new THREE.MeshBasicMaterial({ color: 0x160703 }));
+    firebox.position.set(0.4, 0.95, -D / 2 + 1.18);
+    grp.add(firebox);
+    const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.3, 7), beamMat);
+    log1.rotation.z = Math.PI / 2; log1.position.set(0.4, 0.22, -D / 2 + 1.48);
+    const embers = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.6), new THREE.MeshBasicMaterial({ color: 0xff4e12 }));
+    embers.position.set(0.4, 0.10, -D / 2 + 1.48);
+    grp.add(log1, embers);
+
+    const fireCore = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.45, 8), new THREE.MeshBasicMaterial({ color: 0xffaa2b }));
+    fireCore.position.set(0.4, 0.98, -D / 2 + 1.52);
+    grp.add(fireCore);
+
+    const hearthLight = new THREE.PointLight(0xff9b3d, 6.8, 24, 1.35);
+    hearthLight.position.set(0.4, 2.2, -D / 2 + 2.4);
+    grp.add(hearthLight);
+
+    const ambientFill = new THREE.PointLight(0xffe7c2, 3.8, 26, 1.15);
+    ambientFill.position.set(0.2, H - 1.4, -0.4);
+    grp.add(ambientFill);
+    grp.add(new THREE.HemisphereLight(0xfff1dc, 0x3b281a, 0.85));
+
+    // Carved Oak Supply Counter, Ale Barrels, Tankards & Brass-Bound Supply Chest
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.15, 1.3), woodMat);
+    counter.position.set(-4.6, 0.58, -3.4);
+    const counterTop = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.12, 1.48), beamMat);
+    counterTop.position.set(-4.6, 1.20, -3.4);
+    grp.add(counter, counterTop);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.82, 0.9), woodMat);
+    chest.position.set(-4.6, 1.66, -3.4);
+    const chestTrim = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.14, 0.96), goldMat);
+    chestTrim.position.set(-4.6, 1.72, -3.4);
+    grp.add(chest, chestTrim);
+
+    // Ale Barrels & Pewter Tankards
+    for (const [bx, bz] of [[-6.8, -5.6], [-6.8, -4.4], [6.6, -5.4]]) {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.15, 12), woodMat);
+      barrel.position.set(bx, 0.58, bz);
+      const band1 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.08, 12), ironMat);
+      band1.position.set(bx, 0.85, bz);
+      const band2 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.08, 12), ironMat);
+      band2.position.set(bx, 0.30, bz);
+      grp.add(barrel, band1, band2);
+    }
+
+    // Wall-Mounted Crossed Steel Swords & Heraldic Shield above Fireplace
+    const shieldWall = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.42, 0.12, 6), new THREE.MeshStandardMaterial({ color: 0x8b161c, roughness: 0.45, metalness: 0.35 }));
+    shieldWall.rotation.x = Math.PI / 2;
+    shieldWall.position.set(0.4, 4.75, -D / 2 + 0.32);
+    const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.65, 0.04), new THREE.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.88 }));
+    sw1.position.set(0.4, 4.75, -D / 2 + 0.26); sw1.rotation.z = 0.65;
+    const sw2 = sw1.clone(); sw2.rotation.z = -0.65;
+    grp.add(shieldWall, sw1, sw2);
+
+    // v15.0: R09-Organic Real 3D Rigged Village Blacksmith / Shopkeeper standing behind Supply Counter!
+    const keeperAnchor = new THREE.Group();
+    keeperAnchor.position.set(-4.6, 0.0, -4.75);
+    keeperAnchor.rotation.y = 0.22;
+    grp.add(keeperAnchor);
+    const keeperUrl = bldg.style === 'pagoda'
+      ? './assets/npcs/npc_chinese_archer.glb'
+      : (bldg.style === 'stave'
+        ? './assets/npcs/npc_nordic_hunter.glb'
+        : (bldg.style === 'pyramid'
+          ? './assets/npcs/npc_aztec_jaguar.glb'
+          : './assets/npcs/npc_european_blacksmith.glb'));
+    if (!this._interiorLoader) this._interiorLoader = new GLTFLoader();
+    this._interiorLoader.load(keeperUrl, (gltf) => {
+      if (this.interiorGroup !== grp) return;
+      const npc = gltf.scene;
+      npc.scale.setScalar(1.16);
+      npc.traverse((o) => {
+        if (o.isMesh || o.isSkinnedMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.frustumCulled = false;
+          if (o.material && o.material.map) {
+            o.material.map.colorSpace = THREE.SRGBColorSpace;
+            o.material.needsUpdate = true;
+          }
+        }
+      });
+      keeperAnchor.add(npc);
+      const mixer = new THREE.AnimationMixer(npc);
+      const idleClip = (gltf.animations || []).find((c) => c.name === 'Idle') || (gltf.animations || [])[0];
+      if (idleClip) mixer.clipAction(idleClip).play();
+      this._interiorMixer = mixer;
+    }, undefined, () => {});
+
+    // Furnishings by Building Style
+    if (bldg.style === 'forge') {
+      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.85, 10), woodMat);
+      stump.position.set(1.2, 0.42, -1.0);
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 0.62), ironMat);
+      anvil.position.set(1.2, 1.08, -1.0);
+      grp.add(stump, anvil);
+    } else if (bldg.style === 'chapel' || bldg.style === 'pyramid') {
+      const altar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 1.4), stoneWallMat);
+      altar.position.set(0.4, 0.6, -2.6);
+      grp.add(altar);
+      for (const bx of [-2.8, 3.6]) {
+        const braz = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 1.35, 10), goldMat);
+        braz.position.set(bx, 0.68, -2.4);
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 6), flameMat);
+        fl.position.set(bx, 1.62, -2.4);
+        grp.add(braz, fl);
+      }
+    } else {
+      // v16.0: Crafted Oak Banquet Table with Stretcher Beams, High-Backed Chairs, Pewter Tankards & Carved Bench!
+      const tblTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.85), woodMat);
+      tblTop.position.set(3.8, 0.94, -0.6); tblTop.castShadow = true; tblTop.receiveShadow = true;
+      const tblApron = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.16, 1.48), beamMat);
+      tblApron.position.set(3.8, 0.80, -0.6);
+      const stretcher = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.14), beamMat);
+      stretcher.position.set(3.8, 0.26, -0.6);
+      grp.add(tblTop, tblApron, stretcher);
+      for (const lx of [1.95, 5.65]) {
+        const tFoot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 1.60), beamMat);
+        tFoot.position.set(lx, 0.06, -0.6);
+        grp.add(tFoot);
+        for (const lz of [-1.22, 0.02]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.88, 0.18), beamMat);
+          leg.position.set(lx, 0.46, lz);
+          const brk = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.10, 0.21), ironMat);
+          brk.position.set(lx, 0.82, lz);
+          grp.add(leg, brk);
+        }
+      }
+      // 4 High-Backed Medieval Oak Chairs around the Banquet Table
+      for (const [cx, cz, ry] of [[2.6, -1.95, 0], [4.8, -1.95, 0], [2.6, 0.78, Math.PI], [4.8, 0.78, Math.PI]]) {
+        const ch = new THREE.Group();
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.09, 0.64), woodMat);
+        seat.position.y = 0.50;
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.72, 0.09), beamMat);
+        back.position.set(0, 0.90, -0.28);
+        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.10, 0.11), ironMat);
+        crest.position.set(0, 1.26, -0.28);
+        ch.add(seat, back, crest);
+        for (const slx of [-0.28, 0.28]) {
+          for (const slz of [-0.26, 0.26]) {
+            const cl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.50, 0.08), beamMat);
+            cl.position.set(slx, 0.25, slz);
+            ch.add(cl);
+          }
+        }
+        ch.position.set(cx, 0, cz);
+        ch.rotation.y = ry;
+        grp.add(ch);
+      }
+      // Pewter Ale Tankards & Bread Trenchers on the Table
+      for (const [mx, mz] of [[2.8, -0.8], [4.5, -0.35], [3.6, -0.9]]) {
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.22, 10), ironMat);
+        mug.position.set(mx, 1.13, mz);
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.03, 12), woodMat);
+        plate.position.set(mx + 0.28, 1.04, mz);
+        grp.add(mug, plate);
+      }
+    }
+
+    // v16.0: Mount Real Photorealistic Studio Fantasy Prop Assets (Weapon Rack, Potion Shelf, Candelabra, Treasure Chest, Spellbook)
+    const addStudioProp = (path, x, y, z, w, h, ry = 0) => {
+      const tex = this._loadTex(path, 1, 1, true);
+      const pm = new THREE.MeshStandardMaterial({
+        map: tex, transparent: true, alphaTest: 0.35, roughness: 0.72, metalness: 0.12, side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pm);
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = ry;
+      grp.add(mesh);
+      return mesh;
+    };
+    addStudioProp('./assets/fantasy/prop_potion_shelf.png', -W / 2 + 0.52, 1.65, -0.8, 2.4, 3.0, Math.PI / 2);
+    addStudioProp('./assets/fantasy/prop_weapon_rack.png', W / 2 - 0.52, 1.55, -3.4, 2.3, 2.8, -Math.PI / 2);
+    addStudioProp('./assets/fantasy/prop_candelabra.png', 3.8, 1.56, -0.6, 0.95, 1.15, 0);
+    addStudioProp('./assets/fantasy/prop_treasure_chest.png', -4.6, 1.85, -3.3, 1.45, 1.15, 0);
+    addStudioProp('./assets/fantasy/prop_spellbook.png', -3.0, 1.55, -3.3, 0.75, 0.65, 0.25);
+
+    // Heavy Timber Exit Door on South Wall (+Z)
+    const exitFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.35), beamMat);
+    exitFrame.position.set(0, 1.8, D / 2 - 0.26);
+    const exitDoor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.25, 0.42), woodMat);
+    exitDoor.position.set(0, 1.62, D / 2 - 0.24);
+    const exitGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.2, 0.36),
+      new THREE.MeshBasicMaterial({ color: 0xffd27d, side: THREE.DoubleSide })
+    );
+    exitGlow.position.set(0, 3.55, D / 2 - 0.48);
+    grp.add(exitFrame, exitDoor, exitGlow);
+
+    this.scene.add(grp);
+    this.interiorGroup = grp;
+    this.interiorMeta = {
+      bldg,
+      originY: 0,
+      bounds: { minX: -W / 2 + 1.1, maxX: W / 2 - 1.1, minZ: -D / 2 + 1.2, maxZ: D / 2 - 1.2, floorY: 0.0 },
+      spawnPos: new THREE.Vector3(0, 0.0, D / 2 - 2.3),
+      exitPos: new THREE.Vector3(0, 0.0, D / 2 - 1.1),
+      supplyPos: new THREE.Vector3(-4.6, 0.0, -2.0),
+      fireCore,
+      hearthLight,
+    };
+    this._interiorAnim = { fireCore, hearthLight };
+    return this.interiorMeta;
   }
 
   updateInteriorChamber(time) {
     if (!this._interiorAnim) return;
-    const flick = 0.88 + Math.sin(time * 13.0) * 0.10 + Math.cos(time * 21.0) * 0.06;
+    const flick = 0.94 + Math.sin(time * 6.5) * 0.06;
     this._interiorAnim.fireCore.scale.set(1.0, flick, 1.0);
-    this._interiorAnim.hearthLight.intensity = 5.6 + Math.sin(time * 11.0) * 1.1;
+    this._interiorAnim.hearthLight.intensity = 6.2 + Math.sin(time * 5.2) * 0.45;
   }
 
   _buildThemePureArchitecture(realmId, def, mySeq) {
@@ -2268,26 +2757,33 @@ export class OpenWorldBuilder {
       return (seed - 1) / 2147483646;
     };
 
-    const addCrossTree = (x, y, z, w, h, mat, ySink = 1.1) => {
+    const addCrossTree = (x, y, z, w, h, mat, ySink = 1.75) => {
+      // v16.0: Sample minimum terrain height across tree base footprint so ZERO trees float on hillsides!
+      const rFoot = Math.min(2.8, w * 0.22);
+      const minY = Math.min(
+        y,
+        getTerrainHeight(x + rFoot, z), getTerrainHeight(x - rFoot, z),
+        getTerrainHeight(x, z + rFoot), getTerrainHeight(x, z - rFoot)
+      );
       const grp = new THREE.Group();
       for (let k = 0; k < 3; k++) {
         const m = new THREE.Mesh(planeGeo, mat);
         m.scale.set(w, h, 1);
         m.rotation.y = (k * Math.PI) / 3;
-        m.position.y = h * 0.48;
+        m.position.y = h * 0.46;
         grp.add(m);
       }
       const sh = new THREE.Mesh(shadowGeo, this.matTreeShadow);
-      sh.scale.set(w * 0.82, 1, w * 0.82);
-      sh.position.y = 1.25;
+      sh.scale.set(w * 0.78, 1, w * 0.78);
+      sh.position.y = ySink + 0.08;
       grp.add(sh);
-      grp.position.set(x, y - ySink, z);
+      grp.position.set(x, minY - ySink, z);
       grp.rotation.y = rand() * Math.PI;
       this.realmGroup.add(grp);
     };
 
-    // 1. Diverse multi-species upland & meadow forests (Highland Oak, Silver Birch, Alpine Pine)
-    for (let tries = 0; tries < 1300 && placed < 340; tries++) {
+    // 1. Lush dense multi-species upland & meadow forests (Highland Oak, Silver Birch, Alpine Pine)
+    for (let tries = 0; tries < 2000 && placed < 480; tries++) {
       const x = (rand() - 0.5) * 1420;
       const z = (rand() - 0.5) * 1420;
       const y = getTerrainHeight(x, z);
@@ -2344,7 +2840,7 @@ export class OpenWorldBuilder {
           rm.position.y = h * 0.45;
           rGrp.add(rm);
         }
-        rGrp.position.set(x, Math.max(WATER_LEVEL - 0.3, y - 0.25), z);
+        rGrp.position.set(x, Math.min(y, getTerrainHeight(x + 0.8, z), getTerrainHeight(x - 0.8, z)) - 0.35, z);
         this.realmGroup.add(rGrp);
         shoreReeds++;
       } else if (y >= WATER_LEVEL - 0.4 && y <= WATER_LEVEL + 2.2 && shoreRocks < 85) {

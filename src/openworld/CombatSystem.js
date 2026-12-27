@@ -470,6 +470,8 @@ export class CombatSystem {
       attackCd: 0.6 + (idx % 3) * 0.3,
       stridePhase: Math.random() * 6.28,
       strafeDir: idx % 2 === 0 ? 1 : -1,
+      flankAngle: [0, 0.85, -0.85, 1.55, -1.55, 2.25][idx % 6],
+      isIndoor: false,
       hitFlash: 0,
       deathTimer: 0,
       glbReady: false,
@@ -480,6 +482,48 @@ export class CombatSystem {
     };
     this.enemies.push(enemyObj);
     this._attachRealGlbNpc(enemyObj, idx);
+    return enemyObj;
+  }
+
+  clearIndoorEnemies() {
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const en = this.enemies[i];
+      if (en.isIndoor) {
+        this.group.remove(en.grp);
+        this.enemies.splice(i, 1);
+      } else {
+        en.grp.visible = en.alive || en.deathTimer < 2.2;
+      }
+    }
+  }
+
+  spawnIndoorAmbush(bounds, bldgStyle = 'tavern') {
+    this.clearIndoorEnemies();
+    // Hide outdoor enemies while inside a building so they never clip through walls
+    for (const en of this.enemies) {
+      if (!en.isIndoor) en.grp.visible = false;
+    }
+    const count = (bldgStyle === 'chapel' || bldgStyle === 'pyramid') ? 2 : 3;
+    const spots = [
+      [bounds.maxX - 2.2, bounds.minZ + 2.4],
+      [bounds.minX + 2.4, bounds.minZ + 3.2],
+      [0.4, bounds.minZ + 2.6],
+    ];
+    for (let i = 0; i < count; i++) {
+      const [sx, sz] = spots[i];
+      const en = this._spawnWarrior(sx, sz, null, 900 + i);
+      en.isIndoor = true;
+      en.engaged = true;
+      en.battleRemain = 90.0;
+      en.hp = 85 + i * 15;
+      en.maxHp = en.hp;
+      en.pos.set(sx, bounds.floorY || 0, sz);
+      en.homeX = sx;
+      en.homeZ = sz;
+      en.flankAngle = [-1.1, 1.1, 0.0][i % 3];
+      en.grp.position.copy(en.pos);
+    }
+    return count;
   }
 
 
@@ -927,7 +971,7 @@ export class CombatSystem {
     }
   }
 
-  update(dt, time, playerPos, isOnFoot, camera) {
+  update(dt, time, playerPos, isOnFoot, camera, interiorBounds = null) {
     if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
     if (this.swingAnim > 0) this.swingAnim = Math.max(0, this.swingAnim - dt * 2.35);
     if (this.camShake > 0) this.camShake = Math.max(0, this.camShake - dt * 1.4);
@@ -1171,18 +1215,39 @@ export class CombatSystem {
             en.state = 'CHASE';
           }
         } else {
-          // Natural athletic pursuit & bipedal stride
+          // v16.0: Tactical multi-angle flanking + enemy separation repulsion (no linear clumping!)
           en.sprite.scale.setScalar(1.18);
-          if (dist > 3.1) {
+          if (dist > 3.0) {
+            const baseAng = Math.atan2(dz, dx);
+            const flankWeight = Math.min(1.0, Math.max(0.0, (dist - 3.6) / 14.0));
+            const desiredAng = baseAng + (en.flankAngle || 0) * 0.58 * flankWeight;
+            let mvx = Math.cos(desiredAng);
+            let mvz = Math.sin(desiredAng);
+            // Enemy-to-enemy separation force so raiders fan out around the player
+            let sepX = 0, sepZ = 0;
+            for (const other of this.enemies) {
+              if (other === en || !other.alive || (!!other.isIndoor !== !!en.isIndoor)) continue;
+              const sdx = en.pos.x - other.pos.x;
+              const sdz = en.pos.z - other.pos.z;
+              const sDist = Math.hypot(sdx, sdz);
+              if (sDist > 0.01 && sDist < 3.4) {
+                const push = (3.4 - sDist) / 3.4;
+                sepX += (sdx / sDist) * push * 1.65;
+                sepZ += (sdz / sDist) * push * 1.65;
+              }
+            }
+            const strafe = dist < 8.5 ? Math.sin(time * 2.1 + en.id * 1.7) * 0.32 * en.strafeDir : 0;
             const nx = dx / Math.max(0.01, dist);
             const nz = dz / Math.max(0.01, dist);
-            const spd = 6.2;
-            const strafe = dist < 9 ? Math.sin(time * 2.0 + en.id) * 0.42 * en.strafeDir : 0;
-            en.moveVx = (nx - nz * strafe) * spd;
-            en.moveVz = (nz + nx * strafe) * spd;
+            mvx += sepX - nz * strafe;
+            mvz += sepZ + nx * strafe;
+            const mLen = Math.hypot(mvx, mvz) || 1;
+            const spd = en.isIndoor ? 4.4 : 6.2;
+            en.moveVx = (mvx / mLen) * spd;
+            en.moveVz = (mvz / mLen) * spd;
             en.pos.x += en.moveVx * dt;
             en.pos.z += en.moveVz * dt;
-            en.stridePhase += dt * 9.5;
+            en.stridePhase += dt * (en.isIndoor ? 7.8 : 9.5);
           } else {
             en.moveVx = 0; en.moveVz = 0;
             if (en.attackCd <= 0) {
@@ -1211,7 +1276,16 @@ export class CombatSystem {
         }
       }
 
-      en.pos.y = Math.max(WATER_LEVEL + 0.1, getTerrainHeight(en.pos.x, en.pos.z));
+      if (interiorBounds && en.isIndoor) {
+        en.pos.x = Math.max(interiorBounds.minX + 0.4, Math.min(interiorBounds.maxX - 0.4, en.pos.x));
+        en.pos.z = Math.max(interiorBounds.minZ + 0.4, Math.min(interiorBounds.maxZ - 0.4, en.pos.z));
+        en.pos.y = interiorBounds.floorY || 0;
+      } else if (interiorBounds && !en.isIndoor) {
+        en.grp.visible = false;
+        continue;
+      } else {
+        en.pos.y = Math.max(WATER_LEVEL + 0.1, getTerrainHeight(en.pos.x, en.pos.z));
+      }
       en.grp.position.copy(en.pos);
 
       // Face player when engaged, or smoothly face actual walking direction during patrol

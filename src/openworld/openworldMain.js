@@ -17,9 +17,9 @@ import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { FireballVfxManager } from '../graphics/fireballFx.js';
 import { VolumetricExplosionManager } from '../graphics/explosionFx.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=14.0';
-import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=10.2';
-import { CombatSystem } from './CombatSystem.js?v=14.0';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=15.0';
+import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=15.0';
+import { CombatSystem } from './CombatSystem.js?v=15.0';
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
@@ -77,7 +77,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.12, 5500);
+const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.35, 5500);
 scene.add(camera);
 
 const composer = new EffectComposer(renderer);
@@ -349,6 +349,46 @@ function createFirstPersonWeaponRig() {
   arrowGroup.add(arrowShaft, arrowHead);
   bowPivot.add(arrowGroup);
 
+  // v16.0: ARTICULATED 1ST-PERSON ARMORED LEFT BOW-HAND & RIGHT DRAWING ARM PULLING THE BOWSTRING BACK!
+  const fpGauntletMat = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.32, metalness: 0.80, depthTest: false, depthWrite: false });
+  const fpBracerMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.72, metalness: 0.14, depthTest: false, depthWrite: false });
+  const fpTrimGoldMat = new THREE.MeshStandardMaterial({ color: 0xc99c44, roughness: 0.30, metalness: 0.85, depthTest: false, depthWrite: false });
+
+  // Left gauntleted hand gripping the bow riser + armored bracer forearm extending toward left shoulder
+  const bowLeftArm = new THREE.Group();
+  const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.088, 0.062), fpGauntletMat);
+  lPalm.position.set(0.008, -0.01, 0.012); lPalm.renderOrder = 36;
+  const lThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.065, 8), fpGauntletMat);
+  lThumb.position.set(-0.025, 0.028, 0.016); lThumb.rotation.z = 0.65; lThumb.renderOrder = 37;
+  const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.36, 10), fpBracerMat);
+  lForearm.position.set(-0.085, -0.14, 0.16);
+  lForearm.rotation.set(0.95, 0.0, -0.42); lForearm.renderOrder = 35;
+  const lCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, 0.055, 10), fpTrimGoldMat);
+  lCuff.position.set(-0.032, -0.052, 0.062);
+  lCuff.rotation.set(0.95, 0.0, -0.42); lCuff.renderOrder = 36;
+  bowLeftArm.add(lPalm, lThumb, lForearm, lCuff);
+  bowPivot.add(bowLeftArm);
+
+  // Right gauntleted drawing hand + steel vambrace + forearm pulling the bowstring & arrow nock back!
+  const bowDrawArm = new THREE.Group();
+  const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.066, 0.086), fpGauntletMat);
+  rHand.position.set(0.022, -0.006, 0.018); rHand.renderOrder = 38;
+  const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.044, 0.036), fpTrimGoldMat);
+  rKnuckle.position.set(0.006, 0.004, -0.024); rKnuckle.renderOrder = 39;
+  const rFingers = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.052, 0.048), fpGauntletMat);
+  rFingers.position.set(-0.008, -0.006, -0.014); rFingers.renderOrder = 39;
+  const rWristCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.040, 0.046, 10), fpTrimGoldMat);
+  rWristCuff.position.set(0.055, -0.022, 0.072);
+  rWristCuff.rotation.set(1.32, 0.0, 0.36); rWristCuff.renderOrder = 38;
+  const rVambrace = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.052, 0.32, 10), fpGauntletMat);
+  rVambrace.position.set(0.135, -0.072, 0.215);
+  rVambrace.rotation.set(1.26, 0.0, 0.42); rVambrace.renderOrder = 37;
+  const rUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.058, 0.28, 10), fpBracerMat);
+  rUpperArm.position.set(0.245, -0.155, 0.36);
+  rUpperArm.rotation.set(1.12, 0.0, 0.55); rUpperArm.renderOrder = 36;
+  bowDrawArm.add(rHand, rKnuckle, rFingers, rWristCuff, rVambrace, rUpperArm);
+  bowPivot.add(bowDrawArm);
+
   const _strA = new THREE.Vector3();
   const _strB = new THREE.Vector3();
   const _strMid = new THREE.Vector3();
@@ -388,6 +428,10 @@ function createFirstPersonWeaponRig() {
     // Slide nocked arrow back with string; briefly hide right after shot while re-nocking
     arrowGroup.visible = hasArrows && recoil < 0.35;
     arrowGroup.position.set(-0.028, nockY, nockZ - 0.22);
+
+    // Articulated right drawing arm tracks the exact bowstring nock point as it pulls back!
+    bowDrawArm.position.set(-0.008 + d * 0.018 + recoil * 0.06, nockY - 0.008 - recoil * 0.02, nockZ + 0.012 + recoil * 0.07);
+    bowDrawArm.rotation.set(-0.06 * d + recoil * 0.14, 0.14 - d * 0.12, -0.08 + d * 0.05);
 
     // Classic realistic archery sight-line: full curved bow, V-pulled string & arrow pointing straight at crosshair!
     const sway = 1.0 - d * 0.65;
@@ -682,14 +726,14 @@ function triggerNovaOrSwitchWeapon() {
 }
 
 function triggerOnFootAttack(drawPower = 0.8) {
-  if (state.mode !== 'FOOT' || state.inInterior) return;
+  if (state.mode !== 'FOOT') return;
   const aimDir = new THREE.Vector3();
   camera.getWorldDirection(aimDir);
   combat.triggerAttack(state.riderPos, aimDir, drawPower);
 }
 
 function startBowDrawOrMelee() {
-  if (state.mode !== 'FOOT' || state.inInterior) return;
+  if (state.mode !== 'FOOT') return;
   if (combat.equippedSlot === 'bow' && combat.hasBow) {
     if (combat.arrowsCount <= 0) {
       triggerOnFootAttack(0.5);
@@ -707,7 +751,7 @@ function releaseBowDraw() {
   state.bowDrawing = false;
   state.bowDraw = 0;
   state.bowReleaseRecoil = 1.0;
-  if (state.mode === 'FOOT' && !state.inInterior && combat.equippedSlot === 'bow') {
+  if (state.mode === 'FOOT' && combat.equippedSlot === 'bow') {
     triggerOnFootAttack(power);
   }
 }
@@ -886,6 +930,7 @@ function enterBuildingInterior(bldg) {
   state.interiorBldg = bldg;
   state.interiorMeta = world.buildInteriorChamber(bldg);
   state.inInterior = true;
+  combat.camShake = 0;
   state.mode = 'FOOT';
   state.firstPerson = true;
   state.riderPos.copy(state.interiorMeta.spawnPos);
@@ -897,14 +942,16 @@ function enterBuildingInterior(bldg) {
   state.bowDraw = 0;
   btnExitInterior?.classList.remove('hidden');
   battleBanner?.classList.add('hidden');
-  if (fpWeaponRig) fpWeaponRig.root.visible = false;
+  if (fpWeaponRig) fpWeaponRig.root.visible = true;
+  const ambushCount = combat.spawnIndoorAmbush(state.interiorMeta.bounds, bldg.style || 'tavern');
   updateHudLabels();
-  showToast(`Entered ${bldg.label} — Safe Sanctuary! Walk to the chest to restock or door to exit.`);
+  showToast(`Entered ${bldg.label} — ${ambushCount} hostile raiders ambushed you inside! Weapons ready!`);
   audio.play('relic', 0.42, 0.92);
 }
 
 function exitBuildingInterior() {
   if (!state.inInterior) return;
+  combat.clearIndoorEnemies();
   world.clearInteriorChamber();
   state.inInterior = false;
   const ret = state.exteriorReturn;
@@ -1460,7 +1507,7 @@ function animate(now) {
 
       const fwd = new THREE.Vector3(-Math.sin(state.dragonYaw), Math.sin(state.dragonPitch), -Math.cos(state.dragonYaw)).normalize();
       state.dragonPos.addScaledVector(fwd, state.dragonSpeed * dt);
-      state.dragonPos.y += climb * 16 * dt;
+      state.dragonPos.y += climb * 24 * dt;
 
       state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
       state.dragonPos.z = THREE.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
@@ -1478,7 +1525,7 @@ function animate(now) {
           showToast('Touched Down — Dragon Crawl Mode');
         }
       }
-      state.dragonPos.y = Math.min(385, state.dragonPos.y);
+      state.dragonPos.y = Math.min(740, state.dragonPos.y);
 
       if (activeDragonRig) {
         activeDragonRig.root.position.copy(state.dragonPos);
@@ -1558,8 +1605,8 @@ function animate(now) {
         if (state.riderGrounded) {
           state._footstepCd = (state._footstepCd || 0) - dt;
           if (state._footstepCd <= 0) {
-            const rawGroundY = getTerrainHeight(state.riderPos.x, state.riderPos.z);
-            const inWater = rawGroundY <= WATER_LEVEL + 0.95;
+            const rawGroundY = state.inInterior ? 20 : getTerrainHeight(state.riderPos.x, state.riderPos.z);
+            const inWater = !state.inInterior && rawGroundY <= WATER_LEVEL + 0.95;
             audio.playFootstep(inWater, boost);
             if (inWater) spawnWaterRipple(state.riderPos.x, state.riderPos.z, boost ? 1.35 : 1.0);
             state._footstepCd = boost ? 0.27 : 0.41;
@@ -1811,7 +1858,10 @@ function animate(now) {
 
   if (state.firstPerson) {
     if (state.mode === 'FOOT') {
-      camera.position.set(state.riderPos.x + shakeX, state.riderPos.y + 1.78 + shakeY, state.riderPos.z);
+      const sx = state.inInterior ? 0 : shakeX;
+      const sy = state.inInterior ? 0 : shakeY;
+      if (state.inInterior) combat.camShake = 0;
+      camera.position.set(state.riderPos.x + sx, state.riderPos.y + 1.78 + sy, state.riderPos.z);
       _tmpEuler.set(-state.camPitch * 0.82, state.camYaw, 0, 'YXZ');
       camera.quaternion.setFromEuler(_tmpEuler);
     } else {
@@ -1845,6 +1895,10 @@ function animate(now) {
   try {
     if (state.inInterior) {
       world.updateInteriorChamber(time);
+      world.updateInterior(dt);
+      if (!isGameplayPaused()) {
+        combat.update(dt, time, activePos, true, camera, state.interiorMeta?.bounds);
+      }
     } else if (!isGameplayPaused()) {
       fireballVfx.update(dt, time, true);
       explosions.update(dt);

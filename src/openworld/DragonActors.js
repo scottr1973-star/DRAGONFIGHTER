@@ -1,7 +1,7 @@
 // Dragon Fighter v8.4 — Photorealistic PBR Dragon GLB Loader, Scale Normal/ORM Maps, 3D Accessories, Flight/Crawl Rigging, Rider Avatar & Wild Dragons
 import * as THREE from 'three';
 import { DRAGON_SPECIES, getSpeciesById } from './DragonCatalog.js';
-import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.2';
+import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=15.0';
 
 const SPECIES_SCALE_PBR = {
   crimson_highland:   'tex_crimson_scales',
@@ -74,9 +74,9 @@ export class DragonActorFactory {
         }
         if (!m.normalMap) {
           m.normalMap = pbr.normal;
-          m.normalScale = new THREE.Vector2(1.15, 1.15);
+          m.normalScale = new THREE.Vector2(1.65, 1.65);
         } else {
-          m.normalScale = new THREE.Vector2(1.25, 1.25);
+          m.normalScale = new THREE.Vector2(1.75, 1.75);
         }
         if (!m.roughnessMap) {
           m.roughnessMap = pbr.orm;
@@ -89,7 +89,8 @@ export class DragonActorFactory {
           m.emissive = new THREE.Color(spec.emissive);
           m.emissiveIntensity = (spec.emissiveIntensity || 0.2) * 0.85;
         }
-        m.envMapIntensity = 1.75;
+        m.envMapIntensity = 2.05;
+        m.roughness = Math.min(m.roughness ?? 0.42, 0.40);
         // v11.0 FIX: Eliminate 3rd-person belly/chest see-through backface culling from every angle
         m.side = THREE.DoubleSide;
         m.depthWrite = true;
@@ -110,7 +111,7 @@ export class DragonActorFactory {
     const ventralMat = new THREE.MeshStandardMaterial({
       map: pbr.albedo,
       normalMap: pbr.normal,
-      normalScale: new THREE.Vector2(1.25, 1.25),
+      normalScale: new THREE.Vector2(1.75, 1.75),
       roughnessMap: pbr.orm,
       aoMap: pbr.orm,
       color: new THREE.Color(spec.tint).multiplyScalar(0.84),
@@ -150,6 +151,25 @@ export class DragonActorFactory {
       scute.rotation.x = -0.14;
       ventralCore.add(scute);
     }
+    // v15.0 Sculpted Dorsal Spine Ridges & Glowing Fiery Eyes
+    const spineMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(spec.tint).lerp(new THREE.Color(0x1f1916), 0.45),
+      roughness: 0.34,
+      metalness: 0.42,
+      envMapIntensity: 1.8,
+    });
+    for (let sp = 0; sp < 8; sp++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.085 - sp * 0.005, 0.34 - sp * 0.015, 5), spineMat);
+      spike.position.set(0, 0.46 - sp * 0.03, -1.05 + sp * 0.34);
+      spike.rotation.x = -0.45;
+      ventralCore.add(spike);
+    }
+    const eyeMat = new THREE.MeshBasicMaterial({ color: spec.breathColor || 0xffaa22 });
+    for (const ex of [-0.17, 0.17]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+      eye.position.set(ex, 0.56, -2.08);
+      ventralCore.add(eye);
+    }
     modelWrap.add(ventralCore);
     modelWrap.scale.setScalar(spec.scale * 1.45);
     root.add(modelWrap);
@@ -178,6 +198,38 @@ export class DragonActorFactory {
       riderSeatMesh: null,
     };
 
+    // v16.0 Seamless Wing-Root Shoulder Blending (eliminates 1st-person gap between wing base & body!)
+    try {
+      let shoulderMat = null;
+      modelWrap.traverse((o) => {
+        if (!shoulderMat && (o.isMesh || o.isSkinnedMesh) && o.material && !Array.isArray(o.material) && o.material.map) {
+          shoulderMat = o.material;
+        }
+      });
+      if (!shoulderMat) {
+        shoulderMat = new THREE.MeshStandardMaterial({ color: (species && species.primaryHex) || 0x5c1816, roughness: 0.55, metalness: 0.18 });
+      }
+      for (const side of [-1, 1]) {
+        const wingNode = side < 0 ? rig.wingL : rig.wingR;
+        if (wingNode) {
+          wingNode.position.x *= 0.74;
+          const wingBicep = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), shoulderMat);
+          wingBicep.scale.set(1.35, 0.72, 1.15);
+          wingBicep.position.set(side * 0.12, 0.04, 0.02);
+          wingNode.add(wingBicep);
+        }
+        const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12), shoulderMat);
+        deltoid.scale.set(1.18, 0.78, 1.38);
+        deltoid.position.set(side * 0.62, 0.24, -0.22);
+        ventralCore.add(deltoid);
+        const scapularRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 0.82, 10), shoulderMat);
+        scapularRidge.rotation.z = side * 0.78;
+        scapularRidge.rotation.x = 0.22;
+        scapularRidge.position.set(side * 0.44, 0.44, -0.18);
+        ventralCore.add(scapularRidge);
+      }
+    } catch {}
+
     const seatRider = this._buildMountedRiderSilhouette();
     seatRider.position.set(0, 0.72, -0.15);
     modelWrap.add(seatRider);
@@ -189,17 +241,90 @@ export class DragonActorFactory {
   }
 
   _buildMountedRiderSilhouette() {
+    // v16.0 Photorealistic PBR-Textured Armored Dragon Rider (chainmail/plate, crested helm, pauldrons, war-lance & tapestry cloak)
     const g = new THREE.Group();
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x45505e, roughness: 0.30, metalness: 0.82 });
-    const cloakMat = new THREE.MeshStandardMaterial({ color: 0x991e16, roughness: 0.70, side: THREE.DoubleSide });
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.56, 12), armorMat);
-    torso.position.y = 0.28;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), armorMat);
-    head.position.y = 0.68;
-    const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.78), cloakMat);
-    cloak.position.set(0, 0.24, 0.26);
-    cloak.rotation.x = 0.42;
-    g.add(torso, head, cloak);
+    if (!this._riderArmorMat) {
+      const tl = new THREE.TextureLoader();
+      const aMap = tl.load('./assets/textures/tex_rider_armor_albedo.jpg');
+      aMap.colorSpace = THREE.SRGBColorSpace;
+      aMap.wrapS = aMap.wrapT = THREE.RepeatWrapping;
+      aMap.repeat.set(2, 2);
+      const aNrm = tl.load('./assets/textures/tex_rider_armor_normal.jpg');
+      aNrm.wrapS = aNrm.wrapT = THREE.RepeatWrapping;
+      aNrm.repeat.set(2, 2);
+      this._riderArmorMat = new THREE.MeshStandardMaterial({
+        map: aMap, normalMap: aNrm, normalScale: new THREE.Vector2(1.1, 1.1),
+        color: 0xd0d8e4, roughness: 0.34, metalness: 0.84
+      });
+      const cMap = tl.load('./assets/textures/tex_rider_cloak_albedo.jpg');
+      cMap.colorSpace = THREE.SRGBColorSpace;
+      this._riderCloakMat = new THREE.MeshStandardMaterial({
+        map: cMap, color: 0xc22b22, roughness: 0.72, metalness: 0.08, side: THREE.DoubleSide
+      });
+      this._riderGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a845, roughness: 0.28, metalness: 0.90 });
+      this._riderLeatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.82, metalness: 0.1 });
+    }
+    const armorMat = this._riderArmorMat;
+    const cloakMat = this._riderCloakMat.clone();
+    const goldMat = this._riderGoldMat;
+    const leatherMat = this._riderLeatherMat;
+
+    // Armored Cuirass & Waist Belt
+    const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.56, 14), armorMat);
+    cuirass.scale.set(1.15, 1.0, 0.82);
+    cuirass.position.y = 0.34;
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.10, 12), leatherMat);
+    belt.position.y = 0.14;
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), goldMat);
+    buckle.position.set(0, 0.14, -0.17);
+
+    // Sculpted Pauldrons, Arms & Gauntlets gripping reins + War-Lance
+    for (const sx of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), armorMat);
+      pauldron.scale.set(1.15, 0.85, 1.1);
+      pauldron.position.set(sx * 0.27, 0.54, 0);
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 6, 12), goldMat);
+      trim.rotation.y = Math.PI / 2;
+      trim.position.set(sx * 0.28, 0.52, 0);
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.30, 10), armorMat);
+      upperArm.position.set(sx * 0.28, 0.38, -0.06);
+      upperArm.rotation.x = 0.55;
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.050, 0.28, 10), leatherMat);
+      forearm.position.set(sx * 0.22, 0.28, -0.22);
+      forearm.rotation.x = 1.25;
+      // Armored Thighs straddling dragon saddle
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.38, 10), armorMat);
+      thigh.position.set(sx * 0.24, 0.04, -0.06);
+      thigh.rotation.z = sx * 0.58;
+      thigh.rotation.x = 0.35;
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.18), leatherMat);
+      boot.position.set(sx * 0.36, -0.14, -0.14);
+      g.add(pauldron, trim, upperArm, forearm, thigh, boot);
+    }
+
+    // Visored Greathelm + Gilded Plume Crest
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), armorMat);
+    helm.scale.set(0.92, 1.12, 1.05);
+    helm.position.set(0, 0.76, -0.02);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.05, 0.12), goldMat);
+    visor.position.set(0, 0.76, -0.13);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.26), cloakMat);
+    crest.position.set(0, 0.92, 0.02);
+
+    // Tall War-Lance in Right Hand
+    const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 2.3, 8), leatherMat);
+    lance.position.set(0.30, 0.65, -0.45);
+    lance.rotation.x = -0.68;
+    const lanceTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.36, 6), armorMat);
+    lanceTip.position.set(0.30, 1.54, -1.18);
+    lanceTip.rotation.x = -0.68;
+
+    // Flowing Textured Tapestry Cloak (curved 2-segment cape)
+    const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.92, 4, 6), cloakMat);
+    cloak.position.set(0, 0.30, 0.30);
+    cloak.rotation.x = 0.46;
+
+    g.add(cuirass, belt, buckle, helm, visor, crest, lance, lanceTip, cloak);
     return g;
   }
 
