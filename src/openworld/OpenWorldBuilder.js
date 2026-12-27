@@ -737,11 +737,18 @@ export class OpenWorldBuilder {
           splat = mix(splat, cliffCol, rockWeight);
           splat = mix(splat, snowCol, snowWeight);
 
-          // Blend gently with realm vertex palette + soft alpine ridge haze for photorealistic distant peaks
+          // v17.0 Atmospheric Valley Mist & Sunlit Aerial Perspective (Wyrmdread-beating depth!)
           vec3 realmTint = mix(vec3(1.0), diffuseColor.rgb * 1.35, 0.38);
           vec3 baseFinal = mix(splat * realmTint, splat * 0.96, max(rockWeight * 0.78, snowWeight * 0.75));
-          float ridgeHaze = smoothstep(55.0, 185.0, vTriWorldPos.y) * smoothstep(140.0, 920.0, length(cameraPosition - vTriWorldPos)) * 0.42;
-          diffuseColor.rgb = mix(baseFinal, vec3(0.68, 0.78, 0.89), ridgeHaze);`);
+          float camD = length(cameraPosition - vTriWorldPos);
+          // Low-lying sunlit mist hugging river valleys & lakeshores when viewed from the air
+          float valleyMist = (1.0 - smoothstep(uWaterY + 2.0, uWaterY + 34.0, vTriWorldPos.y))
+                           * smoothstep(95.0, 540.0, camD) * 0.46;
+          // Soft blue-white alpine aerial perspective on distant mountain ridges
+          float ridgeHaze = smoothstep(42.0, 175.0, vTriWorldPos.y) * smoothstep(130.0, 860.0, camD) * 0.52;
+          float aerialBlend = clamp(max(valleyMist, ridgeHaze) + smoothstep(320.0, 1180.0, camD) * 0.28, 0.0, 0.72);
+          vec3 mistCol = mix(vec3(0.76, 0.86, 0.90), vec3(0.72, 0.82, 0.93), smoothstep(20.0, 110.0, vTriWorldPos.y));
+          diffuseColor.rgb = mix(baseFinal, mistCol, aerialBlend);`);
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -873,8 +880,8 @@ export class OpenWorldBuilder {
       uniforms: {
         uSkyMap:       { value: this.skyTex },
         uTime:         { value: 0 },
-        uDeepColor:    { value: new THREE.Color(0x052842) },
-        uShallowColor: { value: new THREE.Color(0x166d7a) },
+        uDeepColor:    { value: new THREE.Color(0x073a54) },
+        uShallowColor: { value: new THREE.Color(0x28b2a8) },
         uSunColor:     { value: new THREE.Color(0xfff4d2) },
         uSunDir:       { value: SUN_DIR.clone() },
         uFogColor:     { value: new THREE.Color(0xc2def4) },
@@ -2674,6 +2681,9 @@ export class OpenWorldBuilder {
       this._buildReal3DBuilding('chapel', cx - 44, cz - 18, 0.4, 1.1, 11.0);
       this._buildReal3DBuilding('tavern', cx + 44, cz - 18, -0.4, 1.15, 9.5);
       this._addDragonMarketShrine(cx + 22, cz + 14, 'Highland Citadel Dragon Stable', def.bannerTex);
+      // v17.0 Grand Stone Dragon Colosseum (Molten Arena Ring + Tournament Banners) & Striped Market Stalls!
+      this._buildGrandColosseum(-165, 130, realmId);
+      this._buildStripedMarketStalls(vx, vz, vy);
     } else if (realmId === 'chinese') {
       this._placeLandmarkGlb('./assets/models/kit_chinese_pagoda.glb', vx, vz - 18, 4.6, 0.2, 15, mySeq);
       this._buildReal3DBuilding('pagoda', vx - 28, vz + 12, 0.5, 1.0, 8.0);
@@ -2705,6 +2715,193 @@ export class OpenWorldBuilder {
       this._buildReal3DBuilding('pyramid', cx + 46, cz - 18, -0.5, 1.15, 12.0);
       this._addDragonMarketShrine(cx + 24, cz + 18, 'Solar Temple Dragon Stable', def.bannerTex);
     }
+  }
+
+  // v17.0 Monumental Stone Dragon Colosseum with Arched Tiers, Banners & Glowing Molten Impact Ring
+  _buildGrandColosseum(cx, cz, realmId = 'european') {
+    const cy = Math.max(WATER_LEVEL + 3.0, getTerrainHeight(cx, cz));
+    const grp = new THREE.Group();
+    grp.position.set(cx, cy, cz);
+
+    const R = 44;
+    const stoneWallMat = this.matStone;
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xd6c096, roughness: 0.92, metalness: 0.02 });
+    const tierMat = new THREE.MeshStandardMaterial({ color: 0x8a8275, roughness: 0.88, metalness: 0.04 });
+
+    // Solid circular stone plinth & sandy combat floor
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(R + 4, R + 8, 8.0, 36), stoneWallMat);
+    plinth.position.y = -3.8;
+    plinth.receiveShadow = true;
+    grp.add(plinth);
+
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(R - 4.5, R - 4.5, 0.5, 36), sandMat);
+    floor.position.y = 0.25;
+    floor.receiveShadow = true;
+    grp.add(floor);
+
+    // Glowing procedural molten magma fissure ring in center of arena
+    const magmaMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          float r = length(p);
+          float a = atan(p.y, p.x);
+          float cracks = abs(sin(a * 9.0 + sin(r * 14.0 - uTime * 1.6) * 1.4));
+          float ring = smoothstep(1.0, 0.78, r) * smoothstep(0.12, 0.85, r);
+          float lava = smoothstep(0.28, 0.04, cracks) * ring + smoothstep(0.96, 0.84, r) * smoothstep(0.76, 0.88, r);
+          float pulse = 0.82 + 0.18 * sin(uTime * 3.4);
+          vec3 col = mix(vec3(0.18, 0.04, 0.02), vec3(1.0, 0.42, 0.08) * pulse * 1.6, clamp(lava, 0.0, 1.0));
+          float alpha = smoothstep(1.0, 0.82, r) * (0.38 + lava * 0.62);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    const magmaDisc = new THREE.Mesh(new THREE.CircleGeometry(15.5, 36), magmaMat);
+    magmaDisc.rotation.x = -Math.PI / 2;
+    magmaDisc.position.y = 0.56;
+    grp.add(magmaDisc);
+    this.waterMeshes.push(magmaDisc); // Automatically receives uTime updates!
+
+    // Stepped amphitheater seating rings
+    for (let t = 0; t < 4; t++) {
+      const seatRing = new THREE.Mesh(new THREE.TorusGeometry(R - 8.2 + t * 1.55, 0.95, 6, 36), tierMat);
+      seatRing.rotation.x = Math.PI / 2;
+      seatRing.position.y = 1.6 + t * 2.1;
+      grp.add(seatRing);
+    }
+
+    // 24 Monumental Stone Bays, Upper Arched Ring & Colorful Tournament Banners
+    const bannerCols = [0xc82428, 0x1d4ea8, 0xd89e22, 0x247a44];
+    const pillarGeo = new THREE.BoxGeometry(2.6, 15.5, 3.8);
+    const bannerGeo = new THREE.PlaneGeometry(2.4, 5.8);
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2;
+      const isGate = (i === 0 || i === 12);
+      const px = Math.cos(ang) * R;
+      const pz = Math.sin(ang) * R;
+      const pillar = new THREE.Mesh(pillarGeo, stoneWallMat);
+      pillar.position.set(px, 7.6, pz);
+      pillar.rotation.y = -ang;
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      grp.add(pillar);
+
+      if (!isGate) {
+        const midAng = ((i + 0.5) / 24) * Math.PI * 2;
+        const wx = Math.cos(midAng) * R;
+        const wz = Math.sin(midAng) * R;
+        // Lower & upper spandrel wall segments leaving arched openings
+        const wallBot = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.2, 2.4), stoneWallMat);
+        wallBot.position.set(wx, 2.1, wz);
+        wallBot.rotation.y = -midAng + Math.PI / 2;
+        const wallTop = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.6, 2.4), stoneWallMat);
+        wallTop.position.set(wx, 13.4, wz);
+        wallTop.rotation.y = -midAng + Math.PI / 2;
+        grp.add(wallBot, wallTop);
+
+        // Tournament banner hanging from outer cornice
+        const bMat = new THREE.MeshStandardMaterial({
+          color: bannerCols[i % bannerCols.length],
+          roughness: 0.72,
+          side: THREE.DoubleSide,
+        });
+        const bMesh = new THREE.Mesh(bannerGeo, bMat);
+        bMesh.position.set(Math.cos(midAng) * (R + 1.45), 9.6, Math.sin(midAng) * (R + 1.45));
+        bMesh.rotation.y = -midAng + Math.PI / 2;
+        grp.add(bMesh);
+      }
+    }
+
+    // Top cornice parapet ring + 8 flaming arena braziers
+    const cornice = new THREE.Mesh(new THREE.TorusGeometry(R, 1.5, 8, 48), stoneWallMat);
+    cornice.rotation.x = Math.PI / 2;
+    cornice.position.y = 15.6;
+    grp.add(cornice);
+
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff6e18 });
+    for (let b = 0; b < 8; b++) {
+      const ang = (b / 8) * Math.PI * 2;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.65, 1.2, 8), this.matGold);
+      bowl.position.set(Math.cos(ang) * (R - 2.2), 16.4, Math.sin(ang) * (R - 2.2));
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.6, 7), flameMat);
+      fl.position.set(Math.cos(ang) * (R - 2.2), 17.8, Math.sin(ang) * (R - 2.2));
+      grp.add(bowl, fl);
+    }
+
+    this.realmGroup.add(grp);
+    // Register arena landmark on minimap
+    if (LANDMARKS && !LANDMARKS.some((l) => l.id === 'colosseum')) {
+      LANDMARKS.push({ id: 'colosseum', name: 'Grand Dragon Colosseum', x: cx, z: cz, color: '#ff5a24' });
+    }
+  }
+
+  // v17.0 Living Castle Town Striped Market Stalls & Golden Dragon Fountain Crown
+  _buildStripedMarketStalls(vx, vz, vy) {
+    const stallSpecs = [
+      { dx: -12, dz: 14, rot: 0.35, c1: '#c8262a', c2: '#f4efe6' },
+      { dx: -4,  dz: 18, rot: 0.12, c1: '#1e7844', c2: '#f4efe6' },
+      { dx: 6,   dz: 17, rot: -0.22, c1: '#2052a6', c2: '#f4efe6' },
+    ];
+    for (const st of stallSpecs) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 === 0 ? st.c1 : st.c2;
+        ctx.fillRect(i * 16, 0, 16, 128);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const canopyMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, side: THREE.DoubleSide });
+
+      const g = new THREE.Group();
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.35, 2.2), this.matTimber);
+      counter.position.y = 0.68;
+      g.add(counter);
+      for (const px of [-2.4, 2.4]) {
+        for (const pz of [-0.95, 0.95]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 0.18), this.matTimber);
+          post.position.set(px, 1.6, pz);
+          g.add(post);
+        }
+      }
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, 3.0), canopyMat);
+      awning.position.set(0, 3.25, 0.15);
+      awning.rotation.x = 0.22;
+      g.add(awning);
+
+      // Colorful fruit/spice crates on counter
+      const goodsCols = [0xd63628, 0xe8a824, 0x3a8c3a, 0x8e38a8];
+      for (let k = 0; k < 4; k++) {
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.85), new THREE.MeshStandardMaterial({ color: goodsCols[k], roughness: 0.7 }));
+        crate.position.set(-1.6 + k * 1.08, 1.56, 0);
+        g.add(crate);
+      }
+      const sy = getTerrainHeight(vx + st.dx, vz + st.dz);
+      g.position.set(vx + st.dx, sy, vz + st.dz);
+      g.rotation.y = st.rot;
+      this.realmGroup.add(g);
+    }
+
+    // Golden Winged Dragon Statue crowning Emberhearth's central fountain
+    const statG = new THREE.Group();
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 2.2, 12), this.matGold);
+    ped.position.y = 3.2;
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.65, 1.6, 6, 10), this.matGold);
+    torso.position.set(0, 4.9, 0);
+    torso.rotation.x = -0.35;
+    const wingGeo = new THREE.BoxGeometry(3.2, 0.12, 1.35);
+    const wL = new THREE.Mesh(wingGeo, this.matGold); wL.position.set(-1.45, 5.4, -0.2); wL.rotation.set(0.25, 0.2, 0.48);
+    const wR = new THREE.Mesh(wingGeo, this.matGold); wR.position.set(1.45, 5.4, -0.2); wR.rotation.set(0.25, -0.2, -0.48);
+    statG.add(ped, torso, wL, wR);
+    statG.position.set(vx, vy, vz);
+    this.realmGroup.add(statG);
   }
 
   // Glowing Realm Border Gates that trigger the cinematic World Transition Scene to stream the next world!
@@ -2746,6 +2943,8 @@ export class OpenWorldBuilder {
     shadowGeo.rotateX(-Math.PI / 2);
     const primaryTreeMat = this._makeFoliageMat(treeTexPath);
     const oakMat = this._makeFoliageMat('./assets/fantasy/tree_oak_real.png');
+    const autumnGoldMat = oakMat.clone(); autumnGoldMat.color.setHex(0xe8a448);
+    const autumnRustMat = oakMat.clone(); autumnRustMat.color.setHex(0xd46f38);
     const birchMat = this._makeFoliageMat('./assets/fantasy/tree_birch_real.png');
     const willowMat = this._makeFoliageMat('./assets/fantasy/tree_willow_real.png');
     const reedMat = this._makeFoliageMat('./assets/fantasy/shore_reeds_real.png');
@@ -2782,8 +2981,8 @@ export class OpenWorldBuilder {
       this.realmGroup.add(grp);
     };
 
-    // 1. Lush dense multi-species upland & meadow forests (Highland Oak, Silver Birch, Alpine Pine)
-    for (let tries = 0; tries < 2000 && placed < 480; tries++) {
+    // 1. Lush dense multi-species upland & meadow forests (Highland Oak, Autumn Amber/Copper, Silver Birch, Alpine Pine)
+    for (let tries = 0; tries < 2900 && placed < 720; tries++) {
       const x = (rand() - 0.5) * 1420;
       const z = (rand() - 0.5) * 1420;
       const y = getTerrainHeight(x, z);
@@ -2803,9 +3002,13 @@ export class OpenWorldBuilder {
       let aspect = 0.88;
       let h = 12 + rand() * 13;
       if (realmId === 'european') {
-        if (y < WATER_LEVEL + 16 && rPick < 0.36) {
-          mat = oakMat; aspect = 1.08; h = 13 + rand() * 11;
-        } else if (y < WATER_LEVEL + 24 && rPick < 0.66) {
+        if (y < WATER_LEVEL + 18 && rPick < 0.14) {
+          mat = autumnGoldMat; aspect = 1.12; h = 13 + rand() * 10;
+        } else if (y < WATER_LEVEL + 18 && rPick < 0.24) {
+          mat = autumnRustMat; aspect = 1.08; h = 12 + rand() * 9;
+        } else if (y < WATER_LEVEL + 20 && rPick < 0.48) {
+          mat = oakMat; aspect = 1.08; h = 14 + rand() * 11;
+        } else if (y < WATER_LEVEL + 26 && rPick < 0.70) {
           mat = birchMat; aspect = 0.78; h = 13 + rand() * 10;
         }
       } else if (realmId === 'chinese' && rPick < 0.28) {

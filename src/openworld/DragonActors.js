@@ -96,6 +96,50 @@ export class DragonActorFactory {
         m.depthWrite = true;
         m.transparent = false;
         m.alphaTest = 0;
+
+        // v17.0 GPU Procedural Dragon Scales, Iridescent Striping & Sunlit Wing Subsurface Glow
+        const seedVal = ((speciesId.charCodeAt(0) * 13 + speciesId.length * 37) % 97) * 0.13 + 1.0;
+        const emberCol = new THREE.Color(spec.breathColor || 0xff6a1a);
+        m.onBeforeCompile = (shader) => {
+          shader.uniforms.uScaleSeed = { value: seedVal };
+          shader.uniforms.uEmberColor = { value: emberCol };
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>
+              varying vec3 vDragObjPos;
+              varying vec3 vDragWorldNorm;
+              varying vec3 vDragWorldPos;`)
+            .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+              vDragObjPos = position;
+              vDragWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+              vDragWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`);
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>
+              uniform float uScaleSeed;
+              uniform vec3 uEmberColor;
+              varying vec3 vDragObjPos;
+              varying vec3 vDragWorldNorm;
+              varying vec3 vDragWorldPos;
+              float dragScaleCell(vec2 p) {
+                vec2 g = vec2(p.x, p.y + mod(floor(p.x), 2.0) * 0.5);
+                vec2 f = fract(g) - 0.5;
+                float d = max(abs(f.x) * 1.15, abs(f.y) + abs(f.x) * 0.45);
+                return smoothstep(0.52, 0.24, d);
+              }`)
+            .replace('#include <color_fragment>', `#include <color_fragment>
+              // Procedural overlapping diamond dragon scales calculated live on GPU
+              vec2 scUv = vec2(vDragObjPos.x * 11.0 + vDragObjPos.y * 5.0, vDragObjPos.z * 11.0) + uScaleSeed;
+              float scMask = dragScaleCell(scUv);
+              float scFine = dragScaleCell(scUv * 2.15 + 0.37);
+              float stripe = 0.5 + 0.5 * sin(vDragObjPos.z * 7.5 + sin(vDragObjPos.x * 6.0) * 1.4 + uScaleSeed);
+              diffuseColor.rgb *= (0.86 + 0.22 * scMask + 0.08 * scFine);
+              diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.24 + uEmberColor * 0.07, stripe * 0.24 * scMask);
+              // Sunlit Fresnel rim + translucent warm wing-edge glow
+              vec3 dV = normalize(cameraPosition - vDragWorldPos);
+              vec3 dN = normalize(vDragWorldNorm);
+              float dRim = pow(1.0 - abs(dot(dN, dV)), 2.8);
+              float wingSpan = smoothstep(0.65, 2.2, abs(vDragObjPos.x));
+              diffuseColor.rgb += uEmberColor * (dRim * 0.26 + wingSpan * 0.14 * scMask);`);
+        };
         o.material = m;
         o.castShadow = true;
         o.receiveShadow = true;
