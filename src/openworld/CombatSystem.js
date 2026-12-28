@@ -552,37 +552,115 @@ export class CombatSystem {
     en.activeActionName = name;
   }
 
-  _buildNpcHandWeapon(role, realmId) {
-    const g = new THREE.Group();
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d8e0, roughness: 0.24, metalness: 0.86 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5d3a1e, roughness: 0.78, metalness: 0.08 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8aa46, roughness: 0.30, metalness: 0.82 });
+  _getWeaponGearSpec(role, realmId) {
     if (role === 'ranged') {
-      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.022, 6, 16, Math.PI * 0.92), woodMat);
-      bow.rotation.z = -Math.PI * 0.46;
-      bow.position.set(0, 0.02, 0.14);
-      g.add(bow);
-    } else if (realmId === 'chinese') {
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 1.85, 6), woodMat);
-      shaft.rotation.x = Math.PI * 0.5;
-      shaft.position.z = 0.55;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.44), steelMat);
-      blade.position.z = 1.48;
-      g.add(shaft, blade);
-    } else if (realmId === 'aztec') {
-      const club = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 1.05), woodMat);
-      club.position.z = 0.52;
-      const obs = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.14, 0.72), new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.18, metalness: 0.65 }));
-      obs.position.z = 0.64;
-      g.add(club, obs);
-    } else {
-      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.06), goldMat);
-      hilt.position.z = 0.10;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.028, 1.05), steelMat);
-      blade.position.z = 0.64;
-      g.add(hilt, blade);
+      return {
+        hand: 'left',
+        weaponUrl: './assets/weapons/wpn_elven_longbow.glb',
+        shieldUrl: null,
+      };
     }
-    return g;
+    if (realmId === 'chinese') {
+      return {
+        hand: 'right',
+        weaponUrl: './assets/weapons/wpn_runed_greatsword.glb',
+        shieldUrl: './assets/weapons/shd_dragonscale.glb',
+      };
+    }
+    if (realmId === 'nordic') {
+      return {
+        hand: 'right',
+        weaponUrl: './assets/weapons/wpn_dwarven_battleaxe.glb',
+        shieldUrl: './assets/weapons/shd_viking_round.glb',
+      };
+    }
+    if (realmId === 'aztec') {
+      return {
+        hand: 'right',
+        weaponUrl: './assets/weapons/wpn_flanged_mace.glb',
+        shieldUrl: './assets/weapons/shd_dragonscale.glb',
+      };
+    }
+    return {
+      hand: 'right',
+      weaponUrl: './assets/weapons/wpn_royal_longsword.glb',
+      shieldUrl: './assets/weapons/shd_royal_tower.glb',
+    };
+  }
+
+  _prepWeaponMesh(scene) {
+    const clone = scene.clone(true);
+    clone.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+        if (o.material) {
+          o.material = o.material.clone();
+          o.material.envMapIntensity = 1.55;
+          o.material.metalness = Math.min(o.material.metalness ?? 0.6, 0.62);
+          o.material.roughness = Math.max(0.28, Math.min(o.material.roughness ?? 0.45, 0.48));
+          if (o.material.map) {
+            o.material.map.colorSpace = THREE.SRGBColorSpace;
+            o.material.map.anisotropy = 4;
+          }
+          if (o.material.emissiveMap) {
+            o.material.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+            o.material.emissiveIntensity = 1.8;
+          }
+          o.material.needsUpdate = true;
+        }
+      }
+    });
+    return clone;
+  }
+
+  _attachNpcGlbGear(rightHand, leftHand, role, realmId, guardFn) {
+    const gear = this._getWeaponGearSpec(role, realmId);
+    const targetHand = gear.hand === 'left' ? leftHand : rightHand;
+    if (gear.weaponUrl && targetHand) {
+      this._loadNpcGlb(gear.weaponUrl).then((wGltf) => {
+        if (!guardFn()) return;
+        const wpn = this._prepWeaponMesh(wGltf.scene);
+        if (role === 'ranged') {
+          wpn.position.set(-0.02, 0.04, 0.06);
+          wpn.rotation.set(0.06, -0.52, 0.08);
+          wpn.scale.setScalar(1.06);
+        } else {
+          // Heroic 40-deg raised combat grip so full forged blade/axe/mace reads clearly from every angle!
+          wpn.position.set(0.0, -0.01, 0.04);
+          wpn.rotation.set(-0.68, 0.24, -0.18);
+          wpn.scale.setScalar(1.12);
+        }
+        targetHand.add(wpn);
+      }).catch(() => {});
+    }
+    if (gear.shieldUrl && leftHand && role !== 'ranged') {
+      this._loadNpcGlb(gear.shieldUrl).then((sGltf) => {
+        if (!guardFn()) return;
+        const shd = this._prepWeaponMesh(sGltf.scene);
+        // Mount 3D sculpted shield on the outer forearm facing forward-left in battle guard
+        shd.position.set(0.07, 0.06, 0.14);
+        shd.rotation.set(0.0, 0.72, 0.05);
+        shd.scale.setScalar(0.94);
+        leftHand.add(shd);
+      }).catch(() => {});
+    }
+  }
+
+  _getNpcContactShadowTex() {
+    if (this._npcShadowTex) return this._npcShadowTex;
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0, 'rgba(0,0,0,0.52)');
+    g.addColorStop(0.55, 'rgba(0,0,0,0.22)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    this._npcShadowTex = new THREE.CanvasTexture(c);
+    return this._npcShadowTex;
   }
 
   _attachRealGlbNpc(en, idx) {
@@ -606,7 +684,8 @@ export class CombatSystem {
           if (o.material) {
             o.material = o.material.clone();
             o.material.transparent = false;
-            o.material.envMapIntensity = 0.95;
+            o.material.envMapIntensity = 1.25;
+            if (o.material.normalScale) o.material.normalScale.set(1.35, 1.35);
             if (o.material.map) {
               o.material.map.colorSpace = THREE.SRGBColorSpace;
               o.material.map.anisotropy = 4;
@@ -617,13 +696,19 @@ export class CombatSystem {
         }
       });
 
-      const wpn = this._buildNpcHandWeapon(spec.role, targetRealm);
-      if (spec.role === 'ranged' && leftHand) leftHand.add(wpn);
-      else if (rightHand) rightHand.add(wpn);
+      this._attachNpcGlbGear(rightHand, leftHand, spec.role, targetRealm, () => this.realmId === targetRealm && !!en.grp.parent);
+
+      // Soft grounded contact shadow disc so NPCs never look like they float
+      const shDisc = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.55, 1.55),
+        new THREE.MeshBasicMaterial({ map: this._getNpcContactShadowTex(), transparent: true, depthWrite: false })
+      );
+      shDisc.rotation.x = -Math.PI * 0.5;
+      shDisc.position.y = 0.03;
 
       en.sprite.clear();
-      en.sprite.add(model);
-      en.sprite.scale.setScalar(1.18);
+      en.sprite.add(shDisc, model);
+      en.sprite.scale.setScalar(1.22);
       en.sprite.position.set(0, 0, 0);
       en.sprite.rotation.set(0, en.sprite.rotation.y, 0);
 

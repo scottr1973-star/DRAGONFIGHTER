@@ -103,6 +103,7 @@ export class DragonActorFactory {
         m.onBeforeCompile = (shader) => {
           shader.uniforms.uScaleSeed = { value: seedVal };
           shader.uniforms.uEmberColor = { value: emberCol };
+          shader.uniforms.uSunDir = { value: new THREE.Vector3(0.56, 0.54, 0.62).normalize() };
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', `#include <common>
               varying vec3 vDragObjPos;
@@ -116,6 +117,7 @@ export class DragonActorFactory {
             .replace('#include <common>', `#include <common>
               uniform float uScaleSeed;
               uniform vec3 uEmberColor;
+              uniform vec3 uSunDir;
               varying vec3 vDragObjPos;
               varying vec3 vDragWorldNorm;
               varying vec3 vDragWorldPos;
@@ -133,12 +135,23 @@ export class DragonActorFactory {
               float stripe = 0.5 + 0.5 * sin(vDragObjPos.z * 7.5 + sin(vDragObjPos.x * 6.0) * 1.4 + uScaleSeed);
               diffuseColor.rgb *= (0.86 + 0.22 * scMask + 0.08 * scFine);
               diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.24 + uEmberColor * 0.07, stripe * 0.24 * scMask);
-              // Sunlit Fresnel rim + translucent warm wing-edge glow
+              // v19.0 True Directional Subsurface Scattering (SSS) on Dragon Wing Membranes + Sunlit Fresnel Rim
               vec3 dV = normalize(cameraPosition - vDragWorldPos);
               vec3 dN = normalize(vDragWorldNorm);
-              float dRim = pow(1.0 - abs(dot(dN, dV)), 2.8);
-              float wingSpan = smoothstep(0.65, 2.2, abs(vDragObjPos.x));
-              diffuseColor.rgb += uEmberColor * (dRim * 0.26 + wingSpan * 0.14 * scMask);`);
+              float dRim = pow(1.0 - abs(dot(dN, dV)), 2.5);
+              float wingSpan = smoothstep(0.52, 1.95, abs(vDragObjPos.x));
+              float wingThin = wingSpan * (0.65 + 0.35 * sin(vDragObjPos.z * 9.0 + vDragObjPos.x * 4.0));
+              float backScatter = pow(clamp(dot(-dV, normalize(uSunDir)), 0.0, 1.0), 2.0);
+              float wrapSun = clamp(dot(dN, normalize(uSunDir)) * 0.5 + 0.5, 0.0, 1.0);
+              vec3 sssTint = mix(vec3(1.0, 0.36, 0.06), uEmberColor, 0.45);
+              float sssStrength = wingThin * (0.42 + backScatter * 0.85 + wrapSun * 0.30);
+              diffuseColor.rgb += sssTint * (dRim * 0.28 + sssStrength * 0.55);`)
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              // Warm backlit wing subsurface scattering glow fed into UnrealBloom
+              vec3 sssV = normalize(cameraPosition - vDragWorldPos);
+              float sssWing = smoothstep(0.60, 2.0, abs(vDragObjPos.x));
+              float sssBack = pow(clamp(dot(-sssV, normalize(uSunDir)), 0.0, 1.0), 2.2);
+              totalEmissiveRadiance += mix(vec3(1.0, 0.34, 0.05), uEmberColor, 0.4) * sssWing * (0.28 + sssBack * 0.62);`);
         };
         o.material = m;
         o.castShadow = true;

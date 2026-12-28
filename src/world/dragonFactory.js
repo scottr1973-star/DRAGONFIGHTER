@@ -56,10 +56,10 @@ export function buildHeroDragon(scaleMat, realm) {
   const glowMat = new THREE.MeshBasicMaterial({ color: realm.breathColor });
   const membraneMat = new THREE.MeshStandardMaterial({
     color: realm.scaleTint,
-    emissive: realm.accentGlow,
-    emissiveIntensity: 0.25,
-    roughness: 0.45,
-    metalness: 0.25,
+    emissive: 0xff5a18,
+    emissiveIntensity: 0.68,
+    roughness: 0.38,
+    metalness: 0.14,
     side: THREE.DoubleSide
   });
   const bronzeMat = new THREE.MeshStandardMaterial({

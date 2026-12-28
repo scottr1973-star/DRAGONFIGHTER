@@ -72,7 +72,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -82,13 +82,13 @@ scene.add(camera);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.48, 0.88);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.34, 0.58, 0.78);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
 photoGradePass.uniforms.uVignette.value = 0.10;
-photoGradePass.uniforms.uContrast.value = 1.08;
-photoGradePass.uniforms.uSaturation.value = 1.16;
+photoGradePass.uniforms.uContrast.value = 1.10;
+photoGradePass.uniforms.uSaturation.value = 1.18;
 composer.addPass(photoGradePass);
 
 const audio = new DragonAudio();

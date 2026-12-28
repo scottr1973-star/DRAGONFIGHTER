@@ -315,6 +315,8 @@ export class OpenWorldBuilder {
     this.waterfallUniforms = [];
     this.flickerLights = [];
     this.banners = [];
+    this.godRays = [];
+    this._grassWindUniform = null;
     this.skyMesh = null;
     this.horizonMistRing = null;
     this.skyTex = null;
@@ -354,6 +356,7 @@ export class OpenWorldBuilder {
     this.matStone = new THREE.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2),
       normalMap: this._loadTex('./assets/textures/tex_castle_ashlar_normal.jpg', 2, 2, false),
+      normalScale: new THREE.Vector2(1.45, 1.45),
       color: 0xeee9df, roughness: 0.72, metalness: 0.08,
     });
     this.matTimber = new THREE.MeshStandardMaterial({
@@ -392,6 +395,7 @@ export class OpenWorldBuilder {
     this._charredStoneMat = new THREE.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2),
       normalMap: this._loadTex('./assets/textures/tex_castle_ashlar_normal.jpg', 2, 2, false),
+      normalScale: new THREE.Vector2(1.45, 1.45),
       color: 0x26211e, roughness: 0.94, metalness: 0.05,
     });
     this._charredTimberMat = new THREE.MeshStandardMaterial({
@@ -440,8 +444,10 @@ export class OpenWorldBuilder {
         uniform vec3 uColor;
         varying vec2 vUv;
         void main() {
-          float fade = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.45, 0.96, vUv.y));
-          gl_FragColor = vec4(uColor, fade * 0.72);
+          float fade = smoothstep(0.0, 0.32, vUv.y) * (1.0 - smoothstep(0.46, 0.95, vUv.y));
+          // v19.0 Golden-Hour Sunset Atmospheric Horizon Glow
+          vec3 sunsetCol = mix(uColor, vec3(1.0, 0.74, 0.46), smoothstep(0.55, 0.18, vUv.y) * 0.42);
+          gl_FragColor = vec4(sunsetCol, fade * 0.74);
         }
       `,
     });
@@ -466,6 +472,7 @@ export class OpenWorldBuilder {
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
     sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 3.2;
     this.scene.add(sun);
     this.scene.add(sun.target);
     this.sunLight = sun;
@@ -593,6 +600,9 @@ export class OpenWorldBuilder {
     this._buildRealmBorderPortals(def.portals);
     this._buildForestsAndBoulders(def.treeTex, def.landmarks, realm.id);
     this._build3DGrassFields(realm.id, def.landmarks);
+    this._buildVolumetricGodRays(realm.id, def.landmarks);
+    this._buildValleyHeightFog(realm.id, def);
+    this._buildMoonskaiHeraldry(realm.id, def);
     this._buildRelicsAndSkyRings();
 
     return def;
@@ -747,8 +757,24 @@ export class OpenWorldBuilder {
           // Soft blue-white alpine aerial perspective on distant mountain ridges
           float ridgeHaze = smoothstep(42.0, 175.0, vTriWorldPos.y) * smoothstep(130.0, 860.0, camD) * 0.52;
           float aerialBlend = clamp(max(valleyMist, ridgeHaze) + smoothstep(320.0, 1180.0, camD) * 0.28, 0.0, 0.72);
-          vec3 mistCol = mix(vec3(0.76, 0.86, 0.90), vec3(0.72, 0.82, 0.93), smoothstep(20.0, 110.0, vTriWorldPos.y));
-          diffuseColor.rgb = mix(baseFinal, mistCol, aerialBlend);`);
+          // v19.0 Multi-Octave Procedural Noise & Crevice Ambient Occlusion (AO)
+          float fbm = sin(vTriWorldPos.x * 0.045 + cos(vTriWorldPos.z * 0.041) * 1.7) * 0.5
+                    + cos(vTriWorldPos.x * 0.115 - vTriWorldPos.z * 0.108) * 0.3
+                    + sin(vTriWorldPos.x * 0.27 + vTriWorldPos.z * 0.24) * 0.2;
+          baseFinal *= (0.93 + 0.11 * fbm);
+          float creviceAO = mix(0.68, 1.0, smoothstep(0.18, 0.88, flatness))
+                          * mix(0.82, 1.0, smoothstep(uWaterY - 1.0, uWaterY + 14.0, vTriWorldPos.y));
+          baseFinal *= creviceAO;
+          // v19.0 Warm Golden-Sunset Valley Height Fog
+          float expHeightFog = exp(-max(0.0, vTriWorldPos.y - (uWaterY + 1.5)) * 0.048)
+                             * smoothstep(55.0, 420.0, camD) * 0.58;
+          float totalFog = clamp(max(aerialBlend, expHeightFog), 0.0, 0.78);
+          vec3 mistCol = mix(vec3(0.95, 0.80, 0.64), vec3(0.74, 0.83, 0.94), smoothstep(14.0, 105.0, vTriWorldPos.y));
+          diffuseColor.rgb = mix(baseFinal, mistCol, totalFog);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          // v19.0 PBR Wet Shoreline vs Dry Highland Granite Roughness Contrast
+          float wetBand = 1.0 - smoothstep(uWaterY + 0.1, uWaterY + 3.2, vTriWorldPos.y);
+          roughnessFactor = mix(roughnessFactor, 0.22, wetBand * 0.85);`);
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -758,15 +784,29 @@ export class OpenWorldBuilder {
   _build3DGrassFields(realmId, landmarks) {
     if (realmId === 'nordic') return; // Snowfield realm uses frost instead of green meadow grass
     const tuftTex = this._loadTex('./assets/textures/foliage_grass_tuft.png', 1, 1, true);
+    this._grassWindUniform = { value: 0 };
     const mat = new THREE.MeshStandardMaterial({
       map: tuftTex,
       color: realmId === 'aztec' ? 0xc2b26e : 0xb8c89c,
       transparent: true,
       alphaTest: 0.32,
       side: THREE.DoubleSide,
-      roughness: 0.88,
+      roughness: 0.86,
       metalness: 0.0,
     });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = this._grassWindUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform float uWindTime;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float tipMask = smoothstep(0.05, 1.55, position.y);
+          vec4 instWorld = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float gust = sin(uWindTime * 2.1 + instWorld.x * 0.09 + instWorld.z * 0.07) * 0.28
+                     + cos(uWindTime * 3.4 - instWorld.x * 0.16 + instWorld.z * 0.14) * 0.12;
+          transformed.x += gust * tipMask;
+          transformed.z += gust * 0.45 * tipMask;`);
+    };
 
     // Crossed X-quad geometry for lush 3D volumetric grass tufts from every angle
     const p1 = new THREE.PlaneGeometry(2.6, 1.85);
@@ -1232,7 +1272,7 @@ export class OpenWorldBuilder {
       slateRoof: new THREE.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.78, metalness: 0.08 }),
       thatchRoof: new THREE.MeshStandardMaterial({ color: 0x9c7a44, roughness: 0.94, metalness: 0.0 }),
       redRoof: new THREE.MeshStandardMaterial({ color: 0x7c3426, roughness: 0.82, metalness: 0.04 }),
-      windowGlow: new THREE.MeshStandardMaterial({ color: 0xffd27d, emissive: 0xffa630, emissiveIntensity: 1.45, roughness: 0.25 }),
+      windowGlow: new THREE.MeshStandardMaterial({ color: 0xffe09a, emissive: 0xff9d24, emissiveIntensity: 2.35, roughness: 0.20 }),
       doorWood: new THREE.MeshStandardMaterial({ color: 0x452815, roughness: 0.85 }),
       clothRed: new THREE.MeshStandardMaterial({ color: 0x9e2a2b, roughness: 0.88, side: THREE.DoubleSide }),
       clothBlue: new THREE.MeshStandardMaterial({ color: 0x26547c, roughness: 0.88, side: THREE.DoubleSide }),
@@ -1706,7 +1746,7 @@ export class OpenWorldBuilder {
       pagodaRoof: new THREE.MeshStandardMaterial({ color: 0x1e4d46, roughness: 0.55, metalness: 0.22 }),
       stave: new THREE.MeshStandardMaterial({ map: staveTex, roughness: 0.88, metalness: 0.06 }),
       aztec: new THREE.MeshStandardMaterial({ map: aztecTex, roughness: 0.86, metalness: 0.06 }),
-      win: new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0xffb454), emissiveIntensity: 0.52, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      win: new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0xffaa38), emissiveIntensity: 1.45, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       door: new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.82, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       water: new THREE.MeshStandardMaterial({ color: 0x166d7a, roughness: 0.12, metalness: 0.28 }),
       forgeGlow: new THREE.MeshStandardMaterial({ color: 0xff6214, emissive: new THREE.Color(0xff4e08), emissiveIntensity: 2.2, roughness: 0.4 }),
@@ -2129,17 +2169,41 @@ export class OpenWorldBuilder {
       if (this.interiorGroup !== grp) return;
       const npc = gltf.scene;
       npc.scale.setScalar(1.16);
+      let kRightHand = null, kLeftHand = null;
       npc.traverse((o) => {
+        if (o.isBone && o.name === 'RightHand') kRightHand = o;
+        if (o.isBone && o.name === 'LeftHand') kLeftHand = o;
         if (o.isMesh || o.isSkinnedMesh) {
           o.castShadow = true;
           o.receiveShadow = true;
           o.frustumCulled = false;
-          if (o.material && o.material.map) {
-            o.material.map.colorSpace = THREE.SRGBColorSpace;
+          if (o.material) {
+            o.material.envMapIntensity = 1.25;
+            if (o.material.normalScale) o.material.normalScale.set(1.35, 1.35);
+            if (o.material.map) o.material.map.colorSpace = THREE.SRGBColorSpace;
             o.material.needsUpdate = true;
           }
         }
       });
+      const kWpnUrl = bldg.style === 'pagoda' || bldg.style === 'stave'
+        ? './assets/weapons/wpn_elven_longbow.glb'
+        : (bldg.style === 'pyramid' ? './assets/weapons/wpn_flanged_mace.glb' : './assets/weapons/wpn_steel_warhammer.glb');
+      const kHand = (bldg.style === 'pagoda' || bldg.style === 'stave') ? kLeftHand : kRightHand;
+      if (kHand) {
+        this._interiorLoader.load(kWpnUrl, (wg) => {
+          if (this.interiorGroup !== grp) return;
+          const wm = wg.scene.clone(true);
+          wm.traverse((m) => {
+            if (m.isMesh && m.material) {
+              m.material.envMapIntensity = 1.4;
+              if (m.material.map) m.material.map.colorSpace = THREE.SRGBColorSpace;
+            }
+          });
+          wm.position.set(0, -0.02, 0.06);
+          wm.rotation.set(bldg.style === 'pagoda' || bldg.style === 'stave' ? 0.08 : -0.22, 0, 0);
+          kHand.add(wm);
+        }, undefined, () => {});
+      }
       keeperAnchor.add(npc);
       const mixer = new THREE.AnimationMixer(npc);
       const idleClip = (gltf.animations || []).find((c) => c.name === 'Idle') || (gltf.animations || [])[0];
@@ -3080,6 +3144,157 @@ export class OpenWorldBuilder {
     }
   }
 
+
+  // v19.0 Volumetric God Rays pouring between Castle Towers & Valley Peaks
+  _buildVolumetricGodRays(realmId, landmarks) {
+    this.godRays = [];
+    const rayCol = realmId === 'nordic' ? 0xcce8ff : realmId === 'chinese' ? 0xffe6b0 : 0xffd28a;
+    const rayMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uColor: { value: new THREE.Color(rayCol) },
+        uTime: { value: 0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          float edgeX = sin(vUv.x * 3.14159265);
+          float fadeY = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+          float shimmer = 0.80 + 0.20 * sin(uTime * 0.9 + vUv.x * 6.0);
+          float alpha = pow(edgeX, 1.8) * fadeY * 0.14 * shimmer;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+    });
+    const rayGeo = new THREE.PlaneGeometry(36, 155);
+    const spots = [
+      [0, -310], [-28, -295], [26, -320], // Citadel castle towers
+      [175, 185], [205, 205],             // Highland village
+      [-110, -80], [95, -140], [-45, 70], // Valley & lake sunbeams
+    ];
+    for (let i = 0; i < spots.length; i++) {
+      const [rx, rz] = spots[i];
+      const ry = Math.max(WATER_LEVEL + 6, getTerrainHeight(rx, rz));
+      const grp = new THREE.Group();
+      grp.position.set(rx, ry + 58, rz);
+      grp.rotation.z = -0.34;
+      grp.rotation.x = 0.16;
+      const m1 = new THREE.Mesh(rayGeo, rayMat);
+      const m2 = new THREE.Mesh(rayGeo, rayMat);
+      m2.rotation.y = Math.PI * 0.5;
+      grp.add(m1, m2);
+      this.realmGroup.add(grp);
+      this.godRays.push({ grp, mat: rayMat, baseRotY: i * 0.7 });
+    }
+  }
+
+  // v19.0 Drifting Low-Altitude Valley Height Fog Blankets
+  _buildValleyHeightFog(realmId, def) {
+    const fogTint = new THREE.Color(def.fogColor || 0xc2def4).lerp(new THREE.Color(0xffdfc0), 0.28);
+    const mistMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { uColor: { value: fogTint } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          float a = smoothstep(1.0, 0.15, r) * 0.16;
+          gl_FragColor = vec4(uColor, a);
+        }
+      `,
+    });
+    const mistGeo = new THREE.PlaneGeometry(340, 340);
+    mistGeo.rotateX(-Math.PI / 2);
+    const basins = [
+      [0, -110, WATER_LEVEL + 4.5],
+      [-140, -210, WATER_LEVEL + 6.5],
+      [130, -190, WATER_LEVEL + 6.0],
+      [40, 90, WATER_LEVEL + 4.2],
+      [-120, 120, WATER_LEVEL + 5.5],
+    ];
+    for (const [bx, bz, by] of basins) {
+      const m = new THREE.Mesh(mistGeo, mistMat);
+      m.position.set(bx, by, bz);
+      this.realmGroup.add(m);
+    }
+  }
+
+
+  // v19.1 Tactful Medieval Moonskai Labs Coats of Arms & Aged Parchment Wall Posters
+  _buildMoonskaiHeraldry(realmId, def) {
+    const crestMap = this._loadTex('./assets/textures/crest_moonskai_labs.jpg', 1, 1, true);
+    const crestNrm = this._loadTex('./assets/textures/crest_moonskai_labs_nrm.jpg', 1, 1, false);
+    const crestMat = new THREE.MeshStandardMaterial({
+      map: crestMap,
+      normalMap: crestNrm,
+      normalScale: new THREE.Vector2(1.4, 1.4),
+      roughness: 0.48,
+      metalness: 0.36,
+      emissive: new THREE.Color(0x3a2410),
+      emissiveMap: crestMap,
+      emissiveIntensity: 0.24,
+    });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x262422, roughness: 0.42, metalness: 0.88 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a43e, roughness: 0.26, metalness: 0.90 });
+
+    const mountCrest = (x, y, z, w, h, rotY, onPost = false) => {
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      grp.rotation.y = rotY;
+      // Forged iron shield frame + brass corner rivets
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, h + 0.26, 0.14), ironMat);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), crestMat);
+      face.position.z = 0.085;
+      grp.add(frame, face);
+      for (const [rx, ry] of [[-w*0.48, h*0.48], [w*0.48, h*0.48], [-w*0.48, -h*0.48], [w*0.48, -h*0.48]]) {
+        const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), brassMat);
+        rivet.position.set(rx, ry, 0.09);
+        grp.add(rivet);
+      }
+      if (onPost) {
+        const postH = 6.2;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, postH, 8), ironMat);
+        post.position.set(0, -postH * 0.5, -0.10);
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.14, 0.14), ironMat);
+        cross.position.set(0, h * 0.5 + 0.18, -0.04);
+        grp.add(post, cross);
+      }
+      this.realmGroup.add(grp);
+    };
+
+    // 1. Highland Citadel Castle Royal Coat of Arms flanking the castle approach & gatehouse
+    const cY = Math.max(WATER_LEVEL + 2, getTerrainHeight(0, -280));
+    mountCrest(-12, cY + 5.8, -280, 3.2, 4.2, 0.18, true);
+    mountCrest( 12, cY + 5.8, -280, 3.2, 4.2, -0.18, true);
+
+    // 2. Emberhearth Village Courtyard — Aged Parchment Wall Poster & Heraldic Standard
+    const vY = Math.max(WATER_LEVEL + 2, getTerrainHeight(185, 195));
+    mountCrest(174, vY + 4.4, 186, 2.4, 3.2, 0.45, true);
+    mountCrest(198, vY + 4.4, 202, 2.4, 3.2, -0.65, true);
+  }
+
   _buildRelicsAndSkyRings() {
     const relicSpots = [
       [155, 170, 0, 80], [215, 220, 0, 80], [110, 120, 0, 100],
@@ -3176,7 +3391,7 @@ export class OpenWorldBuilder {
         // v11.6: Real photorealistic carved-stone arched doors & candlelit leaded-glass windows on fortress walls & towers!
         if (!this._archWinMat) {
           const wTex = this._loadTex('./assets/textures/arch_medieval_window.jpg', 1, 1, true);
-          this._archWinMat = new THREE.MeshStandardMaterial({ map: wTex, emissiveMap: wTex, emissive: new THREE.Color(0xffb454), emissiveIntensity: 0.42, roughness: 0.65 });
+          this._archWinMat = new THREE.MeshStandardMaterial({ map: wTex, emissiveMap: wTex, emissive: new THREE.Color(0xffa834), emissiveIntensity: 1.35, roughness: 0.50 });
           const dTex = this._loadTex('./assets/textures/arch_medieval_door.jpg', 1, 1, true);
           this._archDoorMat = new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.82, metalness: 0.12 });
         }
@@ -3669,6 +3884,10 @@ export class OpenWorldBuilder {
       if (wm.material?.uniforms?.uTime) wm.material.uniforms.uTime.value = time;
     }
     for (const wu of this.waterfallUniforms) wu.uTime.value = time;
+    if (this._grassWindUniform) this._grassWindUniform.value = time;
+    if (this.godRays && this.godRays.length) {
+      this.godRays[0].mat.uniforms.uTime.value = time;
+    }
     for (const c of this.clouds) {
       c.grp.position.x += c.speed * dt;
       if (c.grp.position.x > 2250) c.grp.position.x = -2250;
