@@ -610,7 +610,7 @@ export class OpenWorldBuilder {
     for (const cm of this.cloudMats) cm.color.copy(cloudTint);
 
     // Build theme-pure Terrain, Settlements, Forests, Boulders, Relics & Realm Border Gates
-    this._buildTerrain(def.terrainColors);
+    this._buildTerrain(def.terrainColors, realm.id);
     this._buildThemePureArchitecture(realm.id, def, mySeq);
     this._buildDestructibleCastleWalls(realm.id, def);
     this._buildRealmBorderPortals(def.portals);
@@ -624,7 +624,7 @@ export class OpenWorldBuilder {
     return def;
   }
 
-  _buildTerrain(pal) {
+  _buildTerrain(pal, realmId = 'european') {
     const segs = 240;
     const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
@@ -682,24 +682,33 @@ export class OpenWorldBuilder {
     const cliffRock2 = this._loadTex('./assets/textures/tex_mossy_cliff_albedo.jpg', 1, 1, true);
     const snowTex  = this._loadTex('./assets/textures/tex_frost_glacier_albedo.jpg', 1, 1, true);
     const grassTex = this._loadTex('./assets/textures/tex_meadow_grass_albedo.jpg', 1, 1, true);
-    for (const tx of [cliffTex, cliffRock2, snowTex, grassTex]) {
+    // v19.4: Hybrid pixel-first photographic woodland & snowy forest floor PBR textures
+    const realSnowTex = this._loadTex('./assets/textures/tex_real_snow_woodland_albedo.jpg', 1, 1, true);
+    const realWoodTex = this._loadTex('./assets/textures/tex_real_forest_floor_albedo.jpg', 1, 1, true);
+    const terrainNormal = realmId === 'nordic'
+      ? this._loadTex('./assets/textures/tex_real_snow_woodland_normal.jpg', 82, 82, false)
+      : this._loadTex('./assets/textures/tex_real_forest_floor_normal.jpg', 88, 88, false);
+    for (const tx of [cliffTex, cliffRock2, snowTex, grassTex, realSnowTex, realWoodTex]) {
       tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
       tx.anisotropy = 8;
     }
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      normalMap: this.matGrassNormal,
-      normalScale: new THREE.Vector2(1.22, 1.22),
+      normalMap: terrainNormal,
+      normalScale: new THREE.Vector2(1.32, 1.32),
       roughness: 0.90,
       metalness: 0.02,
     });
     mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uGrassTex = { value: grassTex };
-      shader.uniforms.uCliffTex = { value: cliffTex };
-      shader.uniforms.uRock2Tex = { value: cliffRock2 };
-      shader.uniforms.uSnowTex  = { value: snowTex };
-      shader.uniforms.uWaterY   = { value: WATER_LEVEL };
+      shader.uniforms.uGrassTex    = { value: grassTex };
+      shader.uniforms.uCliffTex    = { value: cliffTex };
+      shader.uniforms.uRock2Tex    = { value: cliffRock2 };
+      shader.uniforms.uSnowTex     = { value: snowTex };
+      shader.uniforms.uRealSnowTex = { value: realSnowTex };
+      shader.uniforms.uRealWoodTex = { value: realWoodTex };
+      shader.uniforms.uIsNordic    = { value: realmId === 'nordic' ? 1.0 : 0.0 };
+      shader.uniforms.uWaterY      = { value: WATER_LEVEL };
 
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
@@ -715,6 +724,9 @@ export class OpenWorldBuilder {
           uniform sampler2D uCliffTex;
           uniform sampler2D uRock2Tex;
           uniform sampler2D uSnowTex;
+          uniform sampler2D uRealSnowTex;
+          uniform sampler2D uRealWoodTex;
+          uniform float uIsNordic;
           uniform float uWaterY;
           varying vec3 vTriWorldPos;
           varying vec3 vTriWorldNorm;
@@ -736,15 +748,31 @@ export class OpenWorldBuilder {
           float cliffMask = smoothstep(0.88 + ridgeNoise, 0.44 + ridgeNoise, flatness);
           float highRockMask = smoothstep(22.0, 66.0, vTriWorldPos.y + ridgeNoise * 48.0) * smoothstep(0.96, 0.58, flatness);
           float rockWeight = clamp(max(cliffMask, highRockMask * 0.88), 0.0, 1.0);
-          float snowWeight = smoothstep(64.0 + ridgeNoise * 42.0, 98.0 + ridgeNoise * 42.0, vTriWorldPos.y) * smoothstep(0.54, 0.86, flatness);
+          float snowLineBase = mix(48.0, 6.0, uIsNordic);
+          float snowWeight = smoothstep(snowLineBase + ridgeNoise * 34.0, snowLineBase + 34.0 + ridgeNoise * 34.0, vTriWorldPos.y) * smoothstep(0.50, 0.84, flatness);
           float shoreWeight = 1.0 - smoothstep(uWaterY + 0.3, uWaterY + 3.6, vTriWorldPos.y);
 
-          // Rich filmic dual-octave Scottish highland grass (deep natural earthy greens + golden heather patches)
+          // Rich filmic dual-octave highland grass blended with real photographic woodland forest floor (oak leaves, pine needles, moss)
           vec3 grassFine  = texture2D(uGrassTex, vTriWorldPos.xz * 0.14).rgb;
           vec3 grassBroad = texture2D(uGrassTex, vTriWorldPos.xz * 0.036 + vec2(0.41, 0.23)).rgb;
           float heather = 0.5 + 0.5 * sin(vTriWorldPos.x * 0.012 + cos(vTriWorldPos.z * 0.014) * 1.4);
           vec3 highlandTint = mix(vec3(0.76, 0.82, 0.68), vec3(0.90, 0.84, 0.64), heather * 0.45);
-          vec3 grassCol = mix(grassFine, grassBroad, 0.38) * highlandTint * 0.84;
+          vec3 meadowCol = mix(grassFine, grassBroad, 0.38) * highlandTint * 0.84;
+
+          vec3 woodFine  = texture2D(uRealWoodTex, vTriWorldPos.xz * 0.12).rgb;
+          vec3 woodBroad = texture2D(uRealWoodTex, vTriWorldPos.xz * 0.032 + vec2(0.37, 0.61)).rgb;
+          vec3 woodFloorCol = mix(woodFine, woodBroad, 0.36) * vec3(0.94, 0.92, 0.88);
+
+          vec3 realSnowFine  = texture2D(uRealSnowTex, vTriWorldPos.xz * 0.11).rgb;
+          vec3 realSnowBroad = texture2D(uRealSnowTex, vTriWorldPos.xz * 0.029 + vec2(0.53, 0.19)).rgb;
+          vec3 realSnowFloorCol = mix(realSnowFine, realSnowBroad, 0.38) * vec3(0.88, 0.91, 0.96);
+
+          // Non-snowy woodland zones blend photographic leaf/pine-needle floor organically on wooded mid-slopes
+          float woodPatch = smoothstep(0.28, 0.78, 0.5 + 0.5 * sin(vTriWorldPos.x * 0.016 - vTriWorldPos.z * 0.013 + cos(vTriWorldPos.z * 0.029) * 1.4));
+          float woodElev = smoothstep(uWaterY + 5.0, uWaterY + 18.0, vTriWorldPos.y) * (1.0 - smoothstep(44.0, 62.0, vTriWorldPos.y));
+          vec3 nonSnowGround = mix(meadowCol, woodFloorCol, clamp(woodPatch * woodElev * 0.78, 0.0, 0.78));
+          // Nordic lowlands use real photographic snowy woodland floor directly
+          vec3 grassCol = mix(nonSnowGround, realSnowFloorCol, uIsNordic * 0.92);
 
           // Dramatic dark stratified granite & basalt cliff rock
           vec3 cliffA   = triSample(uCliffTex, vTriWorldPos, wn, 0.045);
@@ -752,8 +780,10 @@ export class OpenWorldBuilder {
           float strata  = 0.72 + 0.28 * sin(vTriWorldPos.y * 0.38 + sin(vTriWorldPos.x * 0.035) * 2.4);
           vec3 cliffCol = mix(cliffA, cliffB, 0.30) * vec3(0.64, 0.66, 0.70) * strata;
 
-          // Subtle cool alpine snow (never blown out pure white)
-          vec3 snowCol  = triSample(uSnowTex, vTriWorldPos, wn, 0.032) * vec3(0.84, 0.88, 0.94);
+          // Mountain snowline blends photographic snowy woodland floor into high alpine glacier peaks
+          vec3 alpineGlacier = triSample(uSnowTex, vTriWorldPos, wn, 0.032) * vec3(0.84, 0.88, 0.94);
+          float highPeakMix = smoothstep(66.0, 108.0, vTriWorldPos.y);
+          vec3 snowCol = mix(realSnowFloorCol, alpineGlacier, highPeakMix * 0.65);
 
           // Wet river pebbles & dark coastal sand
           float grain = 0.86 + 0.22 * sin(vTriWorldPos.x * 2.1) * cos(vTriWorldPos.z * 2.1);
@@ -3088,6 +3118,8 @@ export class OpenWorldBuilder {
     const shadowGeo = new THREE.PlaneGeometry(1, 1);
     shadowGeo.rotateX(-Math.PI / 2);
     const primaryTreeMat = this._makeFoliageMat(treeTexPath);
+    const realSnowSpruceMat = this._makeFoliageMat('./assets/fantasy/tree_real_snow_spruce.png');
+    const realWoodPineMat   = this._makeFoliageMat('./assets/fantasy/tree_real_woodland_pine.png');
     const oakMat = this._makeFoliageMat('./assets/fantasy/tree_oak_real.png');
     const autumnGoldMat = oakMat.clone(); autumnGoldMat.color.setHex(0xe8a448);
     const autumnRustMat = oakMat.clone(); autumnRustMat.color.setHex(0xd46f38);
@@ -3147,18 +3179,35 @@ export class OpenWorldBuilder {
       let mat = primaryTreeMat;
       let aspect = 0.88;
       let h = 12 + rand() * 13;
-      if (realmId === 'european') {
-        if (y < WATER_LEVEL + 18 && rPick < 0.14) {
+      if (realmId === 'nordic') {
+        // v19.4: Hybrid photorealistic sunlit snowy northern spruce across Nordic Frostspire
+        if (rPick < 0.68) {
+          mat = realSnowSpruceMat; aspect = 0.90; h = 13 + rand() * 14;
+        }
+      } else if (y > 46) {
+        // v19.4: High mountain snowline across all non-snowy realms transitions to snow-dusted spruce!
+        mat = realSnowSpruceMat; aspect = 0.88; h = 11 + rand() * 12;
+      } else if (realmId === 'european') {
+        if (y >= WATER_LEVEL + 22 && rPick < 0.56) {
+          // Non-snowy northern white pine & spruce on mid-mountain woodland slopes
+          mat = realWoodPineMat; aspect = 0.92; h = 14 + rand() * 13;
+        } else if (y < WATER_LEVEL + 18 && rPick < 0.14) {
           mat = autumnGoldMat; aspect = 1.12; h = 13 + rand() * 10;
         } else if (y < WATER_LEVEL + 18 && rPick < 0.24) {
           mat = autumnRustMat; aspect = 1.08; h = 12 + rand() * 9;
-        } else if (y < WATER_LEVEL + 20 && rPick < 0.48) {
+        } else if (y < WATER_LEVEL + 20 && rPick < 0.46) {
           mat = oakMat; aspect = 1.08; h = 14 + rand() * 11;
-        } else if (y < WATER_LEVEL + 26 && rPick < 0.70) {
+        } else if (y < WATER_LEVEL + 26 && rPick < 0.68) {
           mat = birchMat; aspect = 0.78; h = 13 + rand() * 10;
+        } else if (rPick >= 0.68) {
+          mat = realWoodPineMat; aspect = 0.92; h = 13 + rand() * 12;
         }
-      } else if (realmId === 'chinese' && rPick < 0.28) {
-        mat = willowMat; aspect = 1.02; h = 11 + rand() * 9;
+      } else if (realmId === 'chinese') {
+        if (y >= WATER_LEVEL + 26 && rPick < 0.42) {
+          mat = realWoodPineMat; aspect = 0.90; h = 13 + rand() * 11;
+        } else if (rPick < 0.28) {
+          mat = willowMat; aspect = 1.02; h = 11 + rand() * 9;
+        }
       }
       addCrossTree(x, y, z, h * aspect, h, mat);
       placed++;
