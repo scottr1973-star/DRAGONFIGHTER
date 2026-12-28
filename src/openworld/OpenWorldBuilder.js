@@ -312,6 +312,7 @@ export class OpenWorldBuilder {
     this.currentRealmId = 'european';
     this.realmDef = REALM_WORLD_DEFS.european;
     this.colliders = [];
+    this.climbableRoots = [];
     this.marketZones = [];
     this.portals = [];
     this.destructibles = [];
@@ -732,7 +733,7 @@ export class OpenWorldBuilder {
           varying vec3 vTriWorldNorm;
 
           vec3 triSample(sampler2D tex, vec3 p, vec3 n, float scale) {
-            vec3 w = pow(abs(n), vec3(4.0));
+            vec3 w = pow(max(abs(n), vec3(0.0001)), vec3(4.0));
             w /= max(w.x + w.y + w.z, 0.0001);
             vec3 cx = texture2D(tex, p.zy * scale).rgb;
             vec3 cy = texture2D(tex, p.xz * scale).rgb;
@@ -3120,6 +3121,8 @@ export class OpenWorldBuilder {
     const primaryTreeMat = this._makeFoliageMat(treeTexPath);
     const realSnowSpruceMat = this._makeFoliageMat('./assets/fantasy/tree_real_snow_spruce.png');
     const realWoodPineMat   = this._makeFoliageMat('./assets/fantasy/tree_real_woodland_pine.png');
+    const forestShrubMat    = this._makeFoliageMat('./assets/fantasy/foliage_real_forest_shrub.png');
+    const snowShrubMat      = this._makeFoliageMat('./assets/fantasy/foliage_real_snow_shrub.png');
     const oakMat = this._makeFoliageMat('./assets/fantasy/tree_oak_real.png');
     const autumnGoldMat = oakMat.clone(); autumnGoldMat.color.setHex(0xe8a448);
     const autumnRustMat = oakMat.clone(); autumnRustMat.color.setHex(0xd46f38);
@@ -3134,8 +3137,8 @@ export class OpenWorldBuilder {
       return (seed - 1) / 2147483646;
     };
 
-    const addCrossTree = (x, y, z, w, h, mat, ySink = 1.75) => {
-      // v16.0: Sample minimum terrain height across tree base footprint so ZERO trees float on hillsides!
+    const addCrossTree = (x, y, z, w, h, mat, ySink = 1.75, withUnderstory = false, snowyUnderstory = false) => {
+      // v19.5: 4-card crossed star canopy (45 deg) + subtle organic trunk lean + photographic forest floor understory!
       const rFoot = Math.min(2.8, w * 0.22);
       const minY = Math.min(
         y,
@@ -3143,54 +3146,57 @@ export class OpenWorldBuilder {
         getTerrainHeight(x, z + rFoot), getTerrainHeight(x, z - rFoot)
       );
       const grp = new THREE.Group();
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 4; k++) {
         const m = new THREE.Mesh(planeGeo, mat);
         m.scale.set(w, h, 1);
-        m.rotation.y = (k * Math.PI) / 3;
+        m.rotation.y = (k * Math.PI) / 4;
         m.position.y = h * 0.46;
         grp.add(m);
       }
+      // Deeper shaded woodland canopy footprint shadow
       const sh = new THREE.Mesh(shadowGeo, this.matTreeShadow);
-      sh.scale.set(w * 0.78, 1, w * 0.78);
+      sh.scale.set(w * 0.96, 1, w * 0.96);
       sh.position.y = ySink + 0.08;
       grp.add(sh);
+      // Nestle photographic bracken ferns / snow-dusted juniper understory right around the base
+      if (withUnderstory) {
+        const uMat = snowyUnderstory ? snowShrubMat : forestShrubMat;
+        const uCount = 1 + (rand() < 0.55 ? 1 : 0);
+        for (let u = 0; u < uCount; u++) {
+          const uAng = rand() * Math.PI * 2;
+          const uRad = w * (0.18 + rand() * 0.24);
+          const uw = 3.2 + rand() * 2.8;
+          const uh = 2.1 + rand() * 1.9;
+          for (let p = 0; p < 2; p++) {
+            const um = new THREE.Mesh(planeGeo, uMat);
+            um.scale.set(uw, uh, 1);
+            um.rotation.y = uAng + p * (Math.PI * 0.5);
+            um.position.set(Math.cos(uAng) * uRad, ySink + uh * 0.34, Math.sin(uAng) * uRad);
+            grp.add(um);
+          }
+        }
+      }
       grp.position.set(x, minY - ySink, z);
       grp.rotation.y = rand() * Math.PI;
+      grp.rotation.x = (rand() - 0.5) * 0.055;
+      grp.rotation.z = (rand() - 0.5) * 0.055;
       this.realmGroup.add(grp);
     };
 
-    // 1. Lush dense multi-species upland & meadow forests (Highland Oak, Autumn Amber/Copper, Silver Birch, Alpine Pine)
-    for (let tries = 0; tries < 2900 && placed < 720; tries++) {
-      const x = (rand() - 0.5) * 1420;
-      const z = (rand() - 0.5) * 1420;
-      const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL + 3.4 || y > 86) continue;
-      const sxSlope = Math.abs(getTerrainHeight(x + 3.5, z) - getTerrainHeight(x - 3.5, z)) / 7.0;
-      const szSlope = Math.abs(getTerrainHeight(x, z + 3.5) - getTerrainHeight(x, z - 3.5)) / 7.0;
-      if (Math.max(sxSlope, szSlope) > 0.38) continue;
-
-      let tooClose = false;
-      for (const lm of landmarks) {
-        if (Math.hypot(x - lm.x, z - lm.z) < 62) { tooClose = true; break; }
-      }
-      if (tooClose) continue;
-
-      const rPick = rand();
+    const pickTreeStyle = (y, rPick) => {
       let mat = primaryTreeMat;
       let aspect = 0.88;
-      let h = 12 + rand() * 13;
+      let h = 12 + rand() * 14;
+      let isSnow = (realmId === 'nordic' || y > 46);
       if (realmId === 'nordic') {
-        // v19.4: Hybrid photorealistic sunlit snowy northern spruce across Nordic Frostspire
-        if (rPick < 0.68) {
-          mat = realSnowSpruceMat; aspect = 0.90; h = 13 + rand() * 14;
+        if (rPick < 0.72) {
+          mat = realSnowSpruceMat; aspect = 0.90; h = 13 + rand() * 15;
         }
       } else if (y > 46) {
-        // v19.4: High mountain snowline across all non-snowy realms transitions to snow-dusted spruce!
-        mat = realSnowSpruceMat; aspect = 0.88; h = 11 + rand() * 12;
+        mat = realSnowSpruceMat; aspect = 0.88; h = 11 + rand() * 13;
       } else if (realmId === 'european') {
         if (y >= WATER_LEVEL + 22 && rPick < 0.56) {
-          // Non-snowy northern white pine & spruce on mid-mountain woodland slopes
-          mat = realWoodPineMat; aspect = 0.92; h = 14 + rand() * 13;
+          mat = realWoodPineMat; aspect = 0.92; h = 14 + rand() * 14;
         } else if (y < WATER_LEVEL + 18 && rPick < 0.14) {
           mat = autumnGoldMat; aspect = 1.12; h = 13 + rand() * 10;
         } else if (y < WATER_LEVEL + 18 && rPick < 0.24) {
@@ -3200,16 +3206,64 @@ export class OpenWorldBuilder {
         } else if (y < WATER_LEVEL + 26 && rPick < 0.68) {
           mat = birchMat; aspect = 0.78; h = 13 + rand() * 10;
         } else if (rPick >= 0.68) {
-          mat = realWoodPineMat; aspect = 0.92; h = 13 + rand() * 12;
+          mat = realWoodPineMat; aspect = 0.92; h = 13 + rand() * 13;
         }
       } else if (realmId === 'chinese') {
-        if (y >= WATER_LEVEL + 26 && rPick < 0.42) {
-          mat = realWoodPineMat; aspect = 0.90; h = 13 + rand() * 11;
+        if (y >= WATER_LEVEL + 26 && rPick < 0.44) {
+          mat = realWoodPineMat; aspect = 0.90; h = 13 + rand() * 12;
         } else if (rPick < 0.28) {
           mat = willowMat; aspect = 1.02; h = 11 + rand() * 9;
         }
       }
-      addCrossTree(x, y, z, h * aspect, h, mat);
+      return { mat, aspect, h, isSnow };
+    };
+
+    const isValidTreeSpot = (x, z) => {
+      const y = getTerrainHeight(x, z);
+      if (y < WATER_LEVEL + 3.4 || y > 86) return null;
+      const sxSlope = Math.abs(getTerrainHeight(x + 3.5, z) - getTerrainHeight(x - 3.5, z)) / 7.0;
+      const szSlope = Math.abs(getTerrainHeight(x, z + 3.5) - getTerrainHeight(x, z - 3.5)) / 7.0;
+      if (Math.max(sxSlope, szSlope) > 0.38) return null;
+      for (const lm of landmarks) {
+        if (Math.hypot(x - lm.x, z - lm.z) < 62) return null;
+      }
+      return y;
+    };
+
+    // 1A. v19.5 Dense Clustered Natural Forest Groves (48 overlapping multi-layer woodland stands with shaded floors & ferns/junipers!)
+    let grovesBuilt = 0;
+    for (let gTries = 0; gTries < 480 && grovesBuilt < 48 && placed < 640; gTries++) {
+      const gx = (rand() - 0.5) * 1320;
+      const gz = (rand() - 0.5) * 1320;
+      const gy = isValidTreeSpot(gx, gz);
+      if (gy === null) continue;
+      grovesBuilt++;
+      const groveRadius = 24 + rand() * 28;
+      const treesInGrove = 10 + Math.floor(rand() * 8);
+      for (let t = 0; t < treesInGrove && placed < 640; t++) {
+        const ang = rand() * Math.PI * 2;
+        const rad = Math.sqrt(rand()) * groveRadius;
+        const tx = gx + Math.cos(ang) * rad;
+        const tz = gz + Math.sin(ang) * rad;
+        const ty = isValidTreeSpot(tx, tz);
+        if (ty === null) continue;
+        const { mat, aspect, h, isSnow } = pickTreeStyle(ty, rand());
+        // Taller canopy elders near grove center, younger saplings around outer edge
+        const edgeScale = 0.78 + 0.34 * (1.0 - rad / groveRadius);
+        const fh = h * edgeScale;
+        addCrossTree(tx, ty, tz, fh * aspect, fh, mat, 1.75, t % 2 === 0, isSnow);
+        placed++;
+      }
+    }
+
+    // 1B. Natural Woodland Fringe & Hillside Trees (connects groves organically across valleys and ridges)
+    for (let tries = 0; tries < 1600 && placed < 880; tries++) {
+      const x = (rand() - 0.5) * 1420;
+      const z = (rand() - 0.5) * 1420;
+      const y = isValidTreeSpot(x, z);
+      if (y === null) continue;
+      const { mat, aspect, h, isSnow } = pickTreeStyle(y, rand());
+      addCrossTree(x, y, z, h * aspect, h, mat, 1.75, rand() < 0.45, isSnow);
       placed++;
     }
 
@@ -3509,6 +3563,9 @@ export class OpenWorldBuilder {
     for (const d of this.destructibles) {
       if (d.destroyed && d.kind !== 'painted_structure') continue;
       const topY = d.roofY || (d.pos.y + 8.0);
+      // v19.5: Allow dragon/rider to land and crawl smoothly on top of castle walls, keeps, pyramids & pagodas!
+      if (pos.y >= topY - 3.2) continue;
+      if (allowClimb && pos.y > terrY + 2.4) continue;
       if (checkHeight && pos.y > topY + radius * 0.6) continue;
       const dx = pos.x - d.pos.x;
       const dz = pos.z - d.pos.z;

@@ -1278,13 +1278,16 @@ export class CombatSystem {
             en.attackCd = 1.35 + Math.random() * 0.45;
             const lnx = dx / Math.max(0.01, dist);
             const lnz = dz / Math.max(0.01, dist);
-            en.pos.x += lnx * 1.15;
-            en.pos.z += lnz * 1.15;
+            // v19.6: Clamp strike lunge so enemy warrior never steps inside the 1st-person camera lens!
+            const lungeStep = Math.max(0, Math.min(1.0, dist - 2.45));
+            en.pos.x += lnx * lungeStep;
+            en.pos.z += lnz * lungeStep;
             if (dist < 4.4) {
               this.playerHp = Math.max(0, this.playerHp - 12);
-              this.camShake = 0.38;
+              this.camShake = 0.32;
               this.audio.play('hit', 0.68, 0.78);
-              this.spawnBloodSpray(playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)), null, 16, false);
+              // Spawn hit blood slightly toward enemy (never right inside the camera near-plane!)
+              this.spawnBloodSpray(playerPos.clone().add(new THREE.Vector3(-lnx * 0.9, 1.15, -lnz * 0.9)), null, 12, false);
               this.cb.onPlayerDamaged?.(this.playerHp, this.playerMaxHp);
               if (this.playerHp <= 0) {
                 this.playerHp = this.playerMaxHp;
@@ -1332,6 +1335,14 @@ export class CombatSystem {
             en.moveVz = (mvz / mLen) * spd;
             en.pos.x += en.moveVx * dt;
             en.pos.z += en.moveVz * dt;
+            // v19.6: Hard 2.35m player-body separation so no enemy mesh can ever clip into the camera!
+            const postDx = en.pos.x - playerPos.x;
+            const postDz = en.pos.z - playerPos.z;
+            const postD = Math.hypot(postDx, postDz);
+            if (postD < 2.35 && postD > 0.001) {
+              en.pos.x = playerPos.x + (postDx / postD) * 2.35;
+              en.pos.z = playerPos.z + (postDz / postD) * 2.35;
+            }
             en.stridePhase += dt * (en.isIndoor ? 7.8 : 9.5);
           } else {
             en.moveVx = 0; en.moveVz = 0;
