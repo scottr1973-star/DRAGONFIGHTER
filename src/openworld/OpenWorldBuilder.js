@@ -71,12 +71,27 @@ export function getTerrainHeight(x, z) {
     }
   }
 
-  // Central Sparkling Lake & Winding River Valley
-  const lakeDist = Math.hypot(x - 10, z - 80);
-  if (lakeDist < 185) {
-    const t = 1 - lakeDist / 185;
-    const smooth = t * t * (3 - 2 * t);
-    h = h * (1 - smooth) + (-3.5) * smooth;
+  // v19.3 Smooth Organically Rounded Highland Pond & Gentle Shoreline Embankment
+  const pdx = x - 10;
+  const pdz = z - 80;
+  const pondAng = Math.atan2(pdz, pdx);
+  // Gentle rounded organic pond radius (no sharp corners or noisy jagged indentations)
+  const pondRad = 158 * (1.0 + 0.07 * Math.sin(pondAng * 2.0 + 0.5) + 0.04 * Math.cos(pondAng * 3.0 - 0.35));
+  const lakeDist = Math.hypot(pdx, pdz);
+  const bankOuter = pondRad + 48;
+  if (lakeDist < bankOuter) {
+    // First gently flatten/round the surrounding shoreline rim so terrain bumps don't create jagged polygon edges
+    const rimT = Math.max(0, Math.min(1, 1 - lakeDist / bankOuter));
+    const rimSmooth = rimT * rimT * (3 - 2 * rimT);
+    const roundedBankH = WATER_LEVEL + 3.4;
+    h = h * (1 - rimSmooth * 0.72) + roundedBankH * (rimSmooth * 0.72);
+    // Smooth rounded bowl depression for the pond itself
+    if (lakeDist < pondRad) {
+      const bt = 1 - lakeDist / pondRad;
+      const bowl = bt * bt * (3 - 2 * bt);
+      const pondFloorH = -3.8;
+      h = h * (1 - bowl) + pondFloorH * bowl;
+    }
   }
   const riverCenterX = -40 + Math.sin(z * 0.012) * 75;
   if (z > 120 && z < 750) {
@@ -316,6 +331,7 @@ export class OpenWorldBuilder {
     this.flickerLights = [];
     this.banners = [];
     this.godRays = [];
+    this.climbableRoots = [];
     this._grassWindUniform = null;
     this.skyMesh = null;
     this.horizonMistRing = null;
@@ -911,8 +927,19 @@ export class OpenWorldBuilder {
   }
 
   _buildWater() {
-    const geo = new THREE.PlaneGeometry(4600, 4600, 120, 120);
+    // v19.3 High-resolution water mesh (220x220) with per-vertex exact water depth for soft feathered rounded pond edges!
+    const geo = new THREE.PlaneGeometry(4600, 4600, 220, 220);
     geo.rotateX(-Math.PI / 2);
+
+    const pos = geo.attributes.position;
+    const depths = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const wx = pos.getX(i);
+      const wz = pos.getZ(i);
+      const th = getTerrainHeight(wx, wz);
+      depths[i] = WATER_LEVEL - th; // > 0 underwater, <= 0 dry land
+    }
+    geo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
 
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -920,19 +947,27 @@ export class OpenWorldBuilder {
       uniforms: {
         uSkyMap:       { value: this.skyTex },
         uTime:         { value: 0 },
-        uDeepColor:    { value: new THREE.Color(0x073a54) },
-        uShallowColor: { value: new THREE.Color(0x28b2a8) },
+        uDeepColor:    { value: new THREE.Color(0x062d42) },
+        uShallowColor: { value: new THREE.Color(0x1f8e88) },
+        uBedColor:     { value: new THREE.Color(0x4a4335) },
         uSunColor:     { value: new THREE.Color(0xfff4d2) },
         uSunDir:       { value: SUN_DIR.clone() },
         uFogColor:     { value: new THREE.Color(0xc2def4) },
       },
       vertexShader: /* glsl */ `
+        attribute float aDepth;
         uniform float uTime;
         varying vec3 vWorldPos;
+        varying float vDepth;
         void main() {
           vec3 p = position;
-          float w1 = sin(p.x * 0.042 + uTime * 1.45 + p.z * 0.025) * 0.18;
-          float w2 = cos(p.z * 0.055 - uTime * 1.25 - p.x * 0.02) * 0.14;
+          vDepth = aDepth;
+          // v19.3 Calm Pond Physics: minimal ebb & flow (<= 0.025m in pond, damped to 0 at shoreline!)
+          float inPond = 1.0 - smoothstep(140.0, 220.0, length(p.xz - vec2(10.0, 80.0)));
+          float shoreDamp = smoothstep(0.0, 1.8, max(0.0, aDepth));
+          float amp = mix(0.055, 0.018, inPond) * shoreDamp;
+          float w1 = sin(p.x * 0.048 + uTime * 0.65 + p.z * 0.032) * amp;
+          float w2 = cos(p.z * 0.062 - uTime * 0.52 - p.x * 0.024) * (amp * 0.72);
           p.y += w1 + w2;
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vWorldPos = wp.xyz;
@@ -944,11 +979,14 @@ export class OpenWorldBuilder {
         uniform float uTime;
         uniform vec3 uDeepColor;
         uniform vec3 uShallowColor;
+        uniform vec3 uBedColor;
         uniform vec3 uSunColor;
         uniform vec3 uSunDir;
         uniform vec3 uFogColor;
         varying vec3 vWorldPos;
+        varying float vDepth;
         const float PI = 3.14159265359;
+
         float hash21(vec2 p) {
           p = fract(p * vec2(123.34, 456.21));
           p += dot(p, p + 45.32);
@@ -963,10 +1001,20 @@ export class OpenWorldBuilder {
             f.y
           );
         }
-        float waveH(vec2 p, float t) {
-          return noise2(p * 0.075 + vec2(t * 0.28, -t * 0.42)) * 0.52
-               + noise2(p * 0.19  + vec2(-t * 0.45, t * 0.34)) * 0.31
-               + noise2(p * 0.46  + vec2(t * 0.62, -t * 0.78)) * 0.17;
+        // Cellular caustic web pattern for realistic sunlit shallow pond refraction
+        float causticWeb(vec2 p, float t) {
+          vec2 p1 = p * 0.42 + vec2(t * 0.14, -t * 0.11);
+          vec2 p2 = p * 0.56 + vec2(-t * 0.12, t * 0.15) + 3.7;
+          float c1 = abs(noise2(p1) * 2.0 - 1.0);
+          float c2 = abs(noise2(p2) * 2.0 - 1.0);
+          float web = pow(1.0 - min(c1, c2), 4.2);
+          return web;
+        }
+        float pondRippleH(vec2 p, float t) {
+          return noise2(p * 0.085 + vec2(t * 0.12, -t * 0.16)) * 0.48
+               + noise2(p * 0.22  + vec2(-t * 0.19, t * 0.14)) * 0.30
+               + noise2(p * 0.54  + vec2(t * 0.28, -t * 0.24)) * 0.15
+               + noise2(p * 1.18  + vec2(-t * 0.36, t * 0.31)) * 0.07;
         }
         vec3 sampleSky(vec3 dir) {
           vec3 d = normalize(dir);
@@ -975,59 +1023,87 @@ export class OpenWorldBuilder {
           return texture2D(uSkyMap, vec2(u, v)).rgb;
         }
         void main() {
+          // Discard cleanly slightly past waterline so no artifacts appear on dry terrain
+          if (vDepth < -0.12) discard;
+
           vec2 wp = vWorldPos.xz;
-          float eps = 0.55;
-          float hC = waveH(wp, uTime);
-          // v16.0: Directional flowing river current + domain-warped pond ripples + textured caustics & sun highlights!
-          float lakeD = length(wp - vec2(10.0, 80.0)) / 145.0;
+          float depth = max(0.0, vDepth);
+
+          // River vs calm pond flow blending
           float riverCenterX = -40.0 + sin(wp.y * 0.012) * 75.0;
-          float inRiver = (wp.y > 105.0 && wp.y < 765.0) ? (1.0 - smoothstep(18.0, 46.0, abs(wp.x - riverCenterX))) : 0.0;
+          float inRiver = (wp.y > 115.0 && wp.y < 765.0) ? (1.0 - smoothstep(18.0, 46.0, abs(wp.x - riverCenterX))) : 0.0;
           float riverSlopeX = cos(wp.y * 0.012) * 75.0 * 0.012;
           vec2 flowDir = normalize(vec2(riverSlopeX, 1.0));
-          vec2 flowUv = wp - flowDir * (uTime * (2.6 + inRiver * 4.2));
-          vec2 warp = vec2(noise2(flowUv * 0.09 + uTime * 0.18), noise2(flowUv * 0.09 - uTime * 0.15 + 4.3));
-          vec2 wSample = wp + (warp - 0.5) * (3.2 + inRiver * 2.4);
+          // Calm slow drift in pond, brisker current only in river
+          vec2 flowUv = wp - flowDir * (uTime * (0.45 + inRiver * 2.8));
 
-          float hX = waveH(wSample + vec2(eps, 0.0), uTime * (1.0 + inRiver * 0.45));
-          float hZ = waveH(wSample + vec2(0.0, eps), uTime * (1.0 + inRiver * 0.45));
-          // Fine capillary micro-ripples so water looks richly textured instead of flat polygons
-          float microX = (noise2(flowUv * 0.62 + vec2(0.25, 0.0)) - noise2(flowUv * 0.62)) * 0.32;
-          float microZ = (noise2(flowUv * 0.62 + vec2(0.0, 0.25)) - noise2(flowUv * 0.62)) * 0.32;
-          vec3 N = normalize(vec3((hC - hX) * 3.4 + microX, 1.0, (hC - hZ) * 3.4 + microZ));
+          // Wind-gust patch modulation: realistic ponds alternate between glassy mirror patches & breeze-rippled patches
+          float windPatch = smoothstep(0.28, 0.78, noise2(wp * 0.022 + vec2(uTime * 0.04, -uTime * 0.03)));
+          float rippleAmp = mix(0.45, 1.15, windPatch) * (0.65 + 0.35 * smoothstep(0.0, 1.5, depth));
+
+          vec2 warp = vec2(noise2(flowUv * 0.08 + uTime * 0.07), noise2(flowUv * 0.08 - uTime * 0.06 + 4.3));
+          vec2 wSample = wp + (warp - 0.5) * (1.2 + inRiver * 1.8);
+
+          float eps = 0.42;
+          float hC = pondRippleH(wSample, uTime);
+          float hX = pondRippleH(wSample + vec2(eps, 0.0), uTime);
+          float hZ = pondRippleH(wSample + vec2(0.0, eps), uTime);
+
+          // Fine capillary micro-ripples
+          float microX = (noise2(flowUv * 0.85 + vec2(0.18, 0.0)) - noise2(flowUv * 0.85)) * 0.22;
+          float microZ = (noise2(flowUv * 0.85 + vec2(0.0, 0.18)) - noise2(flowUv * 0.85)) * 0.22;
+
+          vec3 N = normalize(vec3(((hC - hX) * 2.2 + microX) * rippleAmp, 1.0, ((hC - hZ) * 2.2 + microZ) * rippleAmp));
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
 
-          float riverD = (wp.y > 110.0 && wp.y < 760.0) ? (abs(wp.x - riverCenterX) / 36.0) : 2.0;
-          float shoreFactor = clamp(min(lakeD, riverD), 0.0, 1.2);
+          // Physically inspired Beer-Lambert depth absorption: translucent pebble shallows -> teal mid -> deep pond indigo
+          float absorbShallow = 1.0 - exp(-depth * 0.85);
+          float absorbDeep = 1.0 - exp(-depth * 0.38);
+          vec3 bedTinted = uBedColor * (0.85 + 0.30 * noise2(wp * 0.9 + warp * 0.8));
+          vec3 waterBody = mix(bedTinted, uShallowColor, absorbShallow);
+          waterBody = mix(waterBody, uDeepColor, absorbDeep);
 
-          // Subsurface depth shading + animated shimmering river/pond caustics
-          float caustic = pow(noise2(flowUv * 0.34 + warp * 1.4), 2.2) * (0.45 + 0.55 * smoothstep(0.3, 0.95, shoreFactor));
-          vec3 bodyCol = mix(uDeepColor, uShallowColor, smoothstep(0.28, 0.96, shoreFactor));
-          bodyCol += vec3(0.07, 0.28, 0.30) * clamp((hC - 0.42) * 1.4, -0.14, 0.36);
-          bodyCol += vec3(0.14, 0.32, 0.34) * caustic * 0.48;
+          // Sunlit underwater caustics strongest in clear shallows (0.15m - 3.2m)
+          float causticMask = smoothstep(0.05, 0.45, depth) * (1.0 - smoothstep(1.8, 4.6, depth));
+          float caust = causticWeb(flowUv + N.xz * 2.0, uTime);
+          waterBody += vec3(0.20, 0.42, 0.40) * caust * causticMask * 0.72;
 
-          // Rich Fresnel sky reflection + crisp dual-lobe specular sunlight highlights
+          // Subsurface sun scatter through gentle wave crests
+          float sss = pow(max(0.0, dot(V, -L + N * 0.5)), 3.0) * 0.18;
+          waterBody += vec3(0.05, 0.24, 0.24) * sss;
+
+          // Physically accurate Schlick Fresnel reflection (F0 = 0.02 for pure water)
+          float cosTheta = max(dot(N, V), 0.0);
+          float fresnel = 0.03 + 0.92 * pow(1.0 - cosTheta, 4.5);
+          fresnel = clamp(fresnel, 0.04, 0.82);
+
           vec3 R = reflect(-V, N);
-          R.y = abs(R.y) * 0.85 + 0.12;
-          vec3 skyRefl = sampleSky(R) * vec3(0.68, 0.78, 0.88);
-          float fresnel = clamp(0.08 + 0.48 * pow(1.0 - max(dot(N, V), 0.0), 3.2), 0.08, 0.56);
+          R.y = abs(R.y) * 0.88 + 0.08;
+          vec3 skyRefl = sampleSky(R) * vec3(0.76, 0.84, 0.92);
 
-          vec3 col = mix(bodyCol, skyRefl, fresnel);
+          vec3 col = mix(waterBody, skyRefl, fresnel);
+
+          // Dual-lobe crisp solar specular sparkle (broad sheen + tight pinpoint sun glints on calm ripples)
           vec3 H = normalize(L + V);
-          col += uSunColor * (pow(max(dot(N, H), 0.0), 48.0) * 0.45 + pow(max(dot(N, H), 0.0), 260.0) * 3.1);
+          float specBroad = pow(max(dot(N, H), 0.0), 64.0) * 0.34;
+          float specGlint = pow(max(dot(N, H), 0.0), 420.0) * 3.4;
+          col += uSunColor * (specBroad + specGlint) * smoothstep(0.0, 0.35, depth);
 
-          // Flowing river streaks + gentle lapping shoreline foam
-          float foamNoise = noise2(flowUv * 0.28 + warp * 1.2);
-          float shoreBand = smoothstep(0.80, 0.96, shoreFactor) * (1.0 - smoothstep(0.96, 1.12, shoreFactor));
-          float shoreFoam = shoreBand * smoothstep(0.34, 0.70, foamNoise);
-          float riverStreaks = inRiver * smoothstep(0.64, 0.84, noise2(flowUv * vec2(0.45, 0.14))) * 0.24;
-          float crestFoam = smoothstep(0.78, 0.92, hC) * 0.14;
-          col = mix(col, vec3(0.90, 0.96, 1.0), clamp(shoreFoam * 0.68 + riverStreaks + crestFoam, 0.0, 0.76));
+          // Delicate translucent pond shoreline meniscus (NOT thick ocean surf!) + subtle river current streaks
+          float meniscus = smoothstep(0.0, 0.08, depth) * (1.0 - smoothstep(0.08, 0.34, depth));
+          float meniscusNoise = smoothstep(0.45, 0.78, noise2(flowUv * 0.45 + warp));
+          float riverStreaks = inRiver * smoothstep(0.66, 0.86, noise2(flowUv * vec2(0.45, 0.14))) * 0.20;
+          col = mix(col, vec3(0.88, 0.94, 0.98), clamp(meniscus * meniscusNoise * 0.28 + riverStreaks, 0.0, 0.42));
 
+          // Distance atmospheric fog
           float dist = length(cameraPosition - vWorldPos);
           float fogF = 1.0 - exp(-pow(dist * 0.00022, 2.0));
-          col = mix(col, uFogColor * 0.85, clamp(fogF, 0.0, 0.85));
-          gl_FragColor = vec4(col, 0.95);
+          col = mix(col, uFogColor * 0.86, clamp(fogF, 0.0, 0.85));
+
+          // Soft alpha feathering at the rounded shoreline edge (0% -> 96% opacity over first 0.55m depth)
+          float alpha = smoothstep(0.0, 0.52, depth) * 0.96;
+          gl_FragColor = vec4(col, alpha);
         }
       `,
     });
@@ -1257,6 +1333,8 @@ export class OpenWorldBuilder {
         }
       });
       this.realmGroup.add(m);
+      this.climbableRoots = this.climbableRoots || [];
+      this.climbableRoots.push({ obj: m, x, z, r: Math.max(48, (typeof width === 'number' ? width * 1.15 : 55)) });
     }, undefined, () => {});
     if (colliderR > 0) this.colliders.push({ x, z, r: Math.max(colliderR, (typeof width === 'number' ? width * 0.36 : colliderR)), maxY: y + (typeof height === 'number' ? height * 0.92 : 28) });
   }
@@ -1431,6 +1509,8 @@ export class OpenWorldBuilder {
     grp.position.set(x, y, z);
     grp.rotation.y = rotY;
     this.realmGroup.add(grp);
+    this.climbableRoots = this.climbableRoots || [];
+    this.climbableRoots.push({ obj: grp, x, z, r: Math.max(w, d) * 1.15 + 6 });
 
     const colR = Math.max(w, d) * 0.54;
     const totalH = roofBaseY + roofH + (steeple ? 12 : 0);
@@ -2014,7 +2094,9 @@ export class OpenWorldBuilder {
     }
 
     this.realmGroup.add(grp);
-    if (colRadius > 0 && Array.isArray(this.colliders)) this.colliders.push({ x, z, r: colRadius * scale });
+    this.climbableRoots = this.climbableRoots || [];
+    this.climbableRoots.push({ obj: grp, x, z, r: Math.max(22, (colRadius || 12) * scale + 10) });
+    if (colRadius > 0 && Array.isArray(this.colliders)) this.colliders.push({ x, z, r: colRadius * scale, maxY: y + 18 * scale });
     return grp;
   }
 
@@ -3248,7 +3330,6 @@ export class OpenWorldBuilder {
     const crestNrm = this._loadTex('./assets/textures/crest_moonskai_labs_nrm.jpg', 1, 1, false);
     const crestMat = new THREE.MeshStandardMaterial({
       map: crestMap,
-      normalMap: crestNrm,
       normalScale: new THREE.Vector2(1.4, 1.4),
       roughness: 0.48,
       metalness: 0.36,
@@ -3321,8 +3402,48 @@ export class OpenWorldBuilder {
     });
   }
 
-  resolveGroundCollision(pos, radius = 0.8, checkHeight = false) {
+  // v19.2: Exact 3D Walkable Structure Surface Height (land & crawl on pyramids, castles, pagodas, stave halls & roofs!)
+  getWalkableSurfaceHeight(x, z, curY = 999, maxStepUp = 14.0) {
+    let bestY = getTerrainHeight(x, z);
+    if (!this._surfRay) {
+      this._surfRay = new THREE.Raycaster();
+      this._surfOrigin = new THREE.Vector3();
+      this._surfDown = new THREE.Vector3(0, -1, 0);
+    }
+    const roots = this.climbableRoots;
+    if (roots && roots.length > 0) {
+      const candidates = [];
+      for (let i = 0; i < roots.length; i++) {
+        const cr = roots[i];
+        const dx = x - cr.x, dz = z - cr.z;
+        if (dx * dx + dz * dz <= cr.r * cr.r) {
+          candidates.push(cr.obj);
+        }
+      }
+      if (candidates.length > 0) {
+        const startY = Math.min(280, Math.max(bestY + 90, curY + maxStepUp));
+        this._surfOrigin.set(x, startY, z);
+        this._surfRay.set(this._surfOrigin, this._surfDown);
+        this._surfRay.far = startY - bestY + 4;
+        const hits = this._surfRay.intersectObjects(candidates, true);
+        for (let i = 0; i < hits.length; i++) {
+          const hy = hits[i].point.y;
+          if (hy > bestY && hy <= curY + maxStepUp) {
+            bestY = hy;
+            break; // hits are sorted nearest-to-origin (highest Y) first
+          }
+        }
+      }
+    }
+    return bestY;
+  }
+
+  resolveGroundCollision(pos, radius = 0.8, checkHeight = false, allowClimb = false) {
+    const terrY = getTerrainHeight(pos.x, pos.z);
     for (const c of this.colliders) {
+      // Allow dragon/rider to perch and crawl freely on top of pyramids, castles, pagodas & roofs!
+      if (c.maxY !== undefined && pos.y >= c.maxY - 3.2) continue;
+      if (allowClimb && pos.y > terrY + 2.4) continue;
       if (checkHeight && c.maxY !== undefined && pos.y > c.maxY + radius * 0.5) continue;
       const dx = pos.x - c.x;
       const dz = pos.z - c.z;

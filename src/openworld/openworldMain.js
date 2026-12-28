@@ -762,7 +762,7 @@ function toggleLandOrTakeoff() {
     showToast('Mount your dragon first [F] to fly or crawl.');
     return;
   }
-  const groundY = Math.max(WATER_LEVEL + 0.8, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
+  const groundY = Math.max(WATER_LEVEL + 0.8, world.getWalkableSurfaceHeight(state.dragonPos.x, state.dragonPos.z, state.dragonPos.y, 60));
   if (state.mode === 'FLY') {
     state.dragonPos.y = groundY + 1.4;
     state.mode = 'CRAWL';
@@ -785,7 +785,7 @@ function toggleLandOrTakeoff() {
 
 function toggleDismountOrMount() {
   if (state.mode === 'FLY') {
-    const groundY = Math.max(WATER_LEVEL + 0.8, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
+    const groundY = Math.max(WATER_LEVEL + 0.8, world.getWalkableSurfaceHeight(state.dragonPos.x, state.dragonPos.z, state.dragonPos.y, 60));
     if (state.dragonPos.y - groundY < 24) {
       state.dragonPos.y = groundY + 1.3;
       state.mode = 'CRAWL';
@@ -1511,8 +1511,8 @@ function animate(now) {
 
       state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
       state.dragonPos.z = THREE.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
-      world.resolveGroundCollision(state.dragonPos, 3.2, true);
-      const groundY = Math.max(WATER_LEVEL + 1.0, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
+      world.resolveGroundCollision(state.dragonPos, 3.2, true, true);
+      const groundY = Math.max(WATER_LEVEL + 1.0, world.getWalkableSurfaceHeight(state.dragonPos.x, state.dragonPos.z, state.dragonPos.y, 12));
       if (state.dragonPos.y < groundY + 1.6) {
         state.dragonPos.y = groundY + 1.4;
         if (climb < 0) {
@@ -1547,17 +1547,23 @@ function animate(now) {
       state.dragonPos.z += -Math.cos(state.dragonYaw) * moveF * spd * dt;
       state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
       state.dragonPos.z = THREE.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
-      world.resolveGroundCollision(state.dragonPos, 2.2);
+      const surfY = Math.max(WATER_LEVEL + 0.6, world.getWalkableSurfaceHeight(state.dragonPos.x, state.dragonPos.z, state.dragonPos.y, 5.5));
+      state.dragonPos.y += (surfY + 1.3 - state.dragonPos.y) * Math.min(1, dt * 14);
+      world.resolveGroundCollision(state.dragonPos, 2.2, true, true);
 
-      const groundY = Math.max(WATER_LEVEL + 0.6, getTerrainHeight(state.dragonPos.x, state.dragonPos.z));
-      state.dragonPos.y = groundY + 1.3;
+      // Compute subtle slope pitch so dragon hugs pyramid steps & castle ramps while crawling
+      const aheadX = state.dragonPos.x - Math.sin(state.dragonYaw) * 2.4;
+      const aheadZ = state.dragonPos.z - Math.cos(state.dragonYaw) * 2.4;
+      const aheadY = Math.max(WATER_LEVEL + 0.6, world.getWalkableSurfaceHeight(aheadX, aheadZ, state.dragonPos.y, 5.5));
+      const slopePitch = THREE.MathUtils.clamp(Math.atan2(aheadY - surfY, 2.4), -0.48, 0.48);
+      state.dragonPitch += (slopePitch - state.dragonPitch) * Math.min(1, dt * 8);
 
       if (state.keys['Space']) toggleLandOrTakeoff();
 
       if (activeDragonRig) {
         activeDragonRig.root.position.copy(state.dragonPos);
         activeDragonRig.root.rotation.order = 'YXZ';
-        activeDragonRig.root.rotation.set(0, state.dragonYaw, 0);
+        activeDragonRig.root.rotation.set(state.dragonPitch, state.dragonYaw, 0);
       }
     }
     // 3. RIDER ON FOOT EXPLORATION & CLOSE-QUARTERS COMBAT MODE
@@ -1580,7 +1586,7 @@ function animate(now) {
       } else {
         state.riderPos.x = THREE.MathUtils.clamp(state.riderPos.x + vx * dt, -2100, 2100);
         state.riderPos.z = THREE.MathUtils.clamp(state.riderPos.z + vz * dt, -2100, 2100);
-        world.resolveGroundCollision(state.riderPos, 0.7);
+        world.resolveGroundCollision(state.riderPos, 0.7, true, true);
       }
 
       if (state.keys['Space'] && state.riderGrounded) {
@@ -1592,7 +1598,7 @@ function animate(now) {
       state.riderPos.y += state.riderVelY * dt;
       const gy = (state.inInterior && state.interiorMeta)
         ? state.interiorMeta.bounds.floorY
-        : Math.max(WATER_LEVEL + 0.15, getTerrainHeight(state.riderPos.x, state.riderPos.z));
+        : Math.max(WATER_LEVEL + 0.15, world.getWalkableSurfaceHeight(state.riderPos.x, state.riderPos.z, state.riderPos.y + 0.5, 3.2));
       if (state.riderPos.y <= gy) {
         state.riderPos.y = gy;
         state.riderVelY = 0;
