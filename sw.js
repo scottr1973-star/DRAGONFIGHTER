@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dragon-fighter-v19-8-real-bow-lookup';
+const CACHE_NAME = 'dragon-fighter-v19-9-real-bow-npc-ai';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,9 @@ const CORE_ASSETS = [
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',
   './src/styles/hud.css',
-  './src/openworld/openworld.css'
+  './src/openworld/openworld.css',
+  './assets/ui/bow_recurve_real_arm.png',
+  './assets/ui/bow_arrow_real_drawn.png'
 ];
 
 self.addEventListener('install', (e) => {

@@ -543,3 +543,53 @@ body.photo-mode .photo-restore {
   border-color: #ffd56b;
   box-shadow: 0 0 12px rgba(255, 200, 72, 0.85);
 }
+
+/* v19.9 Transparent First-Person Recurve Bow + Arm + Drawn Arrow Overlay */
+#realBowHud {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 12;
+  background: transparent;
+  overflow: hidden;
+  display: none;
+}
+#realBowArmImg {
+  position: absolute;
+  left: -4vw;
+  bottom: -6vh;
+  height: 92vh;
+  width: auto;
+  max-width: none;
+  background: transparent;
+  transform-origin: 20% 86%;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
+  will-change: transform;
+  user-select: none;
+}
+#realArrowHandImg {
+  position: absolute;
+  left: 10vw;
+  top: 39vh;
+  width: min(46vw, 590px);
+  height: auto;
+  background: transparent;
+  transform-origin: 28% 50%;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.42));
+  will-change: transform, opacity;
+  user-select: none;
+}
+@media (max-width: 720px) {
+  #realBowArmImg {
+    left: -10vw;
+    bottom: -4vh;
+    height: 76vh;
+  }
+  #realArrowHandImg {
+    left: 6vw;
+    top: 44vh;
+    width: 66vw;
+  }
+}

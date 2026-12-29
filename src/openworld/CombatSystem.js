@@ -1303,39 +1303,81 @@ export class CombatSystem {
             en.state = 'CHASE';
           }
         } else {
-          // v16.0: Tactical multi-angle flanking + enemy separation repulsion (no linear clumping!)
+          // v19.9: Varied Tactical Combat Archetypes, Wide Flanking, Circle-Weaving & Backstep Recovery
           en.sprite.scale.setScalar(1.18);
-          if (dist > 3.0) {
-            const baseAng = Math.atan2(dz, dx);
-            const flankWeight = Math.min(1.0, Math.max(0.0, (dist - 3.6) / 14.0));
-            const desiredAng = baseAng + (en.flankAngle || 0) * 0.58 * flankWeight;
-            let mvx = Math.cos(desiredAng);
-            let mvz = Math.sin(desiredAng);
-            // Enemy-to-enemy separation force so raiders fan out around the player
-            let sepX = 0, sepZ = 0;
-            for (const other of this.enemies) {
-              if (other === en || !other.alive || (!!other.isIndoor !== !!en.isIndoor)) continue;
-              const sdx = en.pos.x - other.pos.x;
-              const sdz = en.pos.z - other.pos.z;
-              const sDist = Math.hypot(sdx, sdz);
-              if (sDist > 0.01 && sDist < 3.4) {
-                const push = (3.4 - sDist) / 3.4;
-                sepX += (sdx / sDist) * push * 1.65;
-                sepZ += (sdz / sDist) * push * 1.65;
-              }
+          if (!en.archetype) {
+            const types = ['rusher', 'flanker_l', 'flanker_r', 'circler', 'ambusher'];
+            en.archetype = types[Math.abs(en.id || 0) % types.length];
+            en.speedMul = 0.88 + ((en.id * 37) % 10) * 0.032;
+            en.strafeFreq = 1.45 + ((en.id * 19) % 7) * 0.24;
+            en.flankSide = (en.archetype === 'flanker_l') ? -1 : ((en.archetype === 'flanker_r') ? 1 : (en.strafeDir || 1));
+            en.retargetTimer = 0.8 + Math.random() * 1.8;
+          }
+          en.retargetTimer -= dt;
+          if (en.retargetTimer <= 0) {
+            en.retargetTimer = 1.4 + Math.random() * 2.2;
+            if (Math.random() < 0.45) en.flankSide *= -1;
+            en.speedMul = 0.86 + Math.random() * 0.34;
+          }
+
+          const nx = dx / Math.max(0.01, dist);
+          const nz = dz / Math.max(0.01, dist);
+          const baseAng = Math.atan2(dz, dx);
+
+          // Enemy-to-enemy separation force so warriors spread across multiple approach vectors
+          let sepX = 0, sepZ = 0;
+          for (const other of this.enemies) {
+            if (other === en || !other.alive || (!!other.isIndoor !== !!en.isIndoor)) continue;
+            const sdx = en.pos.x - other.pos.x;
+            const sdz = en.pos.z - other.pos.z;
+            const sDist = Math.hypot(sdx, sdz);
+            if (sDist > 0.01 && sDist < 4.2) {
+              const push = (4.2 - sDist) / 4.2;
+              sepX += (sdx / sDist) * push * 2.1;
+              sepZ += (sdz / sDist) * push * 2.1;
             }
-            const strafe = dist < 8.5 ? Math.sin(time * 2.1 + en.id * 1.7) * 0.32 * en.strafeDir : 0;
-            const nx = dx / Math.max(0.01, dist);
-            const nz = dz / Math.max(0.01, dist);
-            mvx += sepX - nz * strafe;
-            mvz += sepZ + nx * strafe;
+          }
+
+          const recovering = en.attackCd > 0.35;
+          if (recovering && dist < 5.6) {
+            // Active duelist backstep + lateral weave after swinging (never stand nose-to-nose!)
+            const backX = -nx * 0.72 + (-nz * en.flankSide) * 0.95 + sepX * 0.6;
+            const backZ = -nz * 0.72 + (nx * en.flankSide) * 0.95 + sepZ * 0.6;
+            const bLen = Math.hypot(backX, backZ) || 1;
+            const bSpd = (en.isIndoor ? 3.2 : 4.2) * (en.speedMul || 1);
+            en.moveVx = (backX / bLen) * bSpd;
+            en.moveVz = (backZ / bLen) * bSpd;
+            en.pos.x += en.moveVx * dt;
+            en.pos.z += en.moveVz * dt;
+            en.stridePhase += dt * 7.2;
+          } else if (dist > 2.95) {
+            let flankOffset = 0;
+            if (en.archetype === 'flanker_l' || en.archetype === 'flanker_r') {
+              const w = Math.min(1.0, Math.max(0.0, (dist - 3.4) / 11.0));
+              flankOffset = en.flankSide * 1.18 * w;
+            } else if (en.archetype === 'circler') {
+              const w = dist < 11.0 ? 0.95 : 0.35;
+              flankOffset = en.flankSide * (0.85 + Math.sin(time * en.strafeFreq + en.id) * 0.35) * w;
+            } else if (en.archetype === 'ambusher') {
+              const w = dist > 8.0 ? 1.45 : 0.32;
+              flankOffset = en.flankSide * w;
+            } else {
+              // rusher weaves slightly right before closing in
+              flankOffset = Math.sin(time * 2.4 + en.id * 1.9) * 0.38 * Math.min(1, (dist - 2.9) / 8.0);
+            }
+            const desiredAng = baseAng + flankOffset;
+            let mvx = Math.cos(desiredAng) + sepX;
+            let mvz = Math.sin(desiredAng) + sepZ;
+            const weave = Math.sin(time * en.strafeFreq + en.id * 2.1) * (dist < 10 ? 0.42 : 0.22) * en.flankSide;
+            mvx += -nz * weave;
+            mvz += nx * weave;
             const mLen = Math.hypot(mvx, mvz) || 1;
-            const spd = en.isIndoor ? 4.4 : 6.2;
+            const baseSpd = en.isIndoor ? 4.3 : (en.archetype === 'ambusher' && dist > 11 ? 3.9 : 6.1);
+            const spd = baseSpd * (en.speedMul || 1);
             en.moveVx = (mvx / mLen) * spd;
             en.moveVz = (mvz / mLen) * spd;
             en.pos.x += en.moveVx * dt;
             en.pos.z += en.moveVz * dt;
-            // v19.6: Hard 2.35m player-body separation so no enemy mesh can ever clip into the camera!
             const postDx = en.pos.x - playerPos.x;
             const postDz = en.pos.z - playerPos.z;
             const postD = Math.hypot(postDx, postDz);
@@ -1343,32 +1385,47 @@ export class CombatSystem {
               en.pos.x = playerPos.x + (postDx / postD) * 2.35;
               en.pos.z = playerPos.z + (postDz / postD) * 2.35;
             }
-            en.stridePhase += dt * (en.isIndoor ? 7.8 : 9.5);
+            en.stridePhase += dt * (spd * 1.55);
           } else {
             en.moveVx = 0; en.moveVz = 0;
             if (en.attackCd <= 0) {
               en.state = 'WINDUP';
-              en.stateTimer = 0.42;
+              en.stateTimer = 0.36 + (en.id % 3) * 0.06;
             }
           }
         }
       } else {
-        // Natural guard patrol around home anchor
+        // v19.9: Individualized wander waypoints with natural pause-and-look intervals (no mannequin circles!)
         en.sprite.scale.setScalar(1.18);
-        const a = time * 0.32 + en.id * 1.4;
-        const tx = en.homeX + Math.cos(a) * 10;
-        const tz = en.homeZ + Math.sin(a) * 10;
-        const pdx = tx - en.pos.x;
-        const pdz = tz - en.pos.z;
-        const pd = Math.hypot(pdx, pdz);
-        if (pd > 0.4) {
-          en.moveVx = (pdx / pd) * 2.5;
-          en.moveVz = (pdz / pd) * 2.5;
-          en.pos.x += en.moveVx * dt;
-          en.pos.z += en.moveVz * dt;
-          en.stridePhase += dt * 5.2;
-        } else {
+        if (en.patrolPause === undefined) {
+          en.patrolPause = (en.id % 3) * 0.8;
+          en.patrolTx = en.homeX + Math.cos(en.id * 2.1) * 9;
+          en.patrolTz = en.homeZ + Math.sin(en.id * 2.1) * 9;
+        }
+        if (en.patrolPause > 0) {
+          en.patrolPause -= dt;
           en.moveVx = 0; en.moveVz = 0;
+          // Subtle idle head/body scan while stopped
+          en.sprite.rotation.y += Math.sin(time * 0.9 + en.id * 1.7) * 0.25 * dt;
+        } else {
+          const pdx = en.patrolTx - en.pos.x;
+          const pdz = en.patrolTz - en.pos.z;
+          const pd = Math.hypot(pdx, pdz);
+          if (pd > 0.9) {
+            const pSpd = 2.0 + ((en.id * 13) % 5) * 0.22;
+            en.moveVx = (pdx / pd) * pSpd;
+            en.moveVz = (pdz / pd) * pSpd;
+            en.pos.x += en.moveVx * dt;
+            en.pos.z += en.moveVz * dt;
+            en.stridePhase += dt * (pSpd * 2.05);
+          } else {
+            const nextA = Math.random() * Math.PI * 2;
+            const nextR = 5 + Math.random() * 11;
+            en.patrolTx = en.homeX + Math.cos(nextA) * nextR;
+            en.patrolTz = en.homeZ + Math.sin(nextA) * nextR;
+            en.patrolPause = 1.1 + Math.random() * 2.6;
+            en.moveVx = 0; en.moveVz = 0;
+          }
         }
       }
 
@@ -1400,15 +1457,21 @@ export class CombatSystem {
       const strideAmp = moveSpeed > 4.0 ? 0.68 : (moveSpeed > 0.5 ? 0.42 : 0.0);
       const sw = Math.sin(en.stridePhase);
       if (en.glbReady && en.mixer) {
+        const paceJitter = 0.90 + ((en.id || 0) % 5) * 0.055;
         if (en.state === 'STAGGER') {
-          this._playEnemyAnim(en, 'Hit_React', 0.1, false);
+          en.mixer.timeScale = 1.12;
+          this._playEnemyAnim(en, 'Hit_React', 0.08, false);
         } else if (en.state === 'WINDUP' || en.state === 'STRIKE') {
-          this._playEnemyAnim(en, 'Attack_Melee', 0.12, false);
-        } else if (moveSpeed > 4.0) {
-          this._playEnemyAnim(en, 'Run', 0.18, false);
-        } else if (moveSpeed > 0.35) {
-          this._playEnemyAnim(en, 'Walk', 0.18, false);
+          en.mixer.timeScale = 1.05 + ((en.id || 0) % 3) * 0.08;
+          this._playEnemyAnim(en, 'Attack_Melee', 0.10, false);
+        } else if (moveSpeed > 3.8) {
+          en.mixer.timeScale = Math.max(0.85, Math.min(1.28, (moveSpeed / 5.8) * paceJitter));
+          this._playEnemyAnim(en, 'Run', 0.16, false);
+        } else if (moveSpeed > 0.30) {
+          en.mixer.timeScale = Math.max(0.75, Math.min(1.20, (moveSpeed / 2.5) * paceJitter));
+          this._playEnemyAnim(en, 'Walk', 0.16, false);
         } else {
+          en.mixer.timeScale = 0.85 + ((en.id || 0) % 4) * 0.09;
           this._playEnemyAnim(en, 'Idle', 0.22, false);
         }
         en.mixer.update(dt);

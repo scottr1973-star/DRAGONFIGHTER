@@ -2121,12 +2121,18 @@ function animate(now) {
           const _swX = Math.sin(time * 2.1) * 5.0 * (1 - _d * 0.65);
           const _swY = Math.cos(time * 1.7) * 4.0 * (1 - _d * 0.65);
           if (_bArm) {
-            _bArm.style.transform = `translate3d(${(_swX + _d * 26 - _rec * 18).toFixed(1)}px, ${(_swY - _d * 18 + _rec * 22).toFixed(1)}px, 0) rotate(${(-4 + _d * 5.5 - _rec * 7).toFixed(2)}deg) scale(${(1 + _d * 0.06).toFixed(3)})`;
+            const _bX = _swX + _d * 34 - _rec * 26;
+            const _bY = _swY - _d * 16 + _rec * 30;
+            const _bRot = -3 + _d * 4.5 - _rec * 8;
+            const _bScl = 1 + _d * 0.055;
+            _bArm.style.transform = `translate3d(${_bX.toFixed(1)}px, ${_bY.toFixed(1)}px, 0) rotate(${_bRot.toFixed(2)}deg) scale(${_bScl.toFixed(3)})`;
           }
           if (_aHnd) {
-            const _hasArr = (combat.arrowsCount > 0) && (_rec < 0.25);
+            const _hasArr = (combat.arrowsCount > 0) && (_rec < 0.28);
             _aHnd.style.opacity = _hasArr ? '1' : '0';
-            _aHnd.style.transform = `translate3d(${(_swX + _d * 120 + _vib).toFixed(1)}px, ${(_swY - _d * 12 + _rec * 18).toFixed(1)}px, 0) rotate(${(-2 + _d * 1.5).toFixed(2)}deg)`;
+            const _drawPullX = _d * 165;
+            const _drawPullY = _d * 10;
+            _aHnd.style.transform = `translate3d(${(_swX + _drawPullX + _vib).toFixed(1)}px, ${(_swY + _drawPullY - _rec * 20).toFixed(1)}px, 0) rotate(${(-1.5 + _d * 2.2).toFixed(2)}deg) scale(${(1 + _d * 0.08).toFixed(3)})`;
           }
         }
       }
