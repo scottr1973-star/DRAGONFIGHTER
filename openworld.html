@@ -24,7 +24,11 @@
 </head>
 <body oncontextmenu="return false;">
 <div id="host">
-  <canvas id="game"></canvas>
+    <div id="realBowHud">
+    <img id="realBowArmImg" src="./assets/ui/bow_recurve_real_arm.png" alt="Recurve Bow" />
+    <img id="realArrowHandImg" src="./assets/ui/bow_arrow_real_drawn.png" alt="Drawn Arrow" />
+  </div>
+<canvas id="game"></canvas>
 
   <!-- CLOUD FLY-THROUGH IMMERSION MIST VEIL -->
   <div id="cloudMistOverlay" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity 0.12s linear;background:radial-gradient(circle at 50% 45%, rgba(242,248,255,0.42) 0%, rgba(226,238,250,0.86) 65%, rgba(212,228,244,0.96) 100%);"></div>

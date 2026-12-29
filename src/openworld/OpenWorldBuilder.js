@@ -1032,14 +1032,28 @@ export class OpenWorldBuilder {
             f.y
           );
         }
-        // Cellular caustic web pattern for realistic sunlit shallow pond refraction
+        // v19.7 Dual-scale crystal-spring caustic web + submerged riverbed cobble optics
         float causticWeb(vec2 p, float t) {
-          vec2 p1 = p * 0.42 + vec2(t * 0.14, -t * 0.11);
-          vec2 p2 = p * 0.56 + vec2(-t * 0.12, t * 0.15) + 3.7;
+          vec2 p1 = p * 0.48 + vec2(t * 0.16, -t * 0.12);
+          vec2 p2 = p * 0.64 + vec2(-t * 0.13, t * 0.17) + 3.7;
+          vec2 p3 = p * 1.12 + vec2(t * 0.09, t * 0.11) - 2.1;
           float c1 = abs(noise2(p1) * 2.0 - 1.0);
           float c2 = abs(noise2(p2) * 2.0 - 1.0);
-          float web = pow(1.0 - min(c1, c2), 4.2);
-          return web;
+          float c3 = abs(noise2(p3) * 2.0 - 1.0);
+          float webMain = pow(1.0 - min(c1, c2), 4.6);
+          float webFine = pow(1.0 - c3, 5.2) * 0.55;
+          return clamp(webMain + webFine, 0.0, 1.35);
+        }
+        vec3 submergedCobbles(vec2 p) {
+          float s1 = noise2(p * 1.65);
+          float s2 = noise2(p * 3.4 + 1.9);
+          float mortar = smoothstep(0.18, 0.62, s1 * 0.65 + s2 * 0.35);
+          vec3 slateBlue = vec3(0.10, 0.28, 0.34);
+          vec3 warmOchre = vec3(0.32, 0.30, 0.24);
+          vec3 paleQuartz = vec3(0.28, 0.48, 0.52);
+          vec3 pebble = mix(slateBlue, warmOchre, smoothstep(0.32, 0.72, noise2(p * 0.85 + 7.2)));
+          pebble = mix(pebble, paleQuartz, smoothstep(0.62, 0.90, s2));
+          return pebble * mix(0.55, 1.25, mortar);
         }
         float pondRippleH(vec2 p, float t) {
           return noise2(p * 0.085 + vec2(t * 0.12, -t * 0.16)) * 0.48
@@ -1088,26 +1102,29 @@ export class OpenWorldBuilder {
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
 
-          // Physically inspired Beer-Lambert depth absorption: translucent pebble shallows -> teal mid -> deep pond indigo
-          float absorbShallow = 1.0 - exp(-depth * 0.85);
-          float absorbDeep = 1.0 - exp(-depth * 0.38);
-          vec3 bedTinted = uBedColor * (0.85 + 0.30 * noise2(wp * 0.9 + warp * 0.8));
-          vec3 waterBody = mix(bedTinted, uShallowColor, absorbShallow);
-          waterBody = mix(waterBody, uDeepColor, absorbDeep);
+          // v19.7 Crystal-clear Beer-Lambert depth absorption (inspired by volcanic springs & alpine tarns)
+          float absorbShallow = 1.0 - exp(-depth * 0.58);
+          float absorbDeep = 1.0 - exp(-depth * 0.28);
+          vec2 refractUv = wp + N.xz * (0.35 + min(depth, 4.0) * 0.22);
+          vec3 bedCobble = mix(uBedColor, submergedCobbles(refractUv), 0.72);
+          vec3 crystalTurquoise = mix(uShallowColor, vec3(0.06, 0.62, 0.72), 0.48);
+          vec3 deepSapphire = mix(uDeepColor, vec3(0.02, 0.20, 0.46), 0.42);
+          vec3 waterBody = mix(bedCobble, crystalTurquoise, absorbShallow);
+          waterBody = mix(waterBody, deepSapphire, absorbDeep);
 
-          // Sunlit underwater caustics strongest in clear shallows (0.15m - 3.2m)
-          float causticMask = smoothstep(0.05, 0.45, depth) * (1.0 - smoothstep(1.8, 4.6, depth));
-          float caust = causticWeb(flowUv + N.xz * 2.0, uTime);
-          waterBody += vec3(0.20, 0.42, 0.40) * caust * causticMask * 0.72;
+          // Crisp sunlit dual-scale underwater caustics glowing through clear shallows to mid-depth (0.08m - 6.8m)
+          float causticMask = smoothstep(0.05, 0.38, depth) * (1.0 - smoothstep(2.6, 6.8, depth));
+          float caust = causticWeb(flowUv + N.xz * 2.4, uTime);
+          waterBody += vec3(0.24, 0.64, 0.72) * caust * causticMask * 0.95;
 
-          // Subsurface sun scatter through gentle wave crests
-          float sss = pow(max(0.0, dot(V, -L + N * 0.5)), 3.0) * 0.18;
-          waterBody += vec3(0.05, 0.24, 0.24) * sss;
+          // Luminous subsurface sun scatter inside translucent turquoise water
+          float sss = pow(max(0.0, dot(V, -L + N * 0.5)), 2.8) * 0.26;
+          waterBody += vec3(0.04, 0.34, 0.38) * sss;
 
-          // Physically accurate Schlick Fresnel reflection (F0 = 0.02 for pure water)
+          // Schlick Fresnel tuned so looking down reveals the sunlit clear riverbed, grazing angles mirror the sky
           float cosTheta = max(dot(N, V), 0.0);
-          float fresnel = 0.03 + 0.92 * pow(1.0 - cosTheta, 4.5);
-          fresnel = clamp(fresnel, 0.04, 0.82);
+          float fresnel = 0.025 + 0.88 * pow(1.0 - cosTheta, 4.8);
+          fresnel = clamp(fresnel, 0.03, 0.72);
 
           vec3 R = reflect(-V, N);
           R.y = abs(R.y) * 0.88 + 0.08;

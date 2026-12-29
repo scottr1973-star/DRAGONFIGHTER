@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dragon-fighter-v19-6';
+const CACHE_NAME = 'dragon-fighter-v19-8-real-bow-lookup';
 const CORE_ASSETS = [
   './',
   './index.html',

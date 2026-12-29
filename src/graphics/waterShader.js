@@ -96,14 +96,19 @@ const WATER_FRAG = /* glsl */ `
     vec3 skyRefl = sampleEquirectSky(R);
     float fresnel = clamp(0.08 + 0.88 * pow(1.0 - max(dot(N, V), 0.0), 3.2), 0.0, 0.96);
 
-    // Channel edge mask: deep water in center (x=0), shallow turquoise + whitewater foam near riverbanks
+    // v19.7 Crystal-clear aerial river channel: sapphire center -> glowing turquoise shallows + submerged pebbles & caustics
     float edgeDist = abs(vUv.x - 0.5) * 2.0; // 0 at center, 1 at edge
-    vec3 waterBody = mix(uDeepColor, uShallowColor, smoothstep(0.35, 0.92, edgeDist));
-    // Subtle caustic brightness shimmer in shallow water
-    waterBody += uShallowColor * (hC - 0.45) * 0.22;
+    float shallowMask = smoothstep(0.28, 0.90, edgeDist);
+    float pebbleN = noise2(wp * 1.4 + N.xz * 1.2);
+    float caust1 = pow(1.0 - abs(noise2(wp * 0.42 + vec2(uTime * 0.22, -uTime * 0.35)) * 2.0 - 1.0), 4.2);
+    float caust2 = pow(1.0 - abs(noise2(wp * 0.65 + vec2(-uTime * 0.18, -uTime * 0.28) + 2.4) * 2.0 - 1.0), 4.6);
+    vec3 bedCol = mix(vec3(0.08, 0.24, 0.28), vec3(0.28, 0.44, 0.42), pebbleN);
+    vec3 waterBody = mix(uDeepColor, uShallowColor, shallowMask);
+    waterBody = mix(waterBody, bedCol, shallowMask * 0.36);
+    waterBody += vec3(0.22, 0.62, 0.68) * max(caust1, caust2) * (0.35 + shallowMask * 0.55);
 
-    // Combine body & skybox reflection via Fresnel
-    vec3 col = mix(waterBody, skyRefl * 1.15, fresnel);
+    // Combine body & skybox reflection via Fresnel (slightly clearer from aerial view)
+    vec3 col = mix(waterBody, skyRefl * 1.12, clamp(fresnel * 0.78, 0.04, 0.76));
 
     // Crisp animated sun-glitter specular path dancing across wave crests
     vec3 H = normalize(L + V);
@@ -130,10 +135,10 @@ const WATER_FRAG = /* glsl */ `
 `;
 
 const REALM_WATER_STYLES = {
-  european: { deep: 0x11364c, shallow: 0x2d7488 },
-  chinese:  { deep: 0x0d3d38, shallow: 0x268274 },
-  nordic:   { deep: 0x0b2642, shallow: 0x2a6c94 },
-  aztec:    { deep: 0x143e34, shallow: 0x2e826c }
+  european: { deep: 0x0b3d5c, shallow: 0x1ea6b8 },
+  chinese:  { deep: 0x094842, shallow: 0x1ab59c },
+  nordic:   { deep: 0x082f59, shallow: 0x1d94cc },
+  aztec:    { deep: 0x0b4c42, shallow: 0x20b296 }
 };
 
 export function createFlowingRiver(realm, skyTex, sunPos) {
