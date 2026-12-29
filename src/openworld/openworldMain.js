@@ -234,346 +234,69 @@ function createFirstPersonWeaponRig() {
   axeCard.visible = guandaoCard.visible = macuaCard.visible = false;
   rightArmPivot.add(swordCard, axeCard, guandaoCard, macuaCard);
 
-  // v19.6: REALISTIC 1ST-PERSON LAMINATED RECURVE WAR BOW + FEATHERED BROADHEAD ARROWS + ARTICULATED ARCHER ARMS!
-  function makeArcheryTextures() {
-    // 1. Rich Walnut & Yew Laminated Bow Wood Grain
-    const cWood = document.createElement('canvas'); cWood.width = 256; cWood.height = 256;
-    const gW = cWood.getContext('2d');
-    const gradW = gW.createLinearGradient(0, 0, 256, 0);
-    gradW.addColorStop(0.0, '#4a2611'); gradW.addColorStop(0.35, '#7a441f');
-    gradW.addColorStop(0.65, '#5a2f15'); gradW.addColorStop(1.0, '#3e1e0d');
-    gW.fillStyle = gradW; gW.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 64; i++) {
-      gW.strokeStyle = i % 2 === 0 ? 'rgba(28,12,4,0.34)' : 'rgba(182,118,58,0.20)';
-      gW.lineWidth = 1 + (i % 3);
-      gW.beginPath();
-      const x0 = (i * 4.2) % 256;
-      gW.moveTo(x0, 0);
-      gW.bezierCurveTo(x0 + 8, 85, x0 - 8, 170, x0 + 3, 256);
-      gW.stroke();
-    }
-    const woodTex = new THREE.CanvasTexture(cWood);
-    woodTex.colorSpace = THREE.SRGBColorSpace;
-    woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping;
-
-    // 2. Grained Stitched Dark-Brown Archer's Leather (Grip, Bracers & Shooting Glove)
-    const cLth = document.createElement('canvas'); cLth.width = 256; cLth.height = 256;
-    const gL = cLth.getContext('2d');
-    gL.fillStyle = '#3c2112'; gL.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 4) {
-      for (let x = 0; x < 256; x += 4) {
-        const v = ((x * 37 + y * 91) % 24) - 12;
-        gL.fillStyle = `rgb(${62 + v}, ${34 + Math.floor(v * 0.6)}, ${19 + Math.floor(v * 0.4)})`;
-        gL.fillRect(x, y, 4, 4);
-      }
-    }
-    // Cross-laced leather wrapping & stitched seams
-    gL.strokeStyle = 'rgba(22,10,4,0.65)'; gL.lineWidth = 4;
-    for (let y = -128; y < 384; y += 28) {
-      gL.beginPath(); gL.moveTo(0, y); gL.lineTo(256, y + 64); gL.stroke();
-    }
-    gL.strokeStyle = 'rgba(196,158,104,0.62)'; gL.lineWidth = 2; gL.setLineDash([6, 6]);
-    gL.beginPath(); gL.moveTo(24, 0); gL.lineTo(24, 256); gL.moveTo(232, 0); gL.lineTo(232, 256); gL.stroke();
-    const leatherTex = new THREE.CanvasTexture(cLth);
-    leatherTex.colorSpace = THREE.SRGBColorSpace;
-    leatherTex.wrapS = leatherTex.wrapT = THREE.RepeatWrapping;
-
-    // 3. Warm Natural Shaded Skin Texture for Archer Forearms & Hands
-    const cSkin = document.createElement('canvas'); cSkin.width = 128; cSkin.height = 128;
-    const gS = cSkin.getContext('2d');
-    const gradS = gS.createLinearGradient(0, 0, 128, 128);
-    gradS.addColorStop(0.0, '#d9a480'); gradS.addColorStop(0.5, '#c88d67'); gradS.addColorStop(1.0, '#ae7450');
-    gS.fillStyle = gradS; gS.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 400; i++) {
-      const px = (i * 53) % 128, py = (i * 89) % 128;
-      gS.fillStyle = i % 2 === 0 ? 'rgba(140,78,48,0.10)' : 'rgba(255,215,185,0.08)';
-      gS.fillRect(px, py, 2, 2);
-    }
-    const skinTex = new THREE.CanvasTexture(cSkin);
-    skinTex.colorSpace = THREE.SRGBColorSpace;
-
-    // 4. Real Striped Hawk/Eagle Feather Fletching Vane (Alpha-Cutout)
-    const cFth = document.createElement('canvas'); cFth.width = 128; cFth.height = 256;
-    const gF = cFth.getContext('2d');
-    gF.clearRect(0, 0, 128, 256);
-    gF.save();
-    gF.beginPath();
-    gF.moveTo(14, 244);
-    gF.quadraticCurveTo(118, 224, 112, 118);
-    gF.quadraticCurveTo(106, 26, 18, 10);
-    gF.lineTo(14, 244);
-    gF.closePath();
-    gF.clip();
-    const gradF = gF.createLinearGradient(0, 0, 0, 256);
-    gradF.addColorStop(0.0, '#f0e4cc'); gradF.addColorStop(0.28, '#b5281c');
-    gradF.addColorStop(0.55, '#8c1b14'); gradF.addColorStop(0.82, '#e8dac0'); gradF.addColorStop(1.0, '#3e1810');
-    gF.fillStyle = gradF; gF.fillRect(0, 0, 128, 256);
-    // Individual diagonal feather barbs
-    for (let y = 0; y < 260; y += 5) {
-      gF.strokeStyle = y % 10 === 0 ? 'rgba(30,10,6,0.42)' : 'rgba(255,245,228,0.34)';
-      gF.lineWidth = 1.6;
-      gF.beginPath(); gF.moveTo(14, y); gF.lineTo(124, y - 22); gF.stroke();
-    }
-    gF.restore();
-    const featherTex = new THREE.CanvasTexture(cFth);
-    featherTex.colorSpace = THREE.SRGBColorSpace;
-
-    return { woodTex, leatherTex, skinTex, featherTex };
-  }
-
-  const archTex = makeArcheryTextures();
+  // v20.3 PHOTOREALISTIC 1ST-PERSON RECURVE BOW, LEATHER BRACER & DRAWN BROADHEAD ARROW (ZERO POLYGONS!)
+  // Uses real DSLR-quality transparent PNGs matching the photorealistic melee weapon arms!
+  upperArmSleeve.visible = false;
 
   const bowPivot = new THREE.Group();
-  bowPivot.position.set(0.02, -0.20, -0.60);
-  bowPivot.rotation.set(0.02, 0.08, 0.16);
+  bowPivot.position.set(-0.26, -0.14, -0.78);
   bowPivot.visible = false;
   bowPivot.renderOrder = 32;
   root.add(bowPivot);
 
-  const bowWoodMat = new THREE.MeshStandardMaterial({
-    map: archTex.woodTex, color: 0xffffff, roughness: 0.42, metalness: 0.08, depthTest: true, depthWrite: true,
-  });
-  const bowLeatherMat = new THREE.MeshStandardMaterial({
-    map: archTex.leatherTex, color: 0xffffff, roughness: 0.76, metalness: 0.06, depthTest: true, depthWrite: true,
-  });
-  const bowSkinMat = new THREE.MeshStandardMaterial({
-    map: archTex.skinTex, color: 0xffffff, roughness: 0.62, metalness: 0.02, depthTest: true, depthWrite: true,
-  });
-  const bowGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xd9a84e, roughness: 0.28, metalness: 0.86, depthTest: true, depthWrite: true,
-  });
-  const bowSteelMat = new THREE.MeshStandardMaterial({
-    color: 0xdce6f0, roughness: 0.20, metalness: 0.92, depthTest: true, depthWrite: true,
-  });
-  const bowHornMat = new THREE.MeshStandardMaterial({
-    color: 0xe6dcc4, roughness: 0.45, metalness: 0.05, depthTest: true, depthWrite: true,
-  });
-  const bowStringMat = new THREE.MeshBasicMaterial({
-    color: 0xf2e8d2, depthTest: true, depthWrite: true,
-  });
-  const bowTunicMat = new THREE.MeshStandardMaterial({
-    color: 0x2a313a, roughness: 0.88, metalness: 0.04, depthTest: true, depthWrite: true,
-  });
+  // 1. Left armored leather bracer + gloved hand gripping sculpted wooden recurve bow (675x900 RGBA, aspect 0.75)
+  const bowArmMat = loadCutout('./assets/ui/bow_recurve_real_arm.png');
+  bowArmMat.depthTest = false;
+  bowArmMat.depthWrite = false;
+  const bowArmCard = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 1.12), bowArmMat);
+  bowArmCard.position.set(-0.04, -0.02, 0.0);
+  bowArmCard.renderOrder = 34;
+  bowPivot.add(bowArmCard);
 
-  // Sculpted contoured leather-wrapped bow riser + carved arrow shelf
-  const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.24, 14), bowLeatherMat);
-  riser.scale.set(0.85, 1.0, 1.25);
-  riser.renderOrder = 34;
-  bowPivot.add(riser);
-  for (const gy of [-0.12, 0.12]) {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.024, 0.026, 14), bowGoldMat);
-    band.position.y = gy;
-    band.scale.set(0.88, 1.0, 1.25);
-    band.renderOrder = 35;
-    bowPivot.add(band);
-  }
-  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.016, 0.052), bowLeatherMat);
-  shelf.position.set(-0.026, 0.055, -0.006);
-  shelf.renderOrder = 35;
-  bowPivot.add(shelf);
-
-  // Upper & Lower Sculpted Double-Recurve Flexing Wooden Limbs + Carved Horn Siyah Tips
-  const upperLimbPivot = new THREE.Group();
-  upperLimbPivot.position.set(0, 0.115, 0);
-  bowPivot.add(upperLimbPivot);
-
-  const upperCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.00, 0.00),
-    new THREE.Vector3(0, 0.16, -0.035),
-    new THREE.Vector3(0, 0.34, 0.045),
-    new THREE.Vector3(0, 0.46, 0.125),
-    new THREE.Vector3(0, 0.54, 0.095), // Classic recurve siyah forward sweep!
-  ]);
-  const upperLimb = new THREE.Mesh(new THREE.TubeGeometry(upperCurve, 22, 0.0145, 10, false), bowWoodMat);
-  upperLimb.scale.set(0.75, 1.0, 1.25);
-  upperLimb.renderOrder = 34;
-  const upperWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.04, 10), bowLeatherMat);
-  upperWrap.position.set(0, 0.45, 0.12); upperWrap.rotation.x = 0.45; upperWrap.renderOrder = 35;
-  const upperNock = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.055, 8), bowHornMat);
-  upperNock.position.set(0, 0.555, 0.090); upperNock.rotation.x = -0.35; upperNock.renderOrder = 35;
-  upperLimbPivot.add(upperLimb, upperWrap, upperNock);
-
-  const lowerLimbPivot = new THREE.Group();
-  lowerLimbPivot.position.set(0, -0.115, 0);
-  bowPivot.add(lowerLimbPivot);
-
-  const lowerCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.00, 0.00),
-    new THREE.Vector3(0, -0.16, -0.035),
-    new THREE.Vector3(0, -0.34, 0.045),
-    new THREE.Vector3(0, -0.46, 0.125),
-    new THREE.Vector3(0, -0.54, 0.095),
-  ]);
-  const lowerLimb = new THREE.Mesh(new THREE.TubeGeometry(lowerCurve, 22, 0.0145, 10, false), bowWoodMat);
-  lowerLimb.scale.set(0.75, 1.0, 1.25);
-  lowerLimb.renderOrder = 34;
-  const lowerWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.014, 0.04, 10), bowLeatherMat);
-  lowerWrap.position.set(0, -0.45, 0.12); lowerWrap.rotation.x = -0.45; lowerWrap.renderOrder = 35;
-  const lowerNock = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.055, 8), bowHornMat);
-  lowerNock.position.set(0, -0.555, 0.090); lowerNock.rotation.x = Math.PI + 0.35; lowerNock.renderOrder = 35;
-  lowerLimbPivot.add(lowerLimb, lowerWrap, lowerNock);
-
-  // Dynamic 2-Segment Taut Linen Bowstring (upper siyah tip -> arrow nock -> lower siyah tip)
-  const strSegGeo = new THREE.CylinderGeometry(0.0036, 0.0036, 1.0, 6);
-  const strUpper = new THREE.Mesh(strSegGeo, bowStringMat);
-  const strLower = new THREE.Mesh(strSegGeo, bowStringMat);
-  strUpper.renderOrder = 33;
-  strLower.renderOrder = 33;
-  bowPivot.add(strUpper, strLower);
-
-  // Realistic Fletched Cedar War Arrow with Forged Broadhead Steel Blades & Barred Hawk Feathers!
-  const arrowGroup = new THREE.Group();
-  arrowGroup.position.set(-0.028, 0.065, 0.02);
-  arrowGroup.renderOrder = 36;
-  const arrowShaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0072, 0.0068, 0.84, 10),
-    bowWoodMat
-  );
-  arrowShaft.rotation.x = Math.PI / 2;
-  arrowShaft.position.z = -0.16;
-  arrowShaft.renderOrder = 36;
-
-  // Forged steel broadhead collar + twin razor cutting blades
-  const arrowFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.045, 8), bowSteelMat);
-  arrowFerrule.rotation.x = Math.PI / 2;
-  arrowFerrule.position.z = -0.57;
-  arrowFerrule.renderOrder = 37;
-
-  const bladeShape = new THREE.Shape();
-  bladeShape.moveTo(0, 0.065);
-  bladeShape.lineTo(0.024, -0.025);
-  bladeShape.lineTo(0.008, -0.045);
-  bladeShape.lineTo(0, -0.032);
-  bladeShape.lineTo(-0.008, -0.045);
-  bladeShape.lineTo(-0.024, -0.025);
-  bladeShape.closePath();
-  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1 });
-  bladeGeo.center();
-  const arrowBlade1 = new THREE.Mesh(bladeGeo, bowSteelMat);
-  arrowBlade1.rotation.x = -Math.PI / 2;
-  arrowBlade1.position.z = -0.625;
-  arrowBlade1.renderOrder = 37;
-  const arrowBlade2 = arrowBlade1.clone();
-  arrowBlade2.rotation.z = Math.PI / 2;
-  arrowBlade2.renderOrder = 37;
-
-  // Sinew binding & horn nock at arrow tail
-  const arrowNock = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0075, 0.028, 8), bowHornMat);
-  arrowNock.rotation.x = Math.PI / 2; arrowNock.position.z = 0.255; arrowNock.renderOrder = 37;
-
-  // 3 Angled Real-Striped Feather Fletching Vanes
-  const fletchMat = new THREE.MeshStandardMaterial({
-    map: archTex.featherTex, transparent: true, alphaTest: 0.30, side: THREE.DoubleSide, roughness: 0.78, depthTest: true, depthWrite: true,
-  });
-  for (let f = 0; f < 3; f++) {
-    const vane = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.145), fletchMat);
-    const ang = (f * Math.PI * 2) / 3 + 0.3;
-    vane.position.set(Math.cos(ang) * 0.024, Math.sin(ang) * 0.024, 0.165);
-    vane.rotation.x = Math.PI / 2;
-    vane.rotation.y = -ang;
-    vane.renderOrder = 37;
-    arrowGroup.add(vane);
-  }
-  arrowGroup.add(arrowShaft, arrowFerrule, arrowBlade1, arrowBlade2, arrowNock);
-  bowPivot.add(arrowGroup);
-
-  // v20.2 SLEEK DARK-LEATHER ARCHERY GLOVE & BRACER (ZERO floating peach cylinders or misaligned gold rings!)
-  const bowGloveMat = new THREE.MeshStandardMaterial({
-    map: archTex.leatherTex, color: 0x3b281c, roughness: 0.72, metalness: 0.08, depthTest: true, depthWrite: true,
-  });
-  const bowBracerMat = new THREE.MeshStandardMaterial({
-    map: archTex.leatherTex, color: 0x261a12, roughness: 0.58, metalness: 0.16, depthTest: true, depthWrite: true,
-  });
-
-  // Left gloved hand smoothly gripping the leather bow riser (tucked cleanly into lower-left!)
-  const bowLeftArm = new THREE.Group();
-  const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), bowGloveMat);
-  lGlove.scale.set(0.86, 1.25, 1.05);
-  lGlove.position.set(0.004, -0.015, 0.010);
-  lGlove.renderOrder = 36;
-  // Sleek tapered armored leather forearm bracer angled back toward bottom-left off-screen
-  const lArmCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.002, -0.032, 0.025),
-    new THREE.Vector3(-0.048, -0.105, 0.165),
-    new THREE.Vector3(-0.125, -0.210, 0.340),
-  ]);
-  const lForearm = new THREE.Mesh(new THREE.TubeGeometry(lArmCurve, 14, 0.036, 12, false), bowBracerMat);
-  lForearm.renderOrder = 35;
-  bowLeftArm.add(lGlove, lForearm);
-  bowPivot.add(bowLeftArm);
-
-  // Subtle dark-leather archery shooting tab on the bowstring nock (stays completely out of the center sightline!)
-  const bowDrawArm = new THREE.Group();
-  const rTab = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), bowGloveMat);
-  rTab.scale.set(0.75, 1.05, 1.15);
-  rTab.position.set(0.016, -0.006, 0.018);
-  rTab.renderOrder = 38;
-  const rArmCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.022, -0.014, 0.032),
-    new THREE.Vector3(0.095, -0.085, 0.185),
-    new THREE.Vector3(0.210, -0.195, 0.370),
-  ]);
-  const rForearm = new THREE.Mesh(new THREE.TubeGeometry(rArmCurve, 14, 0.034, 12, false), bowBracerMat);
-  rForearm.renderOrder = 37;
-  bowDrawArm.add(rTab, rForearm);
-  bowPivot.add(bowDrawArm);
-
-  const _strA = new THREE.Vector3();
-  const _strB = new THREE.Vector3();
-  const _strMid = new THREE.Vector3();
-  const _strDir = new THREE.Vector3();
-  const _upAxis = new THREE.Vector3(0, 1, 0);
-
-  function positionStringSegment(mesh, p1, p2) {
-    _strMid.copy(p1).add(p2).multiplyScalar(0.5);
-    _strDir.copy(p2).sub(p1);
-    const len = _strDir.length();
-    mesh.position.copy(_strMid);
-    mesh.scale.set(1, Math.max(0.001, len), 1);
-    if (len > 0.0001) {
-      mesh.quaternion.setFromUnitVectors(_upAxis, _strDir.normalize());
-    }
-  }
+  // 2. Matching stitched leather drawing hand + forged steel-broadhead hawk-feathered arrow (960x540 RGBA, aspect 1.778)
+  const arrowDrawMat = loadCutout('./assets/ui/bow_arrow_real_drawn.png');
+  arrowDrawMat.depthTest = false;
+  arrowDrawMat.depthWrite = false;
+  const arrowDrawCard = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.4275), arrowDrawMat);
+  arrowDrawCard.position.set(0.30, 0.02, 0.03);
+  arrowDrawCard.rotation.set(0.0, 0.16, -0.04);
+  arrowDrawCard.renderOrder = 36;
+  bowPivot.add(arrowDrawCard);
 
   function updateBowDrawPose(draw, recoil, walkBobX, walkBobY, hasArrows) {
     const d = Math.max(0, Math.min(1, draw));
-    const flex = d * 0.26 - recoil * 0.09;
-    upperLimbPivot.rotation.x = flex;
-    lowerLimbPivot.rotation.x = -flex;
+    const sway = 1.0 - d * 0.78;
 
-    // Upper & lower siyah nock tips in bowPivot local space
-    const tipY = 0.65 - d * 0.045;
-    const tipZ = 0.095 + d * 0.125;
-    const nockY = 0.065;
-    const nockZ = 0.095 + d * 0.35 - recoil * 0.06;
+    // Subtle full-draw tension steady feel + release kickback
+    const tensionX = d > 0.85 ? Math.sin(performance.now() * 0.028) * 0.0025 : 0;
+    const tensionY = d > 0.85 ? Math.cos(performance.now() * 0.034) * 0.0020 : 0;
 
-    _strA.set(0, tipY, tipZ);
-    _strB.set(-0.012, nockY, nockZ);
-    positionStringSegment(strUpper, _strA, _strB);
-
-    _strA.set(0, -tipY, tipZ);
-    positionStringSegment(strLower, _strA, _strB);
-
-    // Slide nocked feathered broadhead arrow smoothly back with the string
-    arrowGroup.visible = hasArrows && recoil < 0.32;
-    arrowGroup.position.set(-0.026, nockY, nockZ - 0.25);
-
-    // Right drawing arm physically pulls the bowstring & arrow nock back toward your cheek!
-    bowDrawArm.position.set(-0.006 + d * 0.015 + recoil * 0.05, nockY - 0.008 - recoil * 0.02, nockZ + 0.010 + recoil * 0.06);
-    bowDrawArm.rotation.set(-0.05 * d + recoil * 0.16, 0.10 - d * 0.10, -0.06 + d * 0.04);
-
-    // v20.2 Clean Skyrim/Horizon FPS Archery Framing: bow tucked cleanly left-of-center with arrow aimed straight at crosshair!
-    const sway = 1.0 - d * 0.72;
-    bowDrawArm.visible = d > 0.06 && hasArrows && recoil < 0.25;
+    // Frame bow + leather bracer cleanly on left-of-center so center crosshair stays 100% clear
     bowPivot.position.set(
-      -0.22 + d * 0.085 + walkBobX * sway,
-      -0.24 + d * 0.075 - walkBobY * sway + recoil * 0.025,
-      -0.62 + d * 0.04 + recoil * 0.04
+      -0.27 + d * 0.065 + walkBobX * sway + tensionX,
+      -0.15 + d * 0.055 - walkBobY * sway + recoil * 0.035 + tensionY,
+      -0.80 + d * 0.04 + recoil * 0.05
     );
     bowPivot.rotation.set(
-      0.01 - d * 0.015 + recoil * 0.07,
-      -0.08 + d * 0.06,
-      -0.26 + d * 0.08
+      recoil * 0.08,
+      -0.04 + d * 0.04,
+      -0.05 + d * 0.05 - recoil * 0.06
+    );
+
+    // Subtle bow limb compression feel as string is drawn
+    bowArmCard.scale.set(1.0 + d * 0.035, 1.0 - d * 0.025, 1.0);
+
+    // Draw the photorealistic broadhead arrow & gloved right hand smoothly back as you pull
+    arrowDrawCard.visible = hasArrows && recoil < 0.30;
+    arrowDrawCard.position.set(
+      0.28 + d * 0.20,
+      0.015 + d * 0.018,
+      0.03 + d * 0.08
+    );
+    arrowDrawCard.rotation.set(
+      0.0,
+      0.18 - d * 0.10,
+      -0.04 + d * 0.03
     );
   }
   updateBowDrawPose(0, 0, 0, 0, true);
@@ -591,16 +314,14 @@ function createFirstPersonWeaponRig() {
       Object.values(this.weapons).forEach((w) => { w.visible = false; });
       rightArmPivot.visible = !isBow;
       bowPivot.visible = isBow;
-      upperArmSleeve.visible = !isBow;
+      upperArmSleeve.visible = false;
       leftArmPivot.visible = false;
       if (!isBow) {
         (this.weapons[realmId] || this.weapons.european).visible = true;
       } else {
-        // Tint bow limbs & fletching to match realm!
-        const tints = { european: 0xffe4c8, chinese: 0xb8f0dc, nordic: 0xe0e8f0, aztec: 0xffdf9e };
-        const fletches = { european: 0xd92b2b, chinese: 0x20b284, nordic: 0xdbeeff, aztec: 0x28c76f };
-        bowWoodMat.color.setHex(tints[realmId] || 0x5c361a);
-        fletchMat.color.setHex(fletches[realmId] || 0xd92b2b);
+        // Keep natural photorealistic walnut wood, stitched leather & forged steel colors
+        bowArmMat.color.setHex(0xffffff);
+        arrowDrawMat.color.setHex(0xffffff);
       }
     },
   };

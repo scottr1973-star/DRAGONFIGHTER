@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dragon-fighter-v20-2-clean-hud-bow-feet';
+const CACHE_NAME = 'dragon-fighter-v20-3-photoreal-bow-arm';
 const CORE_ASSETS = [
   './',
   './index.html',
