@@ -406,6 +406,8 @@ export class OpenWorldBuilder {
     this.realisticSmokeTex = makeRealisticSmokeTex();
     this.shockwaves = [];
     this.treePositions = [];
+    this.forestGroves = [];
+    this.animatedFlames = [];
     this._firePlaneGeo = new THREE.PlaneGeometry(2.6, 4.4);
     this._firePlaneGeo.translate(0, 2.0, 0);
     this._emberGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
@@ -539,6 +541,8 @@ export class OpenWorldBuilder {
     this.firePatches = [];
     this.shockwaves = [];
     this.treePositions = [];
+    this.forestGroves = [];
+    this.animatedFlames = [];
     this.relics = [];
     this.flickerLights = [];
     this.banners = [];
@@ -1019,47 +1023,55 @@ export class OpenWorldBuilder {
         const float PI = 3.14159265359;
 
         float hash21(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.53);
           return fract(p.x * p.y);
         }
+        // v20.1 Skewed-lattice organic gradient-like noise (eliminates axis-aligned square grid artifacts!)
         float noise2(vec2 p) {
           vec2 i = floor(p); vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
           return mix(
-            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-            f.y
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
           );
         }
-        // v19.7 Dual-scale crystal-spring caustic web + submerged riverbed cobble optics
+        const mat2 WROT1 = mat2(0.80, -0.60, 0.60, 0.80);
+        const mat2 WROT2 = mat2(-0.48, -0.877, 0.877, -0.48);
+        const mat2 WROT3 = mat2(0.927, 0.374, -0.374, 0.927);
+        // Subtle organic shallow-water sunlight dappling (non-orthogonal, zero floating grid!)
         float causticWeb(vec2 p, float t) {
-          vec2 p1 = p * 0.48 + vec2(t * 0.16, -t * 0.12);
-          vec2 p2 = p * 0.64 + vec2(-t * 0.13, t * 0.17) + 3.7;
-          vec2 p3 = p * 1.12 + vec2(t * 0.09, t * 0.11) - 2.1;
-          float c1 = abs(noise2(p1) * 2.0 - 1.0);
-          float c2 = abs(noise2(p2) * 2.0 - 1.0);
-          float c3 = abs(noise2(p3) * 2.0 - 1.0);
-          float webMain = pow(1.0 - min(c1, c2), 4.6);
-          float webFine = pow(1.0 - c3, 5.2) * 0.55;
-          return clamp(webMain + webFine, 0.0, 1.35);
+          vec2 p1 = WROT1 * (p * 0.27) + vec2(t * 0.09, -t * 0.07);
+          vec2 p2 = WROT2 * (p * 0.41) + vec2(-t * 0.08, t * 0.11) + 5.3;
+          vec2 p3 = WROT3 * (p * 0.67) + vec2(t * 0.06, t * 0.05) - 2.9;
+          float n1 = noise2(p1 + vec2(noise2(p2 * 0.7), noise2(p3 * 0.7)) * 0.65);
+          float n2 = noise2(p2 - vec2(n1, noise2(p1 * 0.8)) * 0.55);
+          float softDapple = smoothstep(0.42, 0.88, n1 * 0.55 + n2 * 0.45);
+          return clamp(softDapple * 0.65, 0.0, 0.75);
         }
         vec3 submergedCobbles(vec2 p) {
-          float s1 = noise2(p * 1.65);
-          float s2 = noise2(p * 3.4 + 1.9);
-          float mortar = smoothstep(0.18, 0.62, s1 * 0.65 + s2 * 0.35);
-          vec3 slateBlue = vec3(0.10, 0.28, 0.34);
-          vec3 warmOchre = vec3(0.32, 0.30, 0.24);
-          vec3 paleQuartz = vec3(0.28, 0.48, 0.52);
-          vec3 pebble = mix(slateBlue, warmOchre, smoothstep(0.32, 0.72, noise2(p * 0.85 + 7.2)));
-          pebble = mix(pebble, paleQuartz, smoothstep(0.62, 0.90, s2));
-          return pebble * mix(0.55, 1.25, mortar);
+          vec2 rp = WROT1 * p;
+          float s1 = noise2(rp * 1.45);
+          float s2 = noise2(WROT2 * p * 2.9 + 1.9);
+          float mortar = smoothstep(0.22, 0.68, s1 * 0.62 + s2 * 0.38);
+          vec3 slateBlue = vec3(0.10, 0.25, 0.30);
+          vec3 warmOchre = vec3(0.29, 0.27, 0.21);
+          vec3 paleQuartz = vec3(0.24, 0.42, 0.46);
+          vec3 pebble = mix(slateBlue, warmOchre, smoothstep(0.32, 0.72, noise2(WROT3 * p * 0.78 + 7.2)));
+          pebble = mix(pebble, paleQuartz, smoothstep(0.64, 0.90, s2));
+          return pebble * mix(0.60, 1.18, mortar);
         }
+        // Multi-angle irrational-frequency natural pond & stream ripples (zero rectangular grid!)
         float pondRippleH(vec2 p, float t) {
-          return noise2(p * 0.085 + vec2(t * 0.12, -t * 0.16)) * 0.48
-               + noise2(p * 0.22  + vec2(-t * 0.19, t * 0.14)) * 0.30
-               + noise2(p * 0.54  + vec2(t * 0.28, -t * 0.24)) * 0.15
-               + noise2(p * 1.18  + vec2(-t * 0.36, t * 0.31)) * 0.07;
+          vec2 q1 = WROT1 * (p * 0.062) + vec2(t * 0.08, -t * 0.11);
+          vec2 q2 = WROT2 * (p * 0.148) + vec2(-t * 0.13, t * 0.09) + 3.1;
+          vec2 q3 = WROT3 * (p * 0.317) + vec2(t * 0.17, -t * 0.15) - 4.7;
+          vec2 q4 = WROT1 * (WROT3 * (p * 0.613)) + vec2(-t * 0.22, t * 0.19) + 1.8;
+          return noise2(q1) * 0.46
+               + noise2(q2) * 0.30
+               + noise2(q3) * 0.16
+               + noise2(q4) * 0.08;
         }
         vec3 sampleSky(vec3 dir) {
           vec3 d = normalize(dir);
@@ -1082,23 +1094,24 @@ export class OpenWorldBuilder {
           // Calm slow drift in pond, brisker current only in river
           vec2 flowUv = wp - flowDir * (uTime * (0.45 + inRiver * 2.8));
 
-          // Wind-gust patch modulation: realistic ponds alternate between glassy mirror patches & breeze-rippled patches
-          float windPatch = smoothstep(0.28, 0.78, noise2(wp * 0.022 + vec2(uTime * 0.04, -uTime * 0.03)));
-          float rippleAmp = mix(0.45, 1.15, windPatch) * (0.65 + 0.35 * smoothstep(0.0, 1.5, depth));
+          // Calm natural pond & stream breeze modulation (glassy mirror patches + gentle organic breeze ripples)
+          float windPatch = smoothstep(0.26, 0.82, noise2(WROT1 * wp * 0.018 + vec2(uTime * 0.03, -uTime * 0.025)));
+          float rippleAmp = mix(0.22, 0.62, windPatch) * (0.55 + 0.45 * smoothstep(0.0, 1.8, depth)) * (1.0 + inRiver * 0.42);
 
-          vec2 warp = vec2(noise2(flowUv * 0.08 + uTime * 0.07), noise2(flowUv * 0.08 - uTime * 0.06 + 4.3));
-          vec2 wSample = wp + (warp - 0.5) * (1.2 + inRiver * 1.8);
+          vec2 warp = vec2(noise2(WROT2 * flowUv * 0.055 + uTime * 0.05), noise2(WROT3 * flowUv * 0.055 - uTime * 0.045 + 4.3));
+          vec2 wSample = wp + (warp - 0.5) * (0.95 + inRiver * 1.45);
 
-          float eps = 0.42;
+          float eps = 0.55;
           float hC = pondRippleH(wSample, uTime);
           float hX = pondRippleH(wSample + vec2(eps, 0.0), uTime);
           float hZ = pondRippleH(wSample + vec2(0.0, eps), uTime);
 
-          // Fine capillary micro-ripples
-          float microX = (noise2(flowUv * 0.85 + vec2(0.18, 0.0)) - noise2(flowUv * 0.85)) * 0.22;
-          float microZ = (noise2(flowUv * 0.85 + vec2(0.0, 0.18)) - noise2(flowUv * 0.85)) * 0.22;
+          // Subtle rotated capillary micro-ripples (non-orthogonal)
+          vec2 mUv = WROT2 * flowUv * 0.58;
+          float microX = (noise2(mUv + vec2(0.22, 0.0)) - noise2(mUv)) * 0.12;
+          float microZ = (noise2(mUv + vec2(0.0, 0.22)) - noise2(mUv)) * 0.12;
 
-          vec3 N = normalize(vec3(((hC - hX) * 2.2 + microX) * rippleAmp, 1.0, ((hC - hZ) * 2.2 + microZ) * rippleAmp));
+          vec3 N = normalize(vec3(((hC - hX) * 1.55 + microX) * rippleAmp, 1.0, ((hC - hZ) * 1.55 + microZ) * rippleAmp));
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
 
@@ -1115,7 +1128,7 @@ export class OpenWorldBuilder {
           // Crisp sunlit dual-scale underwater caustics glowing through clear shallows to mid-depth (0.08m - 6.8m)
           float causticMask = smoothstep(0.05, 0.38, depth) * (1.0 - smoothstep(2.6, 6.8, depth));
           float caust = causticWeb(flowUv + N.xz * 2.4, uTime);
-          waterBody += vec3(0.24, 0.64, 0.72) * caust * causticMask * 0.95;
+          waterBody += vec3(0.18, 0.46, 0.52) * caust * causticMask * 0.34;
 
           // Luminous subsurface sun scatter inside translucent turquoise water
           float sss = pow(max(0.0, dot(V, -L + N * 0.5)), 2.8) * 0.26;
@@ -1867,11 +1880,11 @@ export class OpenWorldBuilder {
       timber: new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.86, metalness: 0.04 }),
       slate: new THREE.MeshStandardMaterial({ map: slateTex, roughness: 0.78, metalness: 0.08 }),
       stone: new THREE.MeshStandardMaterial({ map: stoneTex, normalMap: stoneNorm, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.88, metalness: 0.05 }),
-      darkWood: new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.9, metalness: 0.04 }),
-      goldTrim: new THREE.MeshStandardMaterial({ color: 0xd4a438, roughness: 0.35, metalness: 0.78 }),
-      bannerRed: new THREE.MeshStandardMaterial({ color: 0x9c181e, roughness: 0.68, side: THREE.DoubleSide }),
-      pagoda: new THREE.MeshStandardMaterial({ map: pagodaTex, roughness: 0.72, metalness: 0.12 }),
-      pagodaRoof: new THREE.MeshStandardMaterial({ color: 0x1e4d46, roughness: 0.55, metalness: 0.22 }),
+      darkWood: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.84, metalness: 0.05 }),
+      goldTrim: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.32, metalness: 0.82 }),
+      bannerRed: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('banner_damask'), roughness: 0.72, side: THREE.DoubleSide }),
+      pagoda: new THREE.MeshStandardMaterial({ map: pagodaTex, roughness: 0.70, metalness: 0.10 }),
+      pagodaRoof: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('jade_roof_tile'), roughness: 0.42, metalness: 0.24 }),
       stave: new THREE.MeshStandardMaterial({ map: staveTex, roughness: 0.88, metalness: 0.06 }),
       aztec: new THREE.MeshStandardMaterial({ map: aztecTex, roughness: 0.86, metalness: 0.06 }),
       win: new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0xffaa38), emissiveIntensity: 1.45, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -2069,16 +2082,32 @@ export class OpenWorldBuilder {
       grp.add(bridge);
       addWin(0, 12.0, 3.32, 0, 2.4, 3.0);
     } else if (kind === 'pagoda') {
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(15.2, 1.8, 15.2), M.stone);
+      plinth.position.y = 0.7; plinth.receiveShadow = true; plinth.castShadow = true;
+      grp.add(plinth);
       for (let t = 0; t < 4; t++) {
         const r = 8.5 - t * 1.4;
         const h = 5.4;
-        const y0 = t * 5.2 + h * 0.5;
+        const y0 = 1.2 + t * 5.2 + h * 0.5;
         const tier = new THREE.Mesh(new THREE.BoxGeometry(r * 1.5, h, r * 1.5), M.pagoda);
-        tier.position.y = y0; tier.castShadow = true;
-        const eaves = new THREE.Mesh(new THREE.ConeGeometry(r * 1.42, 2.8, 4), M.pagodaRoof);
-        eaves.position.y = y0 + h * 0.5 + 1.0; eaves.rotation.y = Math.PI / 4;
-        grp.add(tier, eaves);
+        tier.position.y = y0; tier.castShadow = true; tier.receiveShadow = true;
+        const eaves = new THREE.Mesh(new THREE.ConeGeometry(r * 1.48, 2.9, 4), M.pagodaRoof);
+        eaves.position.y = y0 + h * 0.5 + 1.0; eaves.rotation.y = Math.PI / 4; eaves.castShadow = true;
+        const rimTrim = new THREE.Mesh(new THREE.BoxGeometry(r * 1.62, 0.32, r * 1.62), M.goldTrim);
+        rimTrim.position.y = y0 + h * 0.5 - 0.15;
+        grp.add(tier, eaves, rimTrim);
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, h, 10), M.darkWood);
+            col.position.set(sx * (r * 0.75 + 0.08), y0, sz * (r * 0.75 + 0.08));
+            grp.add(col);
+          }
+        }
       }
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.38, 4.2, 12), M.goldTrim);
+      spire.position.y = 25.8;
+      grp.add(spire);
+      addDoor(0, 3.0, 6.42, 0, 2.8, 4.0);
     } else if (kind === 'stave') {
       const base = new THREE.Mesh(new THREE.BoxGeometry(13.0, 7.0, 16.0), M.stave);
       base.position.y = 3.5; base.castShadow = true;
@@ -2474,6 +2503,80 @@ export class OpenWorldBuilder {
       g.fillStyle = '#1e3554';
       g.beginPath(); g.arc(256, 256, 56, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#f0ca72'; g.lineWidth = 4; g.stroke();
+    } else if (kind === 'carved_oak' || kind === 'dark_timber') {
+      const dark = kind === 'dark_timber';
+      g.fillStyle = dark ? '#341f11' : '#653e22';
+      g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 120; i++) {
+        const y = (i * 4.3) % 512;
+        g.strokeStyle = i % 2 === 0
+          ? (dark ? 'rgba(18,9,4,0.34)' : 'rgba(38,19,8,0.28)')
+          : (dark ? 'rgba(104,68,38,0.16)' : 'rgba(176,120,66,0.20)');
+        g.lineWidth = 1.5 + (i % 4);
+        g.beginPath();
+        g.moveTo(0, y);
+        g.bezierCurveTo(160, y + Math.sin(i) * 14, 340, y - Math.cos(i) * 14, 512, y);
+        g.stroke();
+      }
+      // Wood plank bevel seams & iron stud accents
+      for (let p = 0; p < 4; p++) {
+        const py = p * 128;
+        g.fillStyle = 'rgba(16,8,3,0.52)'; g.fillRect(0, py, 512, 3);
+        g.fillStyle = 'rgba(255,220,175,0.08)'; g.fillRect(0, py + 3, 512, 2);
+      }
+    } else if (kind === 'wrought_iron') {
+      g.fillStyle = '#2d3238'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 900; i++) {
+        const x = (i * 71) % 512, y = (i * 131) % 512;
+        const r = 4 + (i % 9);
+        g.fillStyle = i % 2 === 0 ? 'rgba(85,96,108,0.14)' : 'rgba(12,15,18,0.20)';
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      for (let i = 0; i < 80; i++) {
+        g.strokeStyle = 'rgba(180,196,214,0.10)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(0, (i * 6.5) % 512); g.lineTo(512, (i * 6.5 + 14) % 512); g.stroke();
+      }
+    } else if (kind === 'hammered_gold') {
+      const grad = g.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#c6922c'); grad.addColorStop(0.5, '#e8be58'); grad.addColorStop(1, '#a8751d');
+      g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 650; i++) {
+        const x = (i * 83) % 512, y = (i * 149) % 512;
+        g.fillStyle = i % 2 === 0 ? 'rgba(255,244,195,0.14)' : 'rgba(88,52,8,0.14)';
+        g.beginPath(); g.arc(x, y, 5 + (i % 7), 0, Math.PI * 2); g.fill();
+      }
+    } else if (kind === 'jade_roof_tile') {
+      g.fillStyle = '#18423c'; g.fillRect(0, 0, 512, 512);
+      const cols = 12, rows = 10;
+      const cw = 512 / cols, rh = 512 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const x = col * cw, y = r * rh;
+          const tg = g.createLinearGradient(x, y, x + cw, y + rh);
+          tg.addColorStop(0, '#2c6e62'); tg.addColorStop(0.55, '#1d5249'); tg.addColorStop(1, '#0e2d28');
+          g.fillStyle = tg;
+          g.fillRect(x + 2, y + 2, cw - 4, rh - 3);
+          g.strokeStyle = 'rgba(190,245,230,0.16)';
+          g.lineWidth = 2;
+          g.beginPath(); g.arc(x + cw * 0.5, y + rh - 4, cw * 0.42, 0, Math.PI); g.stroke();
+        }
+      }
+    } else if (kind === 'banner_damask') {
+      g.fillStyle = '#8e181e'; g.fillRect(0, 0, 512, 512);
+      g.strokeStyle = '#d8a640'; g.lineWidth = 18; g.strokeRect(18, 18, 476, 476);
+      for (let y = 0; y < 512; y += 8) {
+        g.fillStyle = y % 16 === 0 ? 'rgba(255,220,160,0.06)' : 'rgba(20,4,4,0.08)';
+        g.fillRect(0, y, 512, 4);
+      }
+      g.fillStyle = 'rgba(226,184,84,0.35)';
+      g.beginPath(); g.moveTo(256, 110); g.lineTo(356, 256); g.lineTo(256, 402); g.lineTo(156, 256); g.closePath(); g.fill();
+    } else if (kind === 'arena_sand') {
+      g.fillStyle = '#ccb48a'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 2400; i++) {
+        const x = (i * 97) % 512, y = (i * 193) % 512;
+        g.fillStyle = i % 3 === 0 ? 'rgba(130,104,68,0.16)' : (i % 3 === 1 ? 'rgba(246,232,202,0.18)' : 'rgba(92,70,44,0.12)');
+        g.fillRect(x, y, 6 + (i % 8), 4 + (i % 6));
+      }
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -2484,6 +2587,42 @@ export class OpenWorldBuilder {
     if (kind === 'plaster_timber') tex.repeat.set(3, 1);
     this._intTexCache[kind] = tex;
     return tex;
+  }
+
+
+  // v20.1 Real multi-plane animated volumetric fire (replaces ALL flat yellow triangle/cone flames!)
+  _createRealisticFlameCluster(w = 1.25, h = 1.65, registerWorldAnim = false) {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({
+      map: this.realisticFlameTex,
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const planeGeo = new THREE.PlaneGeometry(w, h);
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(planeGeo, mat);
+      m.position.y = h * 0.44;
+      m.rotation.y = (i * Math.PI) / 3;
+      grp.add(m);
+    }
+    // Inner bright core tongue slightly offset for organic thickness
+    const inner = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.65, h * 0.78), mat);
+    inner.position.set(0, h * 0.34, 0);
+    inner.rotation.y = Math.PI / 6;
+    grp.add(inner);
+    if (registerWorldAnim) {
+      this.animatedFlames = this.animatedFlames || [];
+      this.animatedFlames.push({
+        group: grp,
+        speed: 4.5 + Math.random() * 2.5,
+        phase: Math.random() * 6.28,
+        baseRotY: Math.random() * Math.PI,
+      });
+    }
+    return grp;
   }
 
   clearInteriorChamber() {
@@ -2527,7 +2666,7 @@ export class OpenWorldBuilder {
       : (bldg.style === 'pyramid'
         ? new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('stone_wall'), color: 0xc2ab82, roughness: 0.85, metalness: 0.04 })
         : new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), roughness: 0.82, metalness: 0.04 }));
-    const beamMat = new THREE.MeshStandardMaterial({ color: 0x331f12, roughness: 0.82, metalness: 0.05 });
+    const beamMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.82, metalness: 0.05 });
 
     // Hand-Hewn Oak Plank Floor & Timber Ceiling
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
@@ -2600,11 +2739,11 @@ export class OpenWorldBuilder {
     }
 
     // Wrought-Iron Hanging Medieval Chandelier with 6 Glowing Candles
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.38, metalness: 0.82 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.30, metalness: 0.84 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x56351d, roughness: 0.74, metalness: 0.05 });
-    const waxMat = new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.65 });
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc44d });
+    const ironMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('wrought_iron'), roughness: 0.42, metalness: 0.78 });
+    const goldMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.30, metalness: 0.84 });
+    const woodMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('carved_oak'), roughness: 0.68, metalness: 0.06 });
+    const waxMat = new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.62 });
+    const intFlames = [];
 
     const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), ironMat);
     chain.position.set(0.2, H - 0.85, -0.4);
@@ -2618,8 +2757,9 @@ export class OpenWorldBuilder {
       const cz = -0.4 + Math.sin(ca) * 1.35;
       const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 6), waxMat);
       candle.position.set(cx, H - 1.48, cz);
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 5), flameMat);
-      fl.position.set(cx, H - 1.28, cz);
+      const fl = this._createRealisticFlameCluster(0.11, 0.20, false);
+      fl.position.set(cx, H - 1.34, cz);
+      intFlames.push({ group: fl, phase: ci * 1.1, speed: 6.2 });
       grp.add(candle, fl);
     }
 
@@ -2632,15 +2772,26 @@ export class OpenWorldBuilder {
     const firebox = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.75, 0.85), new THREE.MeshBasicMaterial({ color: 0x160703 }));
     firebox.position.set(0.4, 0.95, -D / 2 + 1.18);
     grp.add(firebox);
-    const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.3, 7), beamMat);
-    log1.rotation.z = Math.PI / 2; log1.position.set(0.4, 0.22, -D / 2 + 1.48);
-    const embers = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.6), new THREE.MeshBasicMaterial({ color: 0xff4e12 }));
+    const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.38, 12), beamMat);
+    log1.rotation.z = Math.PI / 2; log1.rotation.y = 0.18; log1.position.set(0.4, 0.22, -D / 2 + 1.48);
+    const log2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.24, 12), beamMat);
+    log2.rotation.z = Math.PI / 2; log2.rotation.y = -0.32; log2.position.set(0.42, 0.34, -D / 2 + 1.42);
+    const emberMat = new THREE.MeshStandardMaterial({ color: 0x3a0c04, emissive: 0xff4a0a, emissiveIntensity: 2.2, roughness: 0.85 });
+    const embers = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.16, 0.68), emberMat);
     embers.position.set(0.4, 0.10, -D / 2 + 1.48);
-    grp.add(log1, embers);
+    grp.add(log1, log2, embers);
 
-    const fireCore = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.45, 8), new THREE.MeshBasicMaterial({ color: 0xffaa2b }));
-    fireCore.position.set(0.4, 0.98, -D / 2 + 1.52);
-    grp.add(fireCore);
+    // v20.1 REAL animated multi-plane volumetric fireplace fire (matching dragon fire, zero yellow triangle!)
+    const fireCore = this._createRealisticFlameCluster(1.55, 1.68, false);
+    fireCore.position.set(0.4, 0.18, -D / 2 + 1.48);
+    intFlames.push({ group: fireCore, phase: 0.0, speed: 5.4 });
+    const fireSideL = this._createRealisticFlameCluster(0.85, 1.05, false);
+    fireSideL.position.set(-0.18, 0.16, -D / 2 + 1.44);
+    intFlames.push({ group: fireSideL, phase: 1.9, speed: 6.3 });
+    const fireSideR = this._createRealisticFlameCluster(0.85, 1.08, false);
+    fireSideR.position.set(0.95, 0.16, -D / 2 + 1.45);
+    intFlames.push({ group: fireSideR, phase: 3.7, speed: 5.9 });
+    grp.add(fireCore, fireSideL, fireSideR);
 
     const hearthLight = new THREE.PointLight(0xff9b3d, 6.8, 24, 1.35);
     hearthLight.position.set(0.4, 2.2, -D / 2 + 2.4);
@@ -2675,7 +2826,7 @@ export class OpenWorldBuilder {
     }
 
     // Wall-Mounted Crossed Steel Swords & Heraldic Shield above Fireplace
-    const shieldWall = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.42, 0.12, 6), new THREE.MeshStandardMaterial({ color: 0x8b161c, roughness: 0.45, metalness: 0.35 }));
+    const shieldWall = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.42, 0.12, 16), new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('banner_damask'), roughness: 0.45, metalness: 0.35 }));
     shieldWall.rotation.x = Math.PI / 2;
     shieldWall.position.set(0.4, 4.75, -D / 2 + 0.32);
     const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.65, 0.04), new THREE.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.88 }));
@@ -2732,8 +2883,9 @@ export class OpenWorldBuilder {
       for (const bx of [-2.8, 3.6]) {
         const braz = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 1.35, 10), goldMat);
         braz.position.set(bx, 0.68, -2.4);
-        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 6), flameMat);
-        fl.position.set(bx, 1.62, -2.4);
+        const fl = this._createRealisticFlameCluster(0.75, 0.98, false);
+        fl.position.set(bx, 1.32, -2.4);
+        intFlames.push({ group: fl, phase: bx, speed: 5.8 });
         grp.add(braz, fl);
       }
     } else {
@@ -2830,15 +2982,22 @@ export class OpenWorldBuilder {
       fireCore,
       hearthLight,
     };
-    this._interiorAnim = { fireCore, hearthLight };
+    this._interiorAnim = { fireCore, hearthLight, intFlames };
     return this.interiorMeta;
   }
 
   updateInteriorChamber(time) {
     if (!this._interiorAnim) return;
-    const flick = 0.94 + Math.sin(time * 6.5) * 0.06;
-    this._interiorAnim.fireCore.scale.set(1.0, flick, 1.0);
-    this._interiorAnim.hearthLight.intensity = 6.2 + Math.sin(time * 5.2) * 0.45;
+    const flames = this._interiorAnim.intFlames || [];
+    for (let i = 0; i < flames.length; i++) {
+      const f = flames[i];
+      const t = time * f.speed + f.phase;
+      const sy = 0.88 + Math.sin(t * 1.9) * 0.14 + Math.cos(t * 3.3) * 0.07;
+      const sx = 0.93 + Math.cos(t * 2.4) * 0.08;
+      f.group.scale.set(sx, sy, sx);
+      f.group.rotation.y = Math.sin(t * 0.75) * 0.18;
+    }
+    this._interiorAnim.hearthLight.intensity = 6.4 + Math.sin(time * 7.2) * 0.75 + Math.cos(time * 13.1) * 0.35;
   }
 
   _buildThemePureArchitecture(realmId, def, mySeq) {
@@ -2919,8 +3078,8 @@ export class OpenWorldBuilder {
 
     const R = 44;
     const stoneWallMat = this.matStone;
-    const sandMat = new THREE.MeshStandardMaterial({ color: 0xd6c096, roughness: 0.92, metalness: 0.02 });
-    const tierMat = new THREE.MeshStandardMaterial({ color: 0x8a8275, roughness: 0.88, metalness: 0.04 });
+    const sandMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('arena_sand'), roughness: 0.90, metalness: 0.02 });
+    const tierMat = this.matStone;
 
     // Solid circular stone plinth & sandy combat floor
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(R + 4, R + 8, 8.0, 36), stoneWallMat);
@@ -3001,6 +3160,7 @@ export class OpenWorldBuilder {
 
         // Tournament banner hanging from outer cornice
         const bMat = new THREE.MeshStandardMaterial({
+          map: this._makeInteriorTex('banner_damask'),
           color: bannerCols[i % bannerCols.length],
           roughness: 0.72,
           side: THREE.DoubleSide,
@@ -3018,13 +3178,13 @@ export class OpenWorldBuilder {
     cornice.position.y = 15.6;
     grp.add(cornice);
 
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff6e18 });
     for (let b = 0; b < 8; b++) {
       const ang = (b / 8) * Math.PI * 2;
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.65, 1.2, 8), this.matGold);
-      bowl.position.set(Math.cos(ang) * (R - 2.2), 16.4, Math.sin(ang) * (R - 2.2));
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.6, 7), flameMat);
-      fl.position.set(Math.cos(ang) * (R - 2.2), 17.8, Math.sin(ang) * (R - 2.2));
+      const bx = Math.cos(ang) * (R - 2.2), bz = Math.sin(ang) * (R - 2.2);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.65, 1.2, 12), this.matGold);
+      bowl.position.set(bx, 16.4, bz);
+      const fl = this._createRealisticFlameCluster(2.2, 3.2, true);
+      fl.position.set(bx, 16.9, bz);
       grp.add(bowl, fl);
     }
 
@@ -3198,37 +3358,61 @@ export class OpenWorldBuilder {
       grp.rotation.x = (rand() - 0.5) * 0.055;
       grp.rotation.z = (rand() - 0.5) * 0.055;
       this.realmGroup.add(grp);
+      this.treePositions.push({ x, z, r: Math.max(3.6, w * 0.44), burning: false });
     };
 
+    // v20.1 Biome-Accurate Trees & Real Mountain Timberline:
+    // - Thick lush pines/hardwoods down lower (y < 48), thinning to snow-dusted spruce ONLY on upper alpine timberline (y 48..57)
+    // - Bare snowy peaks above y > 57 (zero trees on pure snow summits!)
+    // - Asia (chinese) mixes green woodland pines, white-bark birch, cherry blossoms & weeping willow (zero lowland snow pines!)
     const pickTreeStyle = (y, rPick) => {
       let mat = primaryTreeMat;
       let aspect = 0.88;
       let h = 12 + rand() * 14;
-      let isSnow = (realmId === 'nordic' || y > 46);
+      const highSnowline = y >= 48;
+      let isSnow = (realmId === 'nordic' || highSnowline);
       if (realmId === 'nordic') {
-        if (rPick < 0.72) {
-          mat = realSnowSpruceMat; aspect = 0.90; h = 13 + rand() * 15;
+        if (y < 22 && rPick < 0.28) {
+          mat = realWoodPineMat; aspect = 0.92; h = 13 + rand() * 14; isSnow = false;
+        } else if (rPick < 0.78) {
+          mat = realSnowSpruceMat; aspect = 0.90; h = 12 + rand() * 14;
         }
-      } else if (y > 46) {
-        mat = realSnowSpruceMat; aspect = 0.88; h = 11 + rand() * 13;
+      } else if (highSnowline) {
+        // Upper alpine snowline transition ONLY (y = 48..57): shorter hardy snow-dusted spruce
+        mat = realSnowSpruceMat; aspect = 0.86; h = 9.5 + rand() * 9.5;
       } else if (realmId === 'european') {
-        if (y >= WATER_LEVEL + 22 && rPick < 0.56) {
+        if (y >= WATER_LEVEL + 20 && rPick < 0.62) {
           mat = realWoodPineMat; aspect = 0.92; h = 14 + rand() * 14;
         } else if (y < WATER_LEVEL + 18 && rPick < 0.14) {
           mat = autumnGoldMat; aspect = 1.12; h = 13 + rand() * 10;
         } else if (y < WATER_LEVEL + 18 && rPick < 0.24) {
           mat = autumnRustMat; aspect = 1.08; h = 12 + rand() * 9;
-        } else if (y < WATER_LEVEL + 20 && rPick < 0.46) {
+        } else if (y < WATER_LEVEL + 20 && rPick < 0.48) {
           mat = oakMat; aspect = 1.08; h = 14 + rand() * 11;
-        } else if (y < WATER_LEVEL + 26 && rPick < 0.68) {
+        } else if (y < WATER_LEVEL + 26 && rPick < 0.70) {
           mat = birchMat; aspect = 0.78; h = 13 + rand() * 10;
-        } else if (rPick >= 0.68) {
+        } else {
           mat = realWoodPineMat; aspect = 0.92; h = 13 + rand() * 13;
         }
       } else if (realmId === 'chinese') {
-        if (y >= WATER_LEVEL + 26 && rPick < 0.44) {
+        // Diverse Asian mountain woodland: green pines, birch, cherry blossom & weeping willow
+        if (y >= WATER_LEVEL + 18 && rPick < 0.44) {
+          mat = realWoodPineMat; aspect = 0.90; h = 13 + rand() * 13;
+        } else if (rPick < 0.24) {
+          mat = birchMat; aspect = 0.80; h = 12 + rand() * 10;
+        } else if (rPick < 0.46) {
+          mat = willowMat; aspect = 1.02; h = 11 + rand() * 9;
+        } else if (rPick < 0.72) {
+          mat = primaryTreeMat; aspect = 0.96; h = 12 + rand() * 10;
+        } else {
           mat = realWoodPineMat; aspect = 0.90; h = 13 + rand() * 12;
-        } else if (rPick < 0.28) {
+        }
+      } else if (realmId === 'aztec') {
+        if (y >= WATER_LEVEL + 22 && rPick < 0.40) {
+          mat = realWoodPineMat; aspect = 0.90; h = 13 + rand() * 12;
+        } else if (rPick < 0.26) {
+          mat = oakMat; aspect = 1.06; h = 13 + rand() * 10;
+        } else if (rPick < 0.42) {
           mat = willowMat; aspect = 1.02; h = 11 + rand() * 9;
         }
       }
@@ -3237,51 +3421,113 @@ export class OpenWorldBuilder {
 
     const isValidTreeSpot = (x, z) => {
       const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL + 3.4 || y > 86) return null;
+      // Real mountain timberline: lush forest on lower/mid slopes, pure bare snow peaks above y > 57!
+      if (y < WATER_LEVEL + 3.4 || y > 57) return null;
+      // Natural alpine thinning between y=46 and y=57 so mountain peaks transition smoothly to bare snow
+      if (y > 46 && rand() < (y - 46) / 13.0) return null;
       const sxSlope = Math.abs(getTerrainHeight(x + 3.5, z) - getTerrainHeight(x - 3.5, z)) / 7.0;
       const szSlope = Math.abs(getTerrainHeight(x, z + 3.5) - getTerrainHeight(x, z - 3.5)) / 7.0;
-      if (Math.max(sxSlope, szSlope) > 0.38) return null;
+      if (Math.max(sxSlope, szSlope) > 0.40) return null;
       for (const lm of landmarks) {
         if (Math.hypot(x - lm.x, z - lm.z) < 62) return null;
       }
       return y;
     };
 
-    // 1A. v19.5 Dense Clustered Natural Forest Groves (48 overlapping multi-layer woodland stands with shaded floors & ferns/junipers!)
+    // 1A. v20.1 Thick Clustered Natural Forest Groves (64 dense woodland stands with shaded floors, ferns & discoverable forest caches!)
+    this.forestGroves = [];
     let grovesBuilt = 0;
-    for (let gTries = 0; gTries < 480 && grovesBuilt < 48 && placed < 640; gTries++) {
-      const gx = (rand() - 0.5) * 1320;
-      const gz = (rand() - 0.5) * 1320;
+    for (let gTries = 0; gTries < 680 && grovesBuilt < 64 && placed < 820; gTries++) {
+      const gx = (rand() - 0.5) * 1360;
+      const gz = (rand() - 0.5) * 1360;
       const gy = isValidTreeSpot(gx, gz);
-      if (gy === null) continue;
+      if (gy === null || gy > 44) continue;
       grovesBuilt++;
-      const groveRadius = 24 + rand() * 28;
-      const treesInGrove = 10 + Math.floor(rand() * 8);
-      for (let t = 0; t < treesInGrove && placed < 640; t++) {
+      const groveRadius = 26 + rand() * 30;
+      const treesInGrove = 11 + Math.floor(rand() * 9);
+      this.forestGroves.push({ x: gx, z: gz, y: gy, r: groveRadius });
+      for (let t = 0; t < treesInGrove && placed < 820; t++) {
         const ang = rand() * Math.PI * 2;
-        const rad = Math.sqrt(rand()) * groveRadius;
+        const rad = (0.18 + Math.sqrt(rand()) * 0.82) * groveRadius; // Leave a small natural clearing in the heart of each grove!
         const tx = gx + Math.cos(ang) * rad;
         const tz = gz + Math.sin(ang) * rad;
         const ty = isValidTreeSpot(tx, tz);
         if (ty === null) continue;
         const { mat, aspect, h, isSnow } = pickTreeStyle(ty, rand());
-        // Taller canopy elders near grove center, younger saplings around outer edge
-        const edgeScale = 0.78 + 0.34 * (1.0 - rad / groveRadius);
+        const edgeScale = 0.80 + 0.36 * (1.0 - rad / groveRadius);
         const fh = h * edgeScale;
         addCrossTree(tx, ty, tz, fh * aspect, fh, mat, 1.75, t % 2 === 0, isSnow);
         placed++;
       }
     }
 
-    // 1B. Natural Woodland Fringe & Hillside Trees (connects groves organically across valleys and ridges)
-    for (let tries = 0; tries < 1600 && placed < 880; tries++) {
-      const x = (rand() - 0.5) * 1420;
-      const z = (rand() - 0.5) * 1420;
+    // 1B. Natural Woodland Fringe & Lower-Slope Mountain Pine Belt (thick pines lower down, thinning toward snowline!)
+    for (let tries = 0; tries < 2000 && placed < 1050; tries++) {
+      const x = (rand() - 0.5) * 1440;
+      const z = (rand() - 0.5) * 1440;
       const y = isValidTreeSpot(x, z);
       if (y === null) continue;
       const { mat, aspect, h, isSnow } = pickTreeStyle(y, rand());
-      addCrossTree(x, y, z, h * aspect, h, mat, 1.75, rand() < 0.45, isSnow);
+      addCrossTree(x, y, z, h * aspect, h, mat, 1.75, rand() < 0.48, isSnow);
       placed++;
+    }
+
+    // 1C. v20.1 Discoverable Forest Treasures, Woodland Shrines & Ranger Campfires tucked inside the thick groves!
+    const chestWoodMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('carved_oak'), roughness: 0.72, metalness: 0.06 });
+    const chestGoldMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.30, metalness: 0.84 });
+    const campStoneMat = this.matStone;
+    const campLogMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.86, metalness: 0.04 });
+    const cacheCount = Math.min(12, this.forestGroves.length);
+    for (let ci = 0; ci < cacheCount; ci++) {
+      const gr = this.forestGroves[ci * Math.max(1, Math.floor(this.forestGroves.length / cacheCount))] || this.forestGroves[ci];
+      if (!gr) continue;
+      const cx = gr.x, cz = gr.z;
+      const cy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(cx, cz));
+      const cacheGrp = new THREE.Group();
+      cacheGrp.position.set(cx, cy, cz);
+
+      // Mossy stone shrine plinth + carved gold-bound treasure chest
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.2, 0.55, 12), campStoneMat);
+      plinth.position.y = 0.25; plinth.receiveShadow = true; plinth.castShadow = true;
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.85, 0.95), chestWoodMat);
+      chest.position.set(0, 0.94, 0); chest.castShadow = true;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 1.02), chestGoldMat);
+      trim.position.set(0, 1.02, 0);
+      cacheGrp.add(plinth, chest, trim);
+
+      // Warm woodland ranger campfire beside the treasure cache (real volumetric fire!)
+      if (ci % 2 === 0) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.18, 8, 14), campStoneMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(2.6, 0.14, 1.4);
+        const logA = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 1.15, 8), campLogMat);
+        logA.rotation.z = Math.PI / 2; logA.rotation.y = 0.5; logA.position.set(2.6, 0.18, 1.4);
+        const logB = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 1.15, 8), campLogMat);
+        logB.rotation.z = Math.PI / 2; logB.rotation.y = -0.6; logB.position.set(2.6, 0.24, 1.4);
+        const campFlame = this._createRealisticFlameCluster(1.15, 1.42, true);
+        campFlame.position.set(2.6, 0.14, 1.4);
+        cacheGrp.add(ring, logA, logB, campFlame);
+      }
+      this.realmGroup.add(cacheGrp);
+
+      // Register collectible glowing Woodland Relic above the chest (+85 Gold!)
+      const relicMesh = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.relicTextures[ci % this.relicTextures.length],
+        transparent: true,
+        depthWrite: false,
+      }));
+      relicMesh.position.set(cx, cy + 2.55, cz);
+      relicMesh.scale.set(2.1, 2.1, 1);
+      this.realmGroup.add(relicMesh);
+      this.relics.push({
+        mesh: relicMesh,
+        baseY: cy + 2.55,
+        phase: ci * 0.9,
+        gold: 85,
+        pickupRadius: 5.5,
+        collected: false,
+        isRing: false,
+      });
     }
 
     // 2. Natural Shoreline Ecosystem: Weeping Willows, Cattail Reeds & Wet Shore Boulders right along the water's edge!
@@ -4138,6 +4384,16 @@ export class OpenWorldBuilder {
     }
     for (const bn of this.banners) {
       bn.cloth.rotation.x = 0.08 + Math.sin(time * 3.2 + bn.phase) * 0.14;
+    }
+    if (this.animatedFlames && this.animatedFlames.length) {
+      for (let i = 0; i < this.animatedFlames.length; i++) {
+        const af = this.animatedFlames[i];
+        const t = time * af.speed + af.phase;
+        const sy = 0.88 + Math.sin(t * 2.1) * 0.14 + Math.cos(t * 3.7) * 0.08;
+        const sx = 0.94 + Math.cos(t * 2.6) * 0.08;
+        af.group.scale.set(sx, sy, sx);
+        af.group.rotation.y = af.baseRotY + Math.sin(t * 0.85) * 0.14;
+      }
     }
     for (const fl of this.flickerLights) {
       fl.light.intensity = fl.base * (0.86 + 0.18 * Math.sin(time * 8 + fl.phase));

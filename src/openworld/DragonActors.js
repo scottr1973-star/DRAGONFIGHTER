@@ -1,7 +1,7 @@
 // Dragon Fighter v8.4 — Photorealistic PBR Dragon GLB Loader, Scale Normal/ORM Maps, 3D Accessories, Flight/Crawl Rigging, Rider Avatar & Wild Dragons
 import * as THREE from 'three';
 import { DRAGON_SPECIES, getSpeciesById } from './DragonCatalog.js';
-import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=15.0';
+import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=20.1';
 
 const SPECIES_SCALE_PBR = {
   crimson_highland:   'tex_crimson_scales',
@@ -65,7 +65,13 @@ export class DragonActorFactory {
     // Upgrade every mesh with crisp PBR scale normal/ORM detail & luminous sunlit speculars
     clone.traverse((o) => {
       if (o.isMesh && o.material) {
+        // v20.1 Ensure ultra-smooth curved shading with zero faceted polygon edges
+        if (o.geometry) {
+          o.geometry = o.geometry.clone();
+          o.geometry.computeVertexNormals();
+        }
         const m = o.material.clone();
+        m.flatShading = false;
         if (m.map) {
           m.map.colorSpace = THREE.SRGBColorSpace;
           m.map.anisotropy = 8;
@@ -190,40 +196,74 @@ export class DragonActorFactory {
       depthWrite: true,
     });
     const ventralCore = new THREE.Group();
-    const chestHull = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), ventralMat);
-    chestHull.scale.set(0.92, 0.72, 1.85);
+    // v20.1 Ultra-smooth organically curved torso, neck & dorsal crest (high-subdivision curves, zero blocky polygons!)
+    const chestHull = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 24), ventralMat);
+    chestHull.scale.set(0.94, 0.74, 1.88);
     chestHull.position.set(0, -0.08, -0.35);
     chestHull.castShadow = true;
     chestHull.receiveShadow = true;
     ventralCore.add(chestHull);
 
-    const neckSternum = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.95, 8, 12), ventralPlateMat);
-    neckSternum.rotation.x = Math.PI * 0.42;
-    neckSternum.position.set(0, 0.08, -1.35);
-    ventralCore.add(neckSternum);
+    // Smooth S-curved muscular dragon neck bridging saddle shoulders to skull (looks sleek & seamless in 1st-person POV!)
+    const neckCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.16, -0.32),
+      new THREE.Vector3(0, 0.28, -0.92),
+      new THREE.Vector3(0, 0.42, -1.52),
+      new THREE.Vector3(0, 0.48, -2.02),
+    ]);
+    const neckMuscle = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 32, 0.33, 24, false), ventralMat);
+    neckMuscle.scale.set(0.96, 1.04, 1.0);
+    neckMuscle.castShadow = true;
+    neckMuscle.receiveShadow = true;
+    ventralCore.add(neckMuscle);
 
-    for (let s = 0; s < 5; s++) {
-      const scute = new THREE.Mesh(new THREE.BoxGeometry(0.76 - s * 0.07, 0.14, 0.42), ventralPlateMat);
-      scute.position.set(0, -0.36 + s * 0.035, -1.05 + s * 0.42);
+    // Sleek overlapping curved ventral belly scutes (smooth ellipsoids instead of flat boxes!)
+    for (let s = 0; s < 7; s++) {
+      const scute = new THREE.Mesh(new THREE.SphereGeometry(0.38 - s * 0.025, 22, 16), ventralPlateMat);
+      scute.scale.set(1.12, 0.26, 0.68);
+      scute.position.set(0, -0.36 + s * 0.032, -1.25 + s * 0.34);
       scute.rotation.x = -0.14;
       ventralCore.add(scute);
     }
-    // v15.0 Sculpted Dorsal Spine Ridges & Glowing Fiery Eyes
+
+    // Smooth swept organic curved dorsal horns & neck crest (visible right in front of rider in 1st-person!)
     const spineMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(spec.tint).lerp(new THREE.Color(0x1f1916), 0.45),
-      roughness: 0.34,
-      metalness: 0.42,
-      envMapIntensity: 1.8,
+      map: pbr.albedo,
+      normalMap: pbr.normal,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      color: new THREE.Color(spec.tint).lerp(new THREE.Color(0x2a1f1a), 0.38),
+      roughness: 0.30,
+      metalness: 0.45,
+      envMapIntensity: 1.9,
     });
-    for (let sp = 0; sp < 8; sp++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.085 - sp * 0.005, 0.34 - sp * 0.015, 5), spineMat);
-      spike.position.set(0, 0.46 - sp * 0.03, -1.05 + sp * 0.34);
-      spike.rotation.x = -0.45;
-      ventralCore.add(spike);
+    for (let sp = 0; sp < 10; sp++) {
+      const t = sp / 9;
+      const pt = neckCurve.getPoint(Math.max(0.0, 1.0 - t * 1.15));
+      const baseZ = sp < 5 ? pt.z : (-0.30 + (sp - 4) * 0.34);
+      const baseY = sp < 5 ? (pt.y + 0.28) : (0.44 - (sp - 4) * 0.035);
+      const hLen = 0.26 - sp * 0.008;
+      const hornCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, hLen * 0.58, hLen * 0.28),
+        new THREE.Vector3(0, hLen * 0.92, hLen * 0.72),
+      ]);
+      const crestSpike = new THREE.Mesh(new THREE.TubeGeometry(hornCurve, 12, 0.042 - sp * 0.002, 12, false), spineMat);
+      crestSpike.position.set(0, baseY, baseZ);
+      ventralCore.add(crestSpike);
+    }
+    // Sweeping curved crown horns framing the dragon's head in 1st-person view
+    for (const hx of [-1, 1]) {
+      const hCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(hx * 0.16, 0.62, -1.96),
+        new THREE.Vector3(hx * 0.30, 0.78, -1.62),
+        new THREE.Vector3(hx * 0.42, 0.88, -1.24),
+      ]);
+      const crownHorn = new THREE.Mesh(new THREE.TubeGeometry(hCurve, 16, 0.048, 14, false), spineMat);
+      ventralCore.add(crownHorn);
     }
     const eyeMat = new THREE.MeshBasicMaterial({ color: spec.breathColor || 0xffaa22 });
     for (const ex of [-0.17, 0.17]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), eyeMat);
       eye.position.set(ex, 0.56, -2.08);
       ventralCore.add(eye);
     }
@@ -270,19 +310,21 @@ export class DragonActorFactory {
         const wingNode = side < 0 ? rig.wingL : rig.wingR;
         if (wingNode) {
           wingNode.position.x *= 0.74;
-          const wingBicep = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), shoulderMat);
-          wingBicep.scale.set(1.35, 0.72, 1.15);
+          const wingBicep = new THREE.Mesh(new THREE.SphereGeometry(0.46, 26, 20), shoulderMat);
+          wingBicep.scale.set(1.38, 0.74, 1.18);
           wingBicep.position.set(side * 0.12, 0.04, 0.02);
           wingNode.add(wingBicep);
         }
-        const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12), shoulderMat);
-        deltoid.scale.set(1.18, 0.78, 1.38);
-        deltoid.position.set(side * 0.62, 0.24, -0.22);
+        const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.58, 28, 22), shoulderMat);
+        deltoid.scale.set(1.20, 0.80, 1.42);
+        deltoid.position.set(side * 0.60, 0.24, -0.22);
         ventralCore.add(deltoid);
-        const scapularRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 0.82, 10), shoulderMat);
-        scapularRidge.rotation.z = side * 0.78;
-        scapularRidge.rotation.x = 0.22;
-        scapularRidge.position.set(side * 0.44, 0.44, -0.18);
+        const scapCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.16, 0.46, -0.16),
+          new THREE.Vector3(side * 0.46, 0.44, -0.20),
+          new THREE.Vector3(side * 0.76, 0.28, -0.24),
+        ]);
+        const scapularRidge = new THREE.Mesh(new THREE.TubeGeometry(scapCurve, 18, 0.22, 16, false), shoulderMat);
         ventralCore.add(scapularRidge);
       }
     } catch {}
@@ -743,12 +785,16 @@ export class WildDragonManager {
     return best;
   }
 
-  checkProjectileHit(pos, radius, dmg, onFoeDown) {
+  checkProjectileHit(pos, radius, dmg, onFoeDown, fromFootArrow = false) {
     for (const w of this.wilds) {
       if (!w.alive || w.faction !== 'foe') continue;
       if (w.rig.root.position.distanceTo(pos) < radius + 5.5) {
         w.hp -= dmg;
-        w.engageTimer = 90; // Lock into 1.5-minute battle when struck!
+        if (fromFootArrow) {
+          w.footProvokeTimer = 10.0; // Brief retaliation pass only if directly struck by player arrow!
+        } else {
+          w.engageTimer = 90; // Lock into 1.5-minute aerial battle when struck from the sky!
+        }
         if (w.hp <= 0) {
           w.alive = false;
           w.respawnTimer = 45;
@@ -776,7 +822,7 @@ export class WildDragonManager {
   _spawnSkyBolt(origin, targetPos, faction) {
     const mesh = new THREE.Mesh(
       this._boltGeo,
-      faction === 'foe' ? this._foeBoltMat : this._allyBoltMat
+      (faction === 'foe' || faction === 'foe_sky') ? this._foeBoltMat : this._allyBoltMat
     );
     mesh.position.copy(origin);
     const dir = targetPos.clone().sub(origin).normalize();
@@ -789,8 +835,9 @@ export class WildDragonManager {
     });
   }
 
-  update(dt, time, playerPos = null, onPlayerHit = null, onFoeDown = null) {
+  update(dt, time, playerPos = null, onPlayerHit = null, onFoeDown = null, playerOnFoot = false) {
     const foes = this.wilds.filter(w => w.alive && w.faction === 'foe');
+    const allies = this.wilds.filter(w => w.alive && w.faction === 'ally');
 
     for (const w of this.wilds) {
       if (!w.alive) {
@@ -820,12 +867,27 @@ export class WildDragonManager {
 
       let targetX, targetY, targetZ, bank = w.speed > 0 ? -0.32 : 0.32;
 
-      if (w.faction === 'foe' && playerPos) {
-        const distP = w.rig.root.position.distanceTo(playerPos);
-        if (distP < 165) {
-          w.engageTimer = Math.max(w.engageTimer, 90); // 1.5-minute persistent aerial battle
+      if (w.faction === 'foe') {
+        w.footProvokeTimer = Math.max(0, (w.footProvokeTimer || 0) - dt);
+        const distP = playerPos ? w.rig.root.position.distanceTo(playerPos) : 9999;
+
+        // v20.1: Sky dragons care about OTHER DRAGONS in the sky — NOT some human walking on foot!
+        if (!playerOnFoot && playerPos && distP < 165) {
+          w.engageTimer = Math.max(w.engageTimer, 90);
+        } else if (playerOnFoot && w.footProvokeTimer <= 0) {
+          w.engageTimer = 0; // Disengage from grounded player immediately so they aren't spammed by dragonfire!
         }
-        if (w.engageTimer > 0) {
+
+        // Find nearest rival sky dragon (ally) to duel in the sky!
+        let nearAlly = null;
+        let nearAllyD = 340;
+        for (const a of allies) {
+          const d = w.rig.root.position.distanceTo(a.rig.root.position);
+          if (d < nearAllyD) { nearAllyD = d; nearAlly = a; }
+        }
+
+        if (!playerOnFoot && w.engageTimer > 0 && playerPos) {
+          // Aerial dogfight against mounted player dragon
           w.engageTimer = Math.max(0, w.engageTimer - dt);
           const orbitAng = time * 0.62 + w.phase;
           targetX = playerPos.x + Math.cos(orbitAng) * 58;
@@ -837,6 +899,32 @@ export class WildDragonManager {
             w.fireCd = 2.8 + Math.random() * 1.6;
             w.jawOpen = 1.0;
             this._spawnSkyBolt(w.rig.root.position.clone().add(new THREE.Vector3(0, 1, 0)), playerPos, 'foe');
+          }
+        } else if (playerOnFoot && w.footProvokeTimer > 0 && playerPos && distP < 130) {
+          // Only if directly shot by player arrow on foot: one brief flyby pass, then back to sky duels
+          const orbitAng = time * 0.55 + w.phase;
+          targetX = playerPos.x + Math.cos(orbitAng) * 72;
+          targetZ = playerPos.z + Math.sin(orbitAng) * 72;
+          const gy = Math.max(WATER_LEVEL + 10, getTerrainHeight(targetX, targetZ));
+          targetY = Math.max(gy + 26, playerPos.y + 24);
+          bank = -0.35;
+          if (w.fireCd <= 0) {
+            w.fireCd = 5.5 + Math.random() * 2.5;
+            w.jawOpen = 1.0;
+            this._spawnSkyBolt(w.rig.root.position.clone().add(new THREE.Vector3(0, 1, 0)), playerPos, 'foe');
+          }
+        } else if (nearAlly) {
+          // Dramatic dragon-vs-dragon aerial duel in the sky!
+          const orbitAng = time * 0.56 + w.phase;
+          targetX = nearAlly.rig.root.position.x + Math.cos(orbitAng) * 52;
+          targetZ = nearAlly.rig.root.position.z + Math.sin(orbitAng) * 52;
+          const gy = Math.max(WATER_LEVEL + 12, getTerrainHeight(targetX, targetZ));
+          targetY = Math.max(gy + 28, nearAlly.rig.root.position.y + Math.sin(time * 1.2 + w.phase) * 10);
+          bank = -0.40;
+          if (nearAllyD < 145 && w.fireCd <= 0) {
+            w.fireCd = 2.6 + Math.random() * 1.6;
+            w.jawOpen = 1.0;
+            this._spawnSkyBolt(w.rig.root.position.clone().add(new THREE.Vector3(0, 1, 0)), nearAlly.rig.root.position, 'foe_sky');
           }
         } else {
           const ang = time * w.speed + w.phase;
@@ -902,7 +990,7 @@ export class WildDragonManager {
       b.mesh.position.addScaledVector(b.vel, dt);
       let remove = b.life <= 0;
 
-      if (!remove && b.faction === 'foe' && playerPos && b.mesh.position.distanceTo(playerPos) < 6.2) {
+      if (!remove && b.faction === 'foe' && !playerOnFoot && playerPos && b.mesh.position.distanceTo(playerPos) < 6.2) {
         remove = true;
         if (onPlayerHit) onPlayerHit(10, b.mesh.position);
       } else if (!remove && b.faction === 'ally') {

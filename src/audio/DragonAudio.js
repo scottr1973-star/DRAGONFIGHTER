@@ -15,6 +15,8 @@ export class DragonAudio {
     this.breathGain = null;
     this.breathFilter = null;
     this.breathActive = false;
+    this._lastStepIdx = -1;
+    this._lastBrushIdx = -1;
   }
 
   start() {
@@ -50,7 +52,14 @@ export class DragonAudio {
       ['flap', './assets/sfx/sfx_wing_flap.wav'],
       ['explosion', './assets/sfx/sfx_dragon_explosion.wav'],
       ['relic', './assets/sfx/sfx_relic_pickup.wav'],
-      ['hit', './assets/sfx/sfx_hit_impact.wav']
+      ['hit', './assets/sfx/sfx_hit_impact.wav'],
+      ['step_snow_1', './assets/sfx/sfx_step_snow_1.wav'],
+      ['step_snow_2', './assets/sfx/sfx_step_snow_2.wav'],
+      ['step_snow_3', './assets/sfx/sfx_step_snow_3.wav'],
+      ['step_snow_4', './assets/sfx/sfx_step_snow_4.wav'],
+      ['brush_rustle_1', './assets/sfx/sfx_brush_rustle_1.wav'],
+      ['brush_rustle_2', './assets/sfx/sfx_brush_rustle_2.wav'],
+      ['brush_rustle_3', './assets/sfx/sfx_brush_rustle_3.wav']
     ];
     await Promise.all(manifest.map(async ([key, url]) => {
       try {
@@ -171,7 +180,55 @@ export class DragonAudio {
     o.stop(t + 0.25);
   }
 
-  playFootstep(inWater = false, sprint = false) {
+  _pickVariant(prefix, count, lastKeyProp) {
+    const available = [];
+    for (let i = 1; i <= count; i++) {
+      const k = `${prefix}${i}`;
+      if (this.buffers.has(k)) available.push({ i, buf: this.buffers.get(k) });
+    }
+    if (!available.length) return null;
+    let pool = available;
+    if (available.length > 1) {
+      pool = available.filter((v) => v.i !== this[lastKeyProp]);
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    this[lastKeyProp] = chosen.i;
+    return chosen.buf;
+  }
+
+  playBrushRustle(sprint = false) {
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    const buf = this._pickVariant('brush_rustle_', 3, '_lastBrushIdx');
+    if (buf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = (sprint ? 1.02 : 0.93) + Math.random() * 0.14;
+      const g = this.ctx.createGain();
+      g.gain.value = (sprint ? 0.50 : 0.34) * (0.9 + Math.random() * 0.2);
+      src.connect(g).connect(this.ctx.destination);
+      src.start(0);
+      return;
+    }
+    // Lightweight fallback if brush WAVs haven't finished decoding
+    if (!this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1600, t);
+    bp.Q.value = 0.8;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(sprint ? 0.11 : 0.07, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    src.connect(bp).connect(g).connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + 0.40);
+  }
+
+  playFootstep(inWater = false, sprint = false, surface = 'snow') {
     if (!this.ctx || !this.noiseBuffer) return;
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const t = this.ctx.currentTime;
@@ -221,7 +278,30 @@ export class DragonAudio {
       o.stop(t + 0.13);
       return;
     }
-    // Subtle dry grass/stone footstep crunch
+    // v20.0 Real field-recorded crunching snow / woodland footstep foley
+    const stepBuf = this._pickVariant('step_snow_', 4, '_lastStepIdx');
+    if (stepBuf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = stepBuf;
+      const g = this.ctx.createGain();
+      if (surface === 'snow') {
+        src.playbackRate.value = (sprint ? 1.03 : 0.94) + Math.random() * 0.14;
+        g.gain.value = (sprint ? 0.58 : 0.42) * (0.9 + Math.random() * 0.18);
+        src.connect(g).connect(this.ctx.destination);
+      } else {
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = surface === 'stone' ? 2100 : 2850;
+        src.playbackRate.value = (surface === 'stone' ? 1.10 : 0.85) + Math.random() * 0.14;
+        g.gain.value = (surface === 'stone'
+          ? (sprint ? 0.30 : 0.21)
+          : (sprint ? 0.48 : 0.34)) * (0.9 + Math.random() * 0.18);
+        src.connect(lp).connect(g).connect(this.ctx.destination);
+      }
+      src.start(0);
+      return;
+    }
+    // Fallback procedural crunch while WAVs finish decoding
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const lp = this.ctx.createBiquadFilter();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dragon-fighter-v19-9-real-bow-npc-ai';
+const CACHE_NAME = 'dragon-fighter-v20-1-polished-world-dragons';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,14 @@ const CORE_ASSETS = [
   './src/styles/hud.css',
   './src/openworld/openworld.css',
   './assets/ui/bow_recurve_real_arm.png',
-  './assets/ui/bow_arrow_real_drawn.png'
+  './assets/ui/bow_arrow_real_drawn.png',
+  './assets/sfx/sfx_step_snow_1.wav',
+  './assets/sfx/sfx_step_snow_2.wav',
+  './assets/sfx/sfx_step_snow_3.wav',
+  './assets/sfx/sfx_step_snow_4.wav',
+  './assets/sfx/sfx_brush_rustle_1.wav',
+  './assets/sfx/sfx_brush_rustle_2.wav',
+  './assets/sfx/sfx_brush_rustle_3.wav'
 ];
 
 self.addEventListener('install', (e) => {

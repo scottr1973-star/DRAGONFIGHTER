@@ -282,7 +282,7 @@ export class CombatSystem {
     this.activeBattleTimer = 0;
   }
 
-  spawnRealmEncounters(realmId, landmarkCenters) {
+  spawnRealmEncounters(realmId, landmarkCenters, forestGroves = []) {
     this.clearRealm();
     this.realmId = realmId;
     this.theme = REALM_COMBAT_THEMES[realmId] || REALM_COMBAT_THEMES.european;
@@ -291,7 +291,7 @@ export class CombatSystem {
     const bowTex = this._loadTex('./assets/combat/wpn_longbow.png');
     const quiverTex = this._loadTex('./assets/combat/wpn_quiver_arrows.png');
 
-    // Spawn 10 photorealistic Realm Warrior NPCs in patrols around outposts & wilderness
+    // Spawn 10 photorealistic Realm Warrior NPCs in patrols around outposts & citadels
     const spawnOffsets = [
       [26, 22], [-28, 24], [36, -18], [-34, -22], [0, 48],
       [68, 42], [-72, 38], [55, -55], [-58, -60], [18, -78],
@@ -305,6 +305,23 @@ export class CombatSystem {
       const z = anchor.z + oz;
       this._spawnWarrior(x, z, enemyTex, idx);
     });
+
+    // v20.1 Spawn 8 Woodland Rangers, Scouts & Forest Patrol NPCs + Hidden Quivers inside the thick forest groves!
+    if (Array.isArray(forestGroves) && forestGroves.length > 0) {
+      const woodsCount = Math.min(8, forestGroves.length);
+      const step = Math.max(1, Math.floor(forestGroves.length / woodsCount));
+      for (let wi = 0; wi < woodsCount; wi++) {
+        const g = forestGroves[(wi * step) % forestGroves.length];
+        if (!g) continue;
+        const wx = g.x + Math.cos(wi * 1.9) * 7.5;
+        const wz = g.z + Math.sin(wi * 1.9) * 7.5;
+        // Prefer odd indices so woodland patrols include ranged forest scouts/archers!
+        this._spawnWarrior(wx, wz, enemyTex, 100 + wi * 2 + 1);
+        if (wi % 2 === 0) {
+          this._spawnPickup('arrows', g.x - 4.2, g.z + 3.8, quiverTex, `${this.theme.arrowName} (+12)`, 0xffffff);
+        }
+      }
+    }
 
     // Spawn a discoverable Realm-Matched Bow Pickup near the starting road/outpost if not yet found
     const bowSpot = { x: base.x + 14, z: base.z + 36 };
@@ -901,25 +918,41 @@ export class CombatSystem {
   _fireArrow(playerPos, aimDir, drawPower = 0.75) {
     const grp = new THREE.Group();
     const dir = aimDir.clone().normalize();
+    // v20.1 Proper +Z-forward war arrow (Object3D.lookAt aligns +Z with velocity!)
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.028, 1.35, 6),
-      new THREE.MeshStandardMaterial({ color: this.theme.arrowShaftColor, roughness: 0.7 })
+      new THREE.CylinderGeometry(0.022, 0.020, 1.32, 8),
+      new THREE.MeshStandardMaterial({ color: this.theme.arrowShaftColor, roughness: 0.65 })
     );
     shaft.rotation.x = Math.PI / 2;
+    const ferrule = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.024, 0.08, 8),
+      new THREE.MeshStandardMaterial({ color: this.theme.arrowTipColor, metalness: 0.82, roughness: 0.24 })
+    );
+    ferrule.rotation.x = Math.PI / 2;
+    ferrule.position.z = 0.64;
     const tip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.068, 0.26, 4),
-      new THREE.MeshStandardMaterial({ color: this.theme.arrowTipColor, metalness: 0.75, roughness: 0.25 })
+      new THREE.ConeGeometry(0.058, 0.26, 4),
+      new THREE.MeshStandardMaterial({ color: this.theme.arrowTipColor, metalness: 0.85, roughness: 0.20 })
     );
-    tip.rotation.x = -Math.PI / 2;
-    tip.position.z = -0.76;
-    const fletch = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.02, 0.28),
-      new THREE.MeshBasicMaterial({ color: this.theme.arrowFletchColor })
-    );
-    fletch.position.z = 0.56;
-    grp.add(shaft, tip, fletch);
+    tip.rotation.x = Math.PI / 2; // Point broadhead forward along +Z!
+    tip.position.z = 0.78;
 
-    const start = playerPos.clone().add(new THREE.Vector3(0, 1.55, 0)).addScaledVector(dir, 1.1);
+    // 3 radial angled feathered fletching vanes at the arrow tail (-Z)
+    const fletchMat = new THREE.MeshStandardMaterial({
+      color: this.theme.arrowFletchColor, roughness: 0.72, side: THREE.DoubleSide
+    });
+    const vaneGeo = new THREE.PlaneGeometry(0.11, 0.28);
+    for (let f = 0; f < 3; f++) {
+      const ang = (f * Math.PI * 2) / 3;
+      const vane = new THREE.Mesh(vaneGeo, fletchMat);
+      vane.position.set(Math.cos(ang) * 0.052, Math.sin(ang) * 0.052, -0.52);
+      vane.rotation.x = Math.PI / 2;
+      vane.rotation.y = -ang;
+      grp.add(vane);
+    }
+    grp.add(shaft, ferrule, tip);
+
+    const start = playerPos.clone().add(new THREE.Vector3(0, 1.62, 0)).addScaledVector(dir, 1.05);
     grp.position.copy(start);
     grp.lookAt(start.clone().add(dir));
     this.group.add(grp);
@@ -1056,7 +1089,7 @@ export class CombatSystem {
     }
   }
 
-  update(dt, time, playerPos, isOnFoot, camera, interiorBounds = null) {
+  update(dt, time, playerPos, isOnFoot, camera, interiorBounds = null, onArrowSkyCheck = null) {
     if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
     if (this.swingAnim > 0) this.swingAnim = Math.max(0, this.swingAnim - dt * 2.35);
     if (this.camShake > 0) this.camShake = Math.max(0, this.camShake - dt * 1.4);
@@ -1105,11 +1138,15 @@ export class CombatSystem {
           const dz = ar.grp.position.z - en.pos.z;
           const dy = ar.grp.position.y - (en.pos.y + 1.5);
           if (Math.hypot(dx, dz) < 1.35 && Math.abs(dy) < 1.75) {
-            this.damageEnemy(en, 48, ar.vel.clone().normalize(), false);
+            this.damageEnemy(en, ar.dmg || 48, ar.vel.clone().normalize(), false);
             this.audio.play('hit', 0.68, 1.15);
             hit = true;
             break;
           }
+        }
+        if (!hit && onArrowSkyCheck && onArrowSkyCheck(ar.grp.position, ar.dmg || 48)) {
+          this.audio.play('hit', 0.68, 1.08);
+          hit = true;
         }
         if (hit) {
           this.group.remove(ar.grp);

@@ -17,9 +17,9 @@ import { createPhotoGradePass } from '../graphics/photoGradePass.js';
 import { FireballVfxManager } from '../graphics/fireballFx.js';
 import { VolumetricExplosionManager } from '../graphics/explosionFx.js';
 import { DRAGON_SPECIES, DRAGON_ACCESSORIES, getSpeciesById, getAccessoryById } from './DragonCatalog.js';
-import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=15.0';
-import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=15.0';
-import { CombatSystem } from './CombatSystem.js?v=15.0';
+import { OpenWorldBuilder, getTerrainHeight, WATER_LEVEL, REALM_WORLD_DEFS } from './OpenWorldBuilder.js?v=20.1';
+import { DragonActorFactory, animateOpenWorldDragon, WildDragonManager } from './DragonActors.js?v=20.1';
+import { CombatSystem } from './CombatSystem.js?v=20.1';
 
 // Register PWA Service Worker
 if ('serviceWorker' in navigator) {
@@ -331,28 +331,28 @@ function createFirstPersonWeaponRig() {
   root.add(bowPivot);
 
   const bowWoodMat = new THREE.MeshStandardMaterial({
-    map: archTex.woodTex, color: 0xffffff, roughness: 0.42, metalness: 0.08, depthTest: false, depthWrite: false,
+    map: archTex.woodTex, color: 0xffffff, roughness: 0.42, metalness: 0.08, depthTest: true, depthWrite: true,
   });
   const bowLeatherMat = new THREE.MeshStandardMaterial({
-    map: archTex.leatherTex, color: 0xffffff, roughness: 0.76, metalness: 0.06, depthTest: false, depthWrite: false,
+    map: archTex.leatherTex, color: 0xffffff, roughness: 0.76, metalness: 0.06, depthTest: true, depthWrite: true,
   });
   const bowSkinMat = new THREE.MeshStandardMaterial({
-    map: archTex.skinTex, color: 0xffffff, roughness: 0.62, metalness: 0.02, depthTest: false, depthWrite: false,
+    map: archTex.skinTex, color: 0xffffff, roughness: 0.62, metalness: 0.02, depthTest: true, depthWrite: true,
   });
   const bowGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xd9a84e, roughness: 0.28, metalness: 0.86, depthTest: false, depthWrite: false,
+    color: 0xd9a84e, roughness: 0.28, metalness: 0.86, depthTest: true, depthWrite: true,
   });
   const bowSteelMat = new THREE.MeshStandardMaterial({
-    color: 0xdce6f0, roughness: 0.20, metalness: 0.92, depthTest: false, depthWrite: false,
+    color: 0xdce6f0, roughness: 0.20, metalness: 0.92, depthTest: true, depthWrite: true,
   });
   const bowHornMat = new THREE.MeshStandardMaterial({
-    color: 0xe6dcc4, roughness: 0.45, metalness: 0.05, depthTest: false, depthWrite: false,
+    color: 0xe6dcc4, roughness: 0.45, metalness: 0.05, depthTest: true, depthWrite: true,
   });
   const bowStringMat = new THREE.MeshBasicMaterial({
-    color: 0xf2e8d2, depthTest: false, depthWrite: false,
+    color: 0xf2e8d2, depthTest: true, depthWrite: true,
   });
   const bowTunicMat = new THREE.MeshStandardMaterial({
-    color: 0x2a313a, roughness: 0.88, metalness: 0.04, depthTest: false, depthWrite: false,
+    color: 0x2a313a, roughness: 0.88, metalness: 0.04, depthTest: true, depthWrite: true,
   });
 
   // Sculpted contoured leather-wrapped bow riser + carved arrow shelf
@@ -463,7 +463,7 @@ function createFirstPersonWeaponRig() {
 
   // 3 Angled Real-Striped Feather Fletching Vanes
   const fletchMat = new THREE.MeshStandardMaterial({
-    map: archTex.featherTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.78, depthTest: false, depthWrite: false,
+    map: archTex.featherTex, transparent: true, alphaTest: 0.30, side: THREE.DoubleSide, roughness: 0.78, depthTest: true, depthWrite: true,
   });
   for (let f = 0; f < 3; f++) {
     const vane = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.145), fletchMat);
@@ -617,7 +617,7 @@ function createFirstPersonWeaponRig() {
         (this.weapons[realmId] || this.weapons.european).visible = true;
       } else {
         // Tint bow limbs & fletching to match realm!
-        const tints = { european: 0x5c361a, chinese: 0x1d5c46, nordic: 0x695a4c, aztec: 0x7c481c };
+        const tints = { european: 0xffe4c8, chinese: 0xb8f0dc, nordic: 0xe0e8f0, aztec: 0xffdf9e };
         const fletches = { european: 0xd92b2b, chinese: 0x20b284, nordic: 0xdbeeff, aztec: 0x28c76f };
         bowWoodMat.color.setHex(tints[realmId] || 0x5c361a);
         fletchMat.color.setHex(fletches[realmId] || 0xd92b2b);
@@ -749,7 +749,7 @@ async function mountDragonSpecies(speciesId) {
 // Initialize starter realm encounters & soaring sky dragons
 mountDragonSpecies(profile.activeDragonId);
 wildManager.spawnWildDragons('european');
-combat.spawnRealmEncounters('european', REALM_WORLD_DEFS.european.landmarks);
+combat.spawnRealmEncounters('european', REALM_WORLD_DEFS.european.landmarks, world.forestGroves);
 
 // --- CINEMATIC MEMORY-SAVING REALM TRANSITION SCENE ---
 function transitionToRealm(realmId) {
@@ -784,7 +784,7 @@ function transitionToRealm(realmId) {
 
     // Stream realm-pure wild sky dragons & warrior NPCs + bow/arrows
     wildManager.spawnWildDragons(def.id);
-    combat.spawnRealmEncounters(def.id, def.landmarks);
+    combat.spawnRealmEncounters(def.id, def.landmarks, world.forestGroves);
     updateWeaponHud();
 
     setTimeout(() => {
@@ -1265,7 +1265,7 @@ function updateHudLabels() {
   const fireL = document.getElementById('tFireL');
   const fireR = document.getElementById('tFireR');
   const novaBtn = document.getElementById('tNova');
-  const fireLbl = onFoot ? '<span class="ico">⚔️</span>STRIKE' : '<span class="ico">🔥</span>FLAME';
+  const fireLbl = onFoot ? (combat.equippedSlot === 'bow' && combat.hasBow ? '<span class="ico">🏹</span>DRAW' : '<span class="ico">⚔️</span>STRIKE') : '<span class="ico">🔥</span>FLAME';
   if (fireL) fireL.innerHTML = fireLbl;
   if (fireR) fireR.innerHTML = fireLbl;
   if (novaBtn) novaBtn.innerHTML = onFoot ? '<span class="ico">🏹</span>WEAPON' : '<span class="ico">☄️</span>NOVA';
@@ -1763,9 +1763,33 @@ function animate(now) {
           if (state._footstepCd <= 0) {
             const rawGroundY = state.inInterior ? 20 : getTerrainHeight(state.riderPos.x, state.riderPos.z);
             const inWater = !state.inInterior && rawGroundY <= WATER_LEVEL + 0.95;
-            audio.playFootstep(inWater, boost);
+            const surface = state.inInterior ? 'stone' : ((state.realmId === 'nordic' || rawGroundY > 44) ? 'snow' : 'earth');
+            audio.playFootstep(inWater, boost, surface);
             if (inWater) spawnWaterRipple(state.riderPos.x, state.riderPos.z, boost ? 1.35 : 1.0);
-            state._footstepCd = boost ? 0.27 : 0.41;
+            state._footstepCd = boost ? 0.28 : 0.43;
+          }
+          // v20.0 Real field-recorded pushing-through-brush / pine branch rustle when walking near foliage
+          if (!state.inInterior && Array.isArray(world.treePositions) && world.treePositions.length) {
+            state._brushCd = (state._brushCd || 0) - dt;
+            if (state._brushCd <= 0) {
+              const rx = state.riderPos.x;
+              const rz = state.riderPos.z;
+              let brushed = false;
+              for (let i = 0; i < world.treePositions.length; i++) {
+                const tr = world.treePositions[i];
+                const dx = rx - tr.x;
+                const dz = rz - tr.z;
+                const thresh = (tr.r || 4.0) + 1.2;
+                if (dx * dx + dz * dz < thresh * thresh) {
+                  brushed = true;
+                  break;
+                }
+              }
+              if (brushed) {
+                audio.playBrushRustle(boost);
+                state._brushCd = boost ? (0.65 + Math.random() * 0.25) : (0.95 + Math.random() * 0.40);
+              }
+            }
           }
         }
       } else {
@@ -1823,7 +1847,6 @@ function animate(now) {
             state.bowReleaseRecoil = Math.max(0.0, state.bowReleaseRecoil - dt * 4.5);
           }
           fpWeaponRig.updateBowDrawPose(state.bowDraw, state.bowReleaseRecoil, walkBobX, walkBobY, combat.arrowsCount > 0);
-          if (typeof bowPivot !== 'undefined' && bowPivot) bowPivot.visible = false;
           if (footCrosshair) {
             footCrosshair.classList.toggle('drawing', state.bowDraw > 0.08);
             const cScale = 1.0 - state.bowDraw * 0.36;
@@ -2022,10 +2045,11 @@ function animate(now) {
       _tmpEuler.set(-state.camPitch, state.camYaw, 0, 'YXZ');
       camera.quaternion.setFromEuler(_tmpEuler);
     } else {
-      // 1st-Person Dragon Saddle POV + Right Joystick Free-Look!
+      // v20.1 Polished 1st-Person Dragon Saddle POV: seated right behind the smooth curved neck & dorsal crest!
       _tmpEuler.set(state.dragonPitch, state.dragonYaw, state.dragonRoll + rollExtra, 'YXZ');
       _tmpQuat.setFromEuler(_tmpEuler);
-      _tmpVec.set(0, 2.35, -1.55).applyQuaternion(_tmpQuat);
+      const fpBreathBob = Math.sin(time * (state.mode === 'FLY' ? 4.6 : 2.1)) * (state.mode === 'FLY' ? 0.10 : 0.03);
+      _tmpVec.set(0, 2.46 + fpBreathBob, -1.18).applyQuaternion(_tmpQuat);
       _tmpCamPos.copy(state.dragonPos).add(_tmpVec);
       camera.position.set(_tmpCamPos.x + shakeX, _tmpCamPos.y + shakeY, _tmpCamPos.z);
       // Apply rider's right-stick free-look rotation on top of dragon orientation!
@@ -2094,7 +2118,8 @@ function animate(now) {
         saveProfile();
         updateHudLabels();
         showToast(`☠️ Allied Dragon Rider helped down ${foe.riderTitle}! +150 Gold`);
-      }
+      },
+      state.mode === 'FOOT'
     );
     const skyBattle = wildManager.getActiveFoeBattleStatus();
     if (battleBanner && skyBattle.engagedCount > 0 && battleBanner.classList.contains('hidden')) {
@@ -2104,37 +2129,23 @@ function animate(now) {
       battleBanner.classList.remove('hidden');
     }
       combat.checkGroundFireIgnition((pt) => world.isPointInFire(pt));
-      combat.update(dt, time, activePos, state.mode === 'FOOT', camera);
+      combat.update(dt, time, activePos, state.mode === 'FOOT', camera, null, (arrowPos, arrowDmg) =>
+        wildManager.checkProjectileHit(arrowPos, 3.2, arrowDmg, (foe) => {
+          try {
+            explosions.spawn(foe.rig.root.position.clone(), 0xff4518, 2.2, true);
+            audio.play('explosion', 0.72, 0.82);
+          } catch {}
+          profile.gold += 150;
+          saveProfile();
+          updateHudLabels();
+          showToast(`🏹 Shot down ${foe.riderTitle} from the ground! +150 Gold`);
+        }, true)
+      );
+      // v20.1 Always hide legacy flat 2D realBowHud so our true 3D laminated recurve bow & feathered arrow render cleanly!
       const _rbHud = document.getElementById('realBowHud');
-      if (_rbHud) {
-        const _showRealBow = Boolean(state.firstPerson && state.mode === 'FOOT' && combat.equippedSlot === 'bow' && !isGameplayPaused());
-        _rbHud.style.display = _showRealBow ? 'block' : 'none';
-        if (fpWeaponRig && fpWeaponRig.root && combat.equippedSlot === 'bow') {
-          fpWeaponRig.root.visible = false;
-        }
-        if (_showRealBow) {
-          const _bArm = document.getElementById('realBowArmImg');
-          const _aHnd = document.getElementById('realArrowHandImg');
-          const _d = Math.max(0, Math.min(1, state.bowDraw || 0));
-          const _rec = Math.max(0, state.bowReleaseRecoil || 0);
-          const _vib = _d > 0.75 ? Math.sin(time * 42) * 1.6 : 0;
-          const _swX = Math.sin(time * 2.1) * 5.0 * (1 - _d * 0.65);
-          const _swY = Math.cos(time * 1.7) * 4.0 * (1 - _d * 0.65);
-          if (_bArm) {
-            const _bX = _swX + _d * 34 - _rec * 26;
-            const _bY = _swY - _d * 16 + _rec * 30;
-            const _bRot = -3 + _d * 4.5 - _rec * 8;
-            const _bScl = 1 + _d * 0.055;
-            _bArm.style.transform = `translate3d(${_bX.toFixed(1)}px, ${_bY.toFixed(1)}px, 0) rotate(${_bRot.toFixed(2)}deg) scale(${_bScl.toFixed(3)})`;
-          }
-          if (_aHnd) {
-            const _hasArr = (combat.arrowsCount > 0) && (_rec < 0.28);
-            _aHnd.style.opacity = _hasArr ? '1' : '0';
-            const _drawPullX = _d * 165;
-            const _drawPullY = _d * 10;
-            _aHnd.style.transform = `translate3d(${(_swX + _drawPullX + _vib).toFixed(1)}px, ${(_swY + _drawPullY - _rec * 20).toFixed(1)}px, 0) rotate(${(-1.5 + _d * 2.2).toFixed(2)}deg) scale(${(1 + _d * 0.08).toFixed(3)})`;
-          }
-        }
+      if (_rbHud) _rbHud.style.display = 'none';
+      if (fpWeaponRig && fpWeaponRig.root) {
+        fpWeaponRig.root.visible = Boolean(state.firstPerson && state.mode === 'FOOT');
       }
     }
     if (!state.inInterior) {
