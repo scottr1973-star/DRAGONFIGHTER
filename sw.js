@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dragon-fighter-v20-1-polished-world-dragons';
+const CACHE_NAME = 'dragon-fighter-v20-2-clean-hud-bow-feet';
 const CORE_ASSETS = [
   './',
   './index.html',

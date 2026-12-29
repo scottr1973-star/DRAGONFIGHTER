@@ -477,66 +477,45 @@ function createFirstPersonWeaponRig() {
   arrowGroup.add(arrowShaft, arrowFerrule, arrowBlade1, arrowBlade2, arrowNock);
   bowPivot.add(arrowGroup);
 
-  // LEFT ARCHER ARM: Realistic Sculpted Forearm, Stitched Leather Bracer & Gloved Hand Gripping the Bow!
+  // v20.2 SLEEK DARK-LEATHER ARCHERY GLOVE & BRACER (ZERO floating peach cylinders or misaligned gold rings!)
+  const bowGloveMat = new THREE.MeshStandardMaterial({
+    map: archTex.leatherTex, color: 0x3b281c, roughness: 0.72, metalness: 0.08, depthTest: true, depthWrite: true,
+  });
+  const bowBracerMat = new THREE.MeshStandardMaterial({
+    map: archTex.leatherTex, color: 0x261a12, roughness: 0.58, metalness: 0.16, depthTest: true, depthWrite: true,
+  });
+
+  // Left gloved hand smoothly gripping the leather bow riser (tucked cleanly into lower-left!)
   const bowLeftArm = new THREE.Group();
-  // Palm wrapping around the back-left of the riser
-  const lPalm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), bowLeatherMat);
-  lPalm.scale.set(0.95, 1.15, 0.82);
-  lPalm.position.set(0.012, -0.015, 0.022); lPalm.renderOrder = 36;
-  // 4 curled fingers gripping the front of the leather bow handle
-  for (let fi = 0; fi < 4; fi++) {
-    const fg = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0085, 0.056, 8), bowSkinMat);
-    fg.position.set(-0.006, 0.024 - fi * 0.024, -0.016);
-    fg.rotation.z = Math.PI * 0.5;
-    fg.rotation.y = 0.28;
-    fg.renderOrder = 37;
-    bowLeftArm.add(fg);
-  }
-  // Left thumb bracing the side of the grip
-  const lThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.058, 8), bowSkinMat);
-  lThumb.position.set(-0.024, 0.032, 0.014); lThumb.rotation.set(0.35, 0, 0.72); lThumb.renderOrder = 37;
-  // Tapered wrist + skin forearm + strapped stitched leather bracer (armguard) + brass straps + dark tunic sleeve!
-  const lWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.035, 0.09, 12), bowSkinMat);
-  lWrist.position.set(-0.028, -0.042, 0.068); lWrist.rotation.set(1.06, 0.0, -0.45); lWrist.renderOrder = 35;
-  const lBracer = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.24, 12), bowLeatherMat);
-  lBracer.position.set(-0.098, -0.125, 0.185); lBracer.rotation.set(1.06, 0.0, -0.45); lBracer.renderOrder = 35;
-  for (const sOff of [-0.07, 0.0, 0.07]) {
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.043 - sOff * 0.04, 0.0045, 6, 14), bowGoldMat);
-    strap.position.set(-0.098 + sOff * 0.35, -0.125 + sOff * 0.45, 0.185 - sOff * 0.80);
-    strap.rotation.set(1.06 + Math.PI * 0.5, 0.0, -0.45);
-    strap.renderOrder = 36;
-    bowLeftArm.add(strap);
-  }
-  const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.062, 0.28, 12), bowTunicMat);
-  lSleeve.position.set(-0.185, -0.235, 0.345); lSleeve.rotation.set(1.02, 0.0, -0.48); lSleeve.renderOrder = 34;
-  bowLeftArm.add(lPalm, lThumb, lWrist, lBracer, lSleeve);
+  const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), bowGloveMat);
+  lGlove.scale.set(0.86, 1.25, 1.05);
+  lGlove.position.set(0.004, -0.015, 0.010);
+  lGlove.renderOrder = 36;
+  // Sleek tapered armored leather forearm bracer angled back toward bottom-left off-screen
+  const lArmCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.002, -0.032, 0.025),
+    new THREE.Vector3(-0.048, -0.105, 0.165),
+    new THREE.Vector3(-0.125, -0.210, 0.340),
+  ]);
+  const lForearm = new THREE.Mesh(new THREE.TubeGeometry(lArmCurve, 14, 0.036, 12, false), bowBracerMat);
+  lForearm.renderOrder = 35;
+  bowLeftArm.add(lGlove, lForearm);
   bowPivot.add(bowLeftArm);
 
-  // RIGHT DRAWING ARM: Realistic Sculpted Forearm, Leather Bracer & Hooked Archery Fingers Pulling the Bowstring!
+  // Subtle dark-leather archery shooting tab on the bowstring nock (stays completely out of the center sightline!)
   const bowDrawArm = new THREE.Group();
-  const rPalm = new THREE.Mesh(new THREE.SphereGeometry(0.040, 12, 10), bowLeatherMat);
-  rPalm.scale.set(0.85, 1.05, 1.18);
-  rPalm.position.set(0.032, -0.008, 0.022); rPalm.renderOrder = 38;
-  // 3 hooked drawing fingers gripping the bowstring & arrow nock
-  for (let fi = 0; fi < 3; fi++) {
-    const df = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.052, 8), bowSkinMat);
-    df.position.set(0.004, 0.016 - fi * 0.020, -0.010);
-    df.rotation.z = Math.PI * 0.5;
-    df.rotation.y = -0.32;
-    df.renderOrder = 39;
-    bowDrawArm.add(df);
-  }
-  const rThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.011, 0.050, 8), bowSkinMat);
-  rThumb.position.set(0.026, 0.028, -0.008); rThumb.rotation.set(0.4, 0, -0.55); rThumb.renderOrder = 39;
-  const rWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.036, 0.085, 12), bowSkinMat);
-  rWrist.position.set(0.066, -0.024, 0.074); rWrist.rotation.set(1.30, 0.0, 0.42); rWrist.renderOrder = 38;
-  const rBracer = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.050, 0.25, 12), bowLeatherMat);
-  rBracer.position.set(0.148, -0.072, 0.205); rBracer.rotation.set(1.24, 0.0, 0.46); rBracer.renderOrder = 37;
-  const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.005, 6, 14), bowGoldMat);
-  rCuff.position.set(0.095, -0.040, 0.118); rCuff.rotation.set(1.24 + Math.PI * 0.5, 0.0, 0.46); rCuff.renderOrder = 38;
-  const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.066, 0.30, 12), bowTunicMat);
-  rSleeve.position.set(0.255, -0.148, 0.355); rSleeve.rotation.set(1.12, 0.0, 0.54); rSleeve.renderOrder = 36;
-  bowDrawArm.add(rPalm, rThumb, rWrist, rBracer, rCuff, rSleeve);
+  const rTab = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), bowGloveMat);
+  rTab.scale.set(0.75, 1.05, 1.15);
+  rTab.position.set(0.016, -0.006, 0.018);
+  rTab.renderOrder = 38;
+  const rArmCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.022, -0.014, 0.032),
+    new THREE.Vector3(0.095, -0.085, 0.185),
+    new THREE.Vector3(0.210, -0.195, 0.370),
+  ]);
+  const rForearm = new THREE.Mesh(new THREE.TubeGeometry(rArmCurve, 14, 0.034, 12, false), bowBracerMat);
+  rForearm.renderOrder = 37;
+  bowDrawArm.add(rTab, rForearm);
   bowPivot.add(bowDrawArm);
 
   const _strA = new THREE.Vector3();
@@ -583,17 +562,18 @@ function createFirstPersonWeaponRig() {
     bowDrawArm.position.set(-0.006 + d * 0.015 + recoil * 0.05, nockY - 0.008 - recoil * 0.02, nockZ + 0.010 + recoil * 0.06);
     bowDrawArm.rotation.set(-0.05 * d + recoil * 0.16, 0.10 - d * 0.10, -0.06 + d * 0.04);
 
-    // Clean FPS archery framing: BOTH left bow arm & right drawing arm clearly visible, aiming straight down the arrow!
-    const sway = 1.0 - d * 0.65;
+    // v20.2 Clean Skyrim/Horizon FPS Archery Framing: bow tucked cleanly left-of-center with arrow aimed straight at crosshair!
+    const sway = 1.0 - d * 0.72;
+    bowDrawArm.visible = d > 0.06 && hasArrows && recoil < 0.25;
     bowPivot.position.set(
-      0.06 - d * 0.045 + walkBobX * sway,
-      -0.21 + d * 0.055 - walkBobY * sway + recoil * 0.03,
-      -0.64 + d * 0.05 + recoil * 0.04
+      -0.22 + d * 0.085 + walkBobX * sway,
+      -0.24 + d * 0.075 - walkBobY * sway + recoil * 0.025,
+      -0.62 + d * 0.04 + recoil * 0.04
     );
     bowPivot.rotation.set(
-      0.02 - d * 0.015 + recoil * 0.08,
-      0.12 - d * 0.05,
-      0.20 - d * 0.09
+      0.01 - d * 0.015 + recoil * 0.07,
+      -0.08 + d * 0.06,
+      -0.26 + d * 0.08
     );
   }
   updateBowDrawPose(0, 0, 0, 0, true);

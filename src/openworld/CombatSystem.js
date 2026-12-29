@@ -1474,7 +1474,15 @@ export class CombatSystem {
         en.grp.visible = false;
         continue;
       } else {
-        en.pos.y = Math.max(WATER_LEVEL + 0.1, getTerrainHeight(en.pos.x, en.pos.z));
+        // v20.2: Compensate for coarse terrain triangle interpolation + grass depth so NPC boots & feet NEVER sink underground!
+        const hC = getTerrainHeight(en.pos.x, en.pos.z);
+        const hCell = (
+          getTerrainHeight(en.pos.x + 8, en.pos.z) +
+          getTerrainHeight(en.pos.x - 8, en.pos.z) +
+          getTerrainHeight(en.pos.x, en.pos.z + 8) +
+          getTerrainHeight(en.pos.x, en.pos.z - 8)
+        ) * 0.25;
+        en.pos.y = Math.max(WATER_LEVEL + 0.14, Math.max(hC, hCell) + 0.22);
       }
       en.grp.position.copy(en.pos);
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>DRAGON FIGHTER v20.1 — Realm-Pure Open World &amp; Combat</title>
+  <title>DRAGON FIGHTER v20.2 — Realm-Pure Open World &amp; Combat</title>
   <meta name="theme-color" content="#0b1116" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-  <link rel="stylesheet" href="./src/openworld/openworld.css?v=16.0" />
+  <link rel="stylesheet" href="./src/openworld/openworld.css?v=20.2" />
   <script type="importmap">
   {
     "imports": {
@@ -45,43 +45,28 @@
     <img id="weaponHandImg" src="./assets/combat/wpn_european_sword.png" alt="Equipped Weapon" />
   </div>
 
-  <!-- TOP HUD BAR -->
+  <!-- v20.2 CLEAN MINIMALIST TOP HUD BAR (All utility, camera, market & realm warp controls live inside MENU!) -->
   <div id="topBar">
     <div class="top-left">
       <div class="mini-map-wrap">
         <canvas id="minimap" width="120" height="120"></canvas>
         <span class="mm-n">N</span>
       </div>
-      <div class="status-block">
-        <div class="realm-title" id="mountName">Crimson Highland Wyvern</div>
+      <div class="status-block compact">
         <div class="mode-row">
           <span class="mode-pill" id="modeBadge">SOARING</span>
-          <span class="gold-pill">⚜ <b id="goldVal">600</b> GOLD</span>
-          <span class="weapon-pill hidden" id="weaponHudPill">❤️ 100 • ⚔️ Royal Steel Longsword</span>
+          <span class="gold-pill">⚜ <b id="goldVal">600</b></span>
+          <span class="weapon-pill hidden" id="weaponHudPill">❤️ 100 • ⚔️</span>
         </div>
-        <div class="loc-line" id="locInfo">Highland Kingdom • Emberhearth Bastion • Alt 28m</div>
+        <div class="loc-line" id="locInfo">Highlands • Alt 28m</div>
+        <span class="hidden" id="mountName">Crimson Highland Wyvern</span>
       </div>
     </div>
 
     <div class="top-right-stack">
       <div class="top-right">
-        <button id="btnPause" class="f-btn gold" type="button" title="Pause &amp; Supplies (P / Esc)">⏸ PAUSE</button>
-        <button id="btnSwapWeapon" class="f-btn" type="button" title="Switch Sword / Bow (G / X / Wheel)">⚔️/🏹 SWAP</button>
-        <button id="btnExitInterior" class="f-btn gold hidden" type="button">🚪 EXIT BUILDING</button>
-        <button id="btnCam" class="f-btn" type="button">3RD CAM</button>
-        <button id="btnMarket" class="f-btn gold" type="button">MARKET &amp; STABLE</button>
-        <button id="btnCall" class="f-btn" type="button">CALL DRAGON</button>
-        <button id="btnTouch" class="f-btn" type="button">PAD</button>
-        <button id="btnPhoto" class="f-btn" type="button" title="Toggle Clean Photo Mode (H)">HUD</button>
-        <button id="btnFull" class="f-btn" type="button">FULL</button>
-        <a href="./index.html" class="f-btn">ARCADE</a>
-      </div>
-      <!-- REALM-PURE STREAMING WORLD SWITCHER (Stacked cleanly under action bar, zero overlap) -->
-      <div id="realmBar" aria-label="Travel to Realm">
-        <button class="r-chip active" data-realm="european" type="button">1 · Highlands</button>
-        <button class="r-chip" data-realm="chinese" type="button">2 · Jade Sky</button>
-        <button class="r-chip" data-realm="nordic" type="button">3 · Frostspire</button>
-        <button class="r-chip" data-realm="aztec" type="button">4 · Quetzal</button>
+        <button id="btnExitInterior" class="f-btn gold hidden" type="button">🚪 EXIT</button>
+        <button id="btnPause" class="f-btn gold menu-btn" type="button" title="Menu, Realms &amp; Supplies (P / Esc)">☰ MENU</button>
       </div>
     </div>
   </div>
@@ -166,10 +151,28 @@
         <div class="ps-box"><span>EQUIPPED</span><b id="psWeapon">Royal Steel Longsword</b></div>
       </div>
       <div class="pause-actions">
-        <button id="btnBuyPotion" class="pk-btn heal" type="button">❤️ DRINK VITALITY POTION (40 GOLD)</button>
-        <button id="btnBuyArrows" class="pk-btn ammo" type="button">🏹 RESTOCK +20 ARROWS (30 GOLD)</button>
-        <button id="btnPauseSwap" class="pk-btn swap" type="button">⚔️ / 🏹 SWITCH WEAPON (SWORD ↔ BOW)</button>
-        <button id="btnPauseMarket" class="pk-btn" type="button">🐉 OPEN DRAGON MARKET &amp; STABLE</button>
+        <button id="btnBuyPotion" class="pk-btn heal" type="button">❤️ VITALITY POTION (40G)</button>
+        <button id="btnBuyArrows" class="pk-btn ammo" type="button">🏹 +20 ARROWS (30G)</button>
+        <button id="btnPauseSwap" class="pk-btn swap" type="button">⚔️/🏹 SWITCH WEAPON</button>
+        <button id="btnPauseMarket" class="pk-btn" type="button">🐉 MARKET &amp; STABLE</button>
+        <button id="btnCall" class="pk-btn" type="button">📯 CALL DRAGON</button>
+        <button id="btnSwapWeapon" class="pk-btn hidden" type="button">SWAP</button>
+        <button id="btnMarket" class="pk-btn hidden" type="button">MARKET</button>
+      </div>
+      <div class="pause-section-lbl">REALM TRAVEL</div>
+      <div id="realmBar" class="pause-realm-bar" aria-label="Travel to Realm">
+        <button class="r-chip active" data-realm="european" type="button">1 · Highlands</button>
+        <button class="r-chip" data-realm="chinese" type="button">2 · Jade Sky</button>
+        <button class="r-chip" data-realm="nordic" type="button">3 · Frostspire</button>
+        <button class="r-chip" data-realm="aztec" type="button">4 · Quetzal</button>
+      </div>
+      <div class="pause-section-lbl">VIEW &amp; CONTROLS</div>
+      <div class="pause-util-row">
+        <button id="btnCam" class="f-btn" type="button">3RD CAM</button>
+        <button id="btnTouch" class="f-btn" type="button">TOUCH PAD</button>
+        <button id="btnPhoto" class="f-btn" type="button" title="Toggle Clean Photo Mode (H)">HIDE HUD</button>
+        <button id="btnFull" class="f-btn" type="button">FULLSCREEN</button>
+        <a href="./index.html" class="f-btn">ARCADE MODE</a>
       </div>
       <div class="pause-tip">
         <b>TIP:</b> Hold <b>Right-Click</b>, <b>Q</b>, or <b>STRIKE</b> with the Bow equipped to draw the string back and zoom in — release to fire a high-power arrow. Walk up to any Village Tavern, Forge, Chapel, Pagoda, Mead Hall, or Temple door and press <b>E</b> to enter!
@@ -193,7 +196,7 @@
         <img src="./assets/dragon_fighter_splash.jpg" alt="Dragon Fighter 2026 Open World" />
         <div class="splash-play-badge">▶ CLICK TO MOUNT DRAGON</div>
       </div>
-      <div class="welcome-kicker">DRAGON FIGHTER v20.1 • PHOTOREALISTIC HIGHLANDS OPEN WORLD &amp; COMBAT PWA</div>
+      <div class="welcome-kicker">DRAGON FIGHTER v20.2 • PHOTOREALISTIC HIGHLANDS OPEN WORLD &amp; COMBAT PWA</div>
       <h1>SKIES OF VALDORIA</h1>
       <p class="welcome-sub">
         Expanded 4.6km wild mountain &amp; skyscape frontier, solid 3rd-person dragons, full-motion 3D armored first-person weapon combat, volumetric spreading forest fires, exploding burning buildings, and breachable castle walls.
@@ -210,7 +213,7 @@
   </div>
 </div>
 
-<script type="module" src="./src/openworld/openworldMain.js?v=20.0"></script>
+<script type="module" src="./src/openworld/openworldMain.js?v=20.2"></script>
 <script>
 (function(){
   const toggle = () => document.body.classList.toggle('photo-mode');
