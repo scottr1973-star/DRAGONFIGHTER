@@ -1379,6 +1379,45 @@ export class OpenWorldBuilder {
     }
   }
 
+  _landmarkWalls(root) {
+    root.updateWorldMatrix(true,true);
+    const walls=[], v=new THREE.Vector3();
+    root.traverse(o=>{
+      if(!o.isMesh||!o.visible)return;
+      const g=o.geometry,position=g.getAttribute('position'),index=g.index;
+      const point=i=>v.fromBufferAttribute(position,index?index.getX(i):i).applyMatrix4(o.matrixWorld).clone();
+      for(let i=0;i<(index?index.count:position.count);i+=3){
+        const a=point(i),b=point(i+1),c=point(i+2);
+        const normal=v.subVectors(b,a).cross(c.clone().sub(a)).normalize();
+        if(Math.abs(normal.y)>.56)continue;
+        walls.push({points:[a,b,c],left:Math.min(a.x,b.x,c.x),right:Math.max(a.x,b.x,c.x),
+          near:Math.min(a.z,b.z,c.z),far:Math.max(a.z,b.z,c.z),
+          low:Math.min(a.y,b.y,c.y),high:Math.max(a.y,b.y,c.y)});
+      }
+    });
+    return walls;
+  }
+
+  _resolveLandmark(walls,pos,radius){
+    const waist=pos.y+(radius<=1?.98:2.3);
+    for(const f of walls){
+      if(waist<f.low||waist>=f.high||pos.x<f.left-radius||pos.x>f.right+radius||
+        pos.z<f.near-radius||pos.z>f.far+radius)continue;
+      let x,z;
+      for(let i=0;i<3;i++){
+        const a=f.points[i],b=f.points[(i+1)%3];
+        if((a.y>waist)===(b.y>waist))continue;
+        const t=(waist-a.y)/(b.y-a.y),u=a.x+t*(b.x-a.x),v=a.z+t*(b.z-a.z);
+        if(x===undefined){x=u;z=v;continue;}
+        const dx=u-x,dz=v-z;
+        const k=Math.max(0,Math.min(1,((pos.x-x)*dx+(pos.z-z)*dz)/Math.max(1e-10,dx*dx+dz*dz)));
+        const rx=pos.x-x-k*dx,rz=pos.z-z-k*dz,d=Math.hypot(rx,rz);
+        if(d<radius&&d>1e-8){pos.x+=rx*(radius/d-1);pos.z+=rz*(radius/d-1);}
+        break;
+      }
+    }
+  }
+
   _placeLandmarkGlb(url, x, z, scale, rotY, colliderR, mySeq) {
     const y = getTerrainHeight(x, z);
     this.gltfLoader.load(url, (gltf) => {
@@ -1394,10 +1433,11 @@ export class OpenWorldBuilder {
         }
       });
       this.realmGroup.add(m);
+      if(colliderR>0)this.colliders.push({x,z,walls:this._landmarkWalls(m)});
       this.climbableRoots = this.climbableRoots || [];
       this.climbableRoots.push({ obj: m, x, z, r: Math.max(48, (typeof width === 'number' ? width * 1.15 : 55)) });
     }, undefined, () => {});
-    if (colliderR > 0) this.colliders.push({ x, z, r: Math.max(colliderR, (typeof width === 'number' ? width * 0.36 : colliderR)), maxY: y + (typeof height === 'number' ? height * 0.92 : 28) });
+
   }
 
   _getVillageMaterials() {
@@ -1575,9 +1615,8 @@ export class OpenWorldBuilder {
 
     const colR = Math.max(w, d) * 0.54;
     const totalH = roofBaseY + roofH + (steeple ? 12 : 0);
-    this.colliders.push({ x, z, r: colR, maxY: y + totalH });
     this.destructibles.push({
-      mesh: grp,
+      mesh: grp, architecture: true,
       pos: new THREE.Vector3(x, y + roofBaseY * 0.65, z),
       groundY: y,
       roofY: y + roofBaseY + roofH * 0.55,
@@ -2173,7 +2212,7 @@ export class OpenWorldBuilder {
     this.realmGroup.add(grp);
     this.climbableRoots = this.climbableRoots || [];
     this.climbableRoots.push({ obj: grp, x, z, r: Math.max(22, (colRadius || 12) * scale + 10) });
-    if (colRadius > 0 && Array.isArray(this.colliders)) this.colliders.push({ x, z, r: colRadius * scale, maxY: y + 18 * scale });
+    if (colRadius > 0 && Array.isArray(this.colliders)) this.colliders.push({ x, z, architecture: grp });
     return grp;
   }
 
@@ -3804,9 +3843,64 @@ export class OpenWorldBuilder {
     return bestY;
   }
 
+  // Convert the actual architectural solids to local footprints once per static group.
+  // The actor is a circle, so an exposed corner has a rounded clearance boundary.
+  _resolveArchitecture(group, pos, radius) {
+    if (!this._footprints) this._footprints = new WeakMap();
+    let pieces = this._footprints.get(group);
+    if (!pieces) {
+      pieces = group.children.filter(o => {
+        const g = o.geometry;
+        return g && (g.type === 'BoxGeometry' || g.type === 'CylinderGeometry') &&
+          !o.rotation.x && !o.rotation.z && o.visible !== false;
+      });
+      this._footprints.set(group, pieces);
+    }
+    const angle = group.rotation.y, c = Math.cos(angle), s = Math.sin(angle);
+    const scale = group.scale.x, r = radius / scale;
+    const dx = pos.x - group.position.x, dz = pos.z - group.position.z;
+    let x = (dx*c-dz*s)/scale, z = (dx*s+dz*c)/scale;
+    const feet = (pos.y-group.position.y)/scale;
+    const head = feet + (radius <= 1 ? 1.8 : 4.4)/scale;
+    for (const o of pieces) {
+      const g = o.geometry.parameters, h = g.height*o.scale.y;
+      const bottom = o.position.y-h/2;
+      if (head <= bottom || feet >= bottom+h-.05/scale) continue;
+      const a = Math.cos(o.rotation.y), b = Math.sin(o.rotation.y);
+      const u = (x-o.position.x)*a-(z-o.position.z)*b;
+      const v = (x-o.position.x)*b+(z-o.position.z)*a;
+      let du=u, dv=v, clearance=r;
+      if (o.geometry.type === 'CylinderGeometry') {
+        const t = Math.max(0,Math.min(1,(feet-bottom)/h));
+        clearance += (g.radiusBottom+(g.radiusTop-g.radiusBottom)*t)*o.scale.x;
+      } else {
+        const w=g.width*o.scale.x/2, d=g.depth*o.scale.z/2;
+        du-=Math.max(-w,Math.min(w,u));dv-=Math.max(-d,Math.min(d,v));
+        if (!du && !dv) {
+          if(w-Math.abs(u)<d-Math.abs(v))du=(u<0?-1:1)*(w-Math.abs(u)+r);
+          else dv=(v<0?-1:1)*(d-Math.abs(v)+r);
+          x+=a*du+b*dv;z+=a*dv-b*du;continue;
+        }
+      }
+      const distance=Math.hypot(du,dv);
+      if(distance>=clearance)continue;
+      const push=clearance-distance;
+      if(distance<1e-8){x+=push;continue;}
+      x+=(a*du+b*dv)*push/distance;z+=(a*dv-b*du)*push/distance;
+    }
+    pos.x=group.position.x+scale*(x*c+z*s);
+    pos.z=group.position.z+scale*(z*c-x*s);
+  }
+
   resolveGroundCollision(pos, radius = 0.8, checkHeight = false, allowClimb = false) {
     const terrY = getTerrainHeight(pos.x, pos.z);
     for (const c of this.colliders) {
+      if(c.walls){this._resolveLandmark(c.walls,pos,radius);continue;}
+      if (c.architecture) {
+        if(Math.abs(pos.x-c.x)<40+radius && Math.abs(pos.z-c.z)<40+radius)
+          this._resolveArchitecture(c.architecture,pos,radius);
+        continue;
+      }
       // Allow dragon/rider to perch and crawl freely on top of pyramids, castles, pagodas & roofs!
       if (c.maxY !== undefined && pos.y >= c.maxY - 3.2) continue;
       if (allowClimb && pos.y > terrY + 2.4) continue;
@@ -3825,6 +3919,11 @@ export class OpenWorldBuilder {
     // Also collide solidly with intact destructible castle walls, towers & village buildings (until breached!)
     for (const d of this.destructibles) {
       if (d.destroyed && d.kind !== 'painted_structure') continue;
+      if (d.architecture) {
+        if(Math.abs(pos.x-d.pos.x)<Math.max(20,d.radius??0)+radius && Math.abs(pos.z-d.pos.z)<Math.max(20,d.radius??0)+radius)
+          this._resolveArchitecture(d.mesh,pos,radius);
+        continue;
+      }
       const topY = d.roofY || (d.pos.y + 8.0);
       // v19.5: Allow dragon/rider to land and crawl smoothly on top of castle walls, keeps, pyramids & pagodas!
       if (pos.y >= topY - 3.2) continue;
@@ -3872,11 +3971,16 @@ export class OpenWorldBuilder {
         segGrp.position.set(wx, gy, wz);
         segGrp.rotation.y = -ang + Math.PI / 2;
 
-        const mainWall = new THREE.Mesh(new THREE.BoxGeometry(16.5, 9.5, 3.4), wallMat.clone());
-        mainWall.position.y = 4.75;
-        mainWall.castShadow = true;
-        mainWall.receiveShadow = true;
-        segGrp.add(mainWall);
+        const wallPiece=(x,y,width,height)=>{
+          const piece=new THREE.Mesh(new THREE.BoxGeometry(width,height,3.4),wallMat.clone());
+          piece.position.set(x,y,0);piece.castShadow=true;piece.receiveShadow=true;
+          segGrp.add(piece);
+        };
+        if (i%2===0) {
+          wallPiece(-5.125,4.75,6.25,9.5);
+          wallPiece(5.125,4.75,6.25,9.5);
+          wallPiece(0,7.25,4,4.5);
+        } else wallPiece(0,4.75,16.5,9.5);
 
         // v11.6: Real photorealistic carved-stone arched doors & candlelit leaded-glass windows on fortress walls & towers!
         if (!this._archWinMat) {
@@ -3894,14 +3998,11 @@ export class OpenWorldBuilder {
             segGrp.add(win);
           }
         }
-        // Add heavy iron-studded oak arched door on even wall segments
-        if (i % 2 === 0) {
-          for (const side of [-1, 1]) {
-            const door = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.8), this._archDoorMat);
-            door.position.set(0, 2.4, side * 1.75);
-            if (side < 0) door.rotation.y = Math.PI;
-            segGrp.add(door);
-          }
+        // Open timber gate leaves sit against the wall outside the clear passage.
+        if (i%2===0) for (const side of [-1,1]) {
+          const door=new THREE.Mesh(new THREE.PlaneGeometry(1.8,4.8),this._archDoorMat);
+          door.position.set(side*2.94,2.4,1.76);
+          segGrp.add(door);
         }
 
         for (let m = -6; m <= 6; m += 3) {
@@ -3931,7 +4032,7 @@ export class OpenWorldBuilder {
 
         this.realmGroup.add(segGrp);
         this.destructibles.push({
-          mesh: segGrp,
+          mesh: segGrp, architecture: true,
           pos: new THREE.Vector3(wx, gy + 5.0, wz),
           groundY: gy,
           radius: 9.2,
@@ -3981,7 +4082,7 @@ export class OpenWorldBuilder {
         this.realmGroup.add(hut);
 
         this.destructibles.push({
-          mesh: hut,
+          mesh: hut, architecture: true,
           pos: new THREE.Vector3(hx, gy + 3.2, hz),
           groundY: gy,
           radius: 5.5,

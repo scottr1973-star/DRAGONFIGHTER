@@ -94,6 +94,21 @@ export function createWorld(realm='european'){
   // Each ascending tread is a discrete collision surface, including the final landing.
   for(let i=0;i<count;i++){const top=y+(i+1)*rise/count;box(mesh,x,top-.13,z+dir*i*.72,2.7,.26,.75)}
  }
+ // Keep the treads outside the overhang, then join each terrace with a level landing.
+ function terraceFlight(x,edge,base,top,dir,material){
+  const start=z0-dir*4.75,end=z0+dir*6;
+  for(let i=0;i<20;i++){
+   const h=base+(top-base)*(i+1)/20;
+   box(material,x,h-.12,start+dir*i*.5,2.32,.24,.51);
+   if(i%4===0)for(const side of [-1,1]){
+    const dy=h-base;
+    box(material,x+side*1.01,base+dy/2,start+dir*i*.5,.22,dy,.22,{support:false});
+   }
+  }
+  const left=edge-.65,right=x+1.16;
+  floor((left+right)/2,top,end,right-left,2.03,material);
+  if(base>.2)floor(x,base,start-dir*1.25,2.34,2.03,material);
+ }
  function storey(x,y,z,w,d,h,mesh='stone'){
   floor(x,y,z,w,d,mesh);room(x,y,z,w,d,h,mesh);
  }
@@ -116,17 +131,17 @@ export function createWorld(realm='european'){
   floor(0,4.9,z0,26,22);storey(0,4.9,z0-1,19,16,4.8);
   floor(0,9.7,z0-1,19,16);storey(0,9.7,z0-2,12,10,4.8);
   floor(0,14.5,z0-2,13,11);
-  stairs(0,z0+22.5,.1,4.8,16,-1);stairs(7,z0+12,4.9,4.8,16,-1);stairs(-4,z0+7,9.7,4.8,16,-1);
+  stairs(0,z0+22.5,.1,4.8,16,-1);floor(0,4.9,z0+11.25,2.7,1.05);terraceFlight(11.55,9.5,4.9,9.7,-1,'stone');terraceFlight(8.1,6.5,9.7,14.5,1,'stone');floor(6,14.5,z0+4.5,2.5,5,'stone');
  }else if(realm==='chinese'){
   storey(0,.1,z0,20,18,4.6,'wood');floor(0,4.7,z0,24,22,'roof');
   storey(0,4.7,z0,15,13,4.5,'wood');floor(0,9.2,z0,19,17,'roof');
   storey(0,9.2,z0,10,9,4,'wood');floor(0,13.2,z0,14,13,'roof');
   for(let i=0;i<3;i++){const w=24-i*5,d=22-i*4,y=[4.7,9.2,13.2][i];fascia(0,y,z0,w+1,d+1,1.3);for(const x of [-w/2,w/2])for(const z of [-d/2,d/2])wall(x,y,z0+z,.8,.8,.8,'trim')}
-  stairs(11,z0+12,.1,4.6,16,-1,'wood');stairs(7.5,z0+9,4.7,4.5,15,-1,'wood');stairs(4.8,z0+6,9.2,4,14,-1,'wood');
+  terraceFlight(14,12,.1,4.7,-1,'wood');terraceFlight(11.35,9.5,4.7,9.2,1,'wood');terraceFlight(8.85,7,9.2,13.2,-1,'wood');
  }else{
   storey(0,.1,z0,20,14,5.8,'wood');floor(0,5.9,z0,21,15,'roof');
   storey(0,5.9,z0-2,11,10,4.8,'wood');floor(0,10.7,z0-2,12,11,'roof');fascia(0,5.9,z0,22,16,1.8);fascia(0,10.7,z0-2,13,12,1.9);
-  stairs(10.8,z0+9,.1,5.8,20,-1,'wood');stairs(6,z0+5,5.9,4.8,16,-1,'wood');
+  terraceFlight(12.6,10.5,.1,5.9,-1,'wood');terraceFlight(8,6,5.9,10.7,1,'wood');floor(5.5,10.7,z0+4.5,2.4,5,'wood');
  }
  if(realm==='european'){
   for(const x of [-10,-7,-4,4,7,10])wall(x,.1,z0+9.7,.48,5.8,.7,'trim');

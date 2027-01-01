@@ -32,6 +32,43 @@ try{
  }
  await page.evaluate(()=>window.__dragonQA.place([32,-6,-52],false));await inspect();
  await page.screenshot({path:'native-dungeon.jpg',type:'jpeg',quality:78});
+ // Exercise Classic in a separate page so the native game keeps its independent module graph.
+ const classic=await browser.newPage();
+ await classic.route('**/openworld.html',async route=>{
+  const response=await route.fetch();
+  const map=(await response.text()).match(/<script type="importmap">[\s\S]*?<\/script>/);
+  if(!map)throw Error('Missing Classic import map');
+  await route.fulfill({contentType:'text/html',body:'<!doctype html>'+map[0]});
+ });
+ await classic.goto('http://127.0.0.1:8765/openworld.html');
+ const counts=await classic.evaluate(async()=>{
+  const THREE=await import('three');
+  const {OpenWorldBuilder,REALM_WORLD_DEFS,getTerrainHeight}=await import('./src/openworld/OpenWorldBuilder.js');
+  const material=new THREE.MeshStandardMaterial();
+  const counts={};
+  for(const def of Object.values(REALM_WORLD_DEFS)){
+   const w=Object.assign(Object.create(OpenWorldBuilder.prototype),{realmGroup:new THREE.Group(),colliders:[],destructibles:[],matStone:material,matTimber:material,_archWinMat:material,_archDoorMat:material,_getArchMaterials:()=>new Proxy({},{get:()=>material})});
+   w._buildDestructibleCastleWalls(def.id,def);
+   const gates=w.destructibles.filter(d=>d.kind==='wall').map(d=>d.mesh);
+   if(def.id==='european'){
+    gates.push(w._buildReal3DBuilding('gatehouse',0,-266,0,1.25,8));
+    gates.push(w._buildReal3DBuilding('gatehouse',185,233,0,1,6));
+   }
+   for(const g of gates)for(const dir of [-1,1])for(const offset of [-.9,0,.9]){
+    const c=Math.cos(g.rotation.y),s=Math.sin(g.rotation.y);
+    for(let i=-60;i<=60;i++){
+     const x=g.position.x+offset*c+dir*i*.1*s,z=g.position.z-offset*s+dir*i*.1*c;
+     const p=new THREE.Vector3(x,Math.max(2.65,getTerrainHeight(x,z)),z);
+     w.resolveGroundCollision(p,.7,true,true);
+     if(Math.hypot(p.x-x,p.z-z)>.001)throw Error('Blocked '+def.id+' at '+x+','+z);
+    }
+   }
+   counts[def.id]=gates.length;
+  }
+  return counts;
+ });
+ await classic.close();
+ assert.equal(Object.keys(counts).length,4);console.log('PASS Classic gates',counts);
  assert.deepEqual(errs,[]);
  console.log('PASS native browser draw, error-free 4 realms, roof dismount, dungeon');
 }finally{await browser.close()}

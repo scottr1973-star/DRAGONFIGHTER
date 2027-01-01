@@ -11,10 +11,46 @@ for(const species of ['oak','birch','tropical','cherry','pine','snow']){
  assert.ok(tiers[0].crown.faces.length>tiers[1].crown.faces.length&&tiers[1].crown.faces.length>tiers[2].crown.faces.length);
 }
 assert.throws(()=>createCinematicRenderer(null,{projectedTextures:{leaves:{mode:'world',alphaCutoff:.4,width:1,height:1,pixels:new Uint8Array(4)}}}),/alphaCutoff/);
+const routes={aztec:[[0,-18],[0,-32],[11.55,-32],[11.55,-48],[8.1,-48],[8.1,-36],[5.5,-36],[5.5,-42],[0,-42]],chinese:[[14,-35],[14,-48],[11.35,-48],[11.35,-36],[8.85,-36],[8.85,-48],[5,-48],[5,-42],[0,-42]],nordic:[[12.6,-35],[12.6,-48],[8,-48],[8,-36],[5,-36],[5,-42],[0,-42]],european:[[-14,-26],[-14,-51.4],[-9,-51.4],[-9,-42],[0,-42]]};
+function testRoofRoute(w,key,roof){
+ const route=routes[key], [x,z]=route[0];
+ let p=[x,terrainSupport(x,z),z];
+ for(const [a,b] of [...route.slice(1),...route.slice(0,-1).reverse()]){
+  const steps=Math.ceil(Math.hypot(a-p[0],b-p[2])/.1);
+  const dx=(a-p[0])/steps,dz=(b-p[2])/steps;
+  for(let i=0;i<steps;i++){
+   const next=walkStep(w,p,dx,dz,.02);
+   assert.ok(Math.abs(next[1]-p[1])<=.481,key+' abrupt height change');
+   p=next;
+  }
+  assert.ok(Math.hypot(p[0]-a,p[2]-b)<.01,key+' blocked stairs '+a+','+b);
+  if(a===0&&b===-42)assert.ok(Math.abs(p[1]-roof)<.01,key+' missed roof');
+ }
+ assert.ok(Math.abs(p[1]-terrainSupport(x,z))<.02,key+' failed to descend');
+ console.log('PASS',key,'ground to roof and back on foot');
+}
 let count=0;
 function walk(w,p,dx,dz,n){for(let i=0;i<n;i++)p=walkStep(w,p,dx,dz,.02);return p}
 for(const key of Object.keys(REALMS)){
  const w=createWorld(key);
+ for(const site of w.landmarks.slice(1,4)){
+  const [x,y,z]=site.position;
+  for(const offset of [-1,0,1]){
+   const start=[x+offset,terrainSupport(x+offset,z+8),z+8];
+   const inside=walk(w,start,0,-.1,80);
+   assert.ok(Math.abs(inside[2]-z)<.01&&Math.abs(inside[1]-y)<.01,key+' enter '+site.name);
+   const outside=walk(w,inside,0,.1,80);
+   assert.ok(Math.abs(outside[2]-start[2])<.01,key+' exit '+site.name);
+  }
+ }
+ for(const offset of [-.75,0,.75]){
+  const start=[32+offset,terrainSupport(32+offset,-10),-10];
+  const below=walk(w,start,0,-.1,420);
+  assert.ok(below[2]<-51&&Math.abs(below[1]+6)<.05,key+' descend');
+  const above=walk(w,below,0,.1,420);
+  assert.ok(Math.abs(above[2]+10)<.01,key+' exit crypt');
+ }
+ console.log('PASS',key,'three outbuildings and crypt, both directions, three lanes');
  const y=supportAt(w,0,-42);
  assert.ok(terrainSupport(-68,-180)>25,'river closes beneath ridge');
  assert.ok(w.graph.node('mound').visible);
@@ -22,7 +58,7 @@ for(const key of Object.keys(REALMS)){
  assert.ok(hall[2]<-37&&Math.abs(hall[1]-.1)<.01,'ground floor approach '+key);
  assert.ok(w.graph.document().nodes.filter(n=>n.meshId==='ember').length>=7);
 
- assert.ok(y>5&&y<20);
+ assert.ok(y>5&&y<20);testRoofRoute(w,key,y);
  assert.equal(landingAt(w,0,-42,y+3,y-.1),y);
  assert.ok(supportAt(w,0,-42,1)<1);
  assert.ok(!blocked(w,0,supportAt(w,0,-42,1),-42));
