@@ -1,18 +1,19 @@
-import {createMeshDocument,validateMeshDocument} from './engine/engines/mesh_authoring/index.mjs';
+import {createMeshDocument,validateMeshDocument,createBevelBox,createIndustrialCylinder} from './engine/engines/mesh_authoring/index.mjs';
 import {createNativeSceneGraph} from './engine/engines/native_scene/index.mjs';
-import {photoCard,canopyPlacements} from './engine/engines/native_scene_renderer/photo-grove.mjs';
+import {createForestTree,createUnderstory} from './engine/engines/native_scene_renderer/forest.mjs';
 export const REALMS={
- european:{title:'The Highland Kingdom',structure:'castle',ground:'tex_highland_valley',masonry:'tex_castle_ashlar',roof:'arch_slate_roof',tree:'tree_oak_real',second:'tree_birch_real',shrub:'foliage_real_forest_shrub',sky:'sky_dragon_realm',sun:[-.62,.57,-.54],mist:.011,dragon:'dragon_european'},
- aztec:{title:'The Quetzal Sanctuary',structure:'pyramid',ground:'tex_mossy_cliff',masonry:'tex_aztec_temple',roof:'tex_aztec_temple_albedo',tree:'tree_jungle_canopy',second:'tree_jungle_canopy',shrub:'foliage_real_forest_shrub',sky:'sky_aztec_canyon',sun:[-.67,.66,-.32],mist:.016,dragon:'dragon_aztec'},
- chinese:{title:'The Celestial Peaks',structure:'pagoda',ground:'tex_highland_valley',masonry:'tex_chinese_pagoda',roof:'tex_chinese_pagoda_albedo',tree:'tree_cherry_blossom',second:'tree_real_woodland_pine',shrub:'foliage_real_forest_shrub',sky:'sky_chinese_peaks',sun:[-.54,.48,-.64],mist:.019,dragon:'dragon_chinese'},
- nordic:{title:'The Frozen Fjord',structure:'stave',ground:'tex_frost_glacier',masonry:'tex_norse_stave',roof:'tex_norse_stave_albedo',tree:'tree_nordic_snow_pine',second:'tree_real_snow_spruce',shrub:'foliage_real_snow_shrub',sky:'sky_norse_fjord',sun:[-.58,.32,-.75],mist:.014,dragon:'dragon_nordic'}
+ european:{title:'The Highland Kingdom',structure:'castle',ground:'tex_highland_valley',masonry:'tex_castle_ashlar',roof:'arch_slate_roof',tree:'tree_oak_real',second:'tree_birch_real',shrub:'foliage_real_forest_shrub',sky:'sky_dragon_realm',sun:[-.62,.57,-.54],mist:.0021,dragon:'dragon_european'},
+ aztec:{title:'The Quetzal Sanctuary',structure:'pyramid',ground:'tex_mossy_cliff',masonry:'tex_aztec_temple',roof:'tex_aztec_temple_albedo',tree:'tree_jungle_canopy',second:'tree_jungle_canopy',shrub:'foliage_real_forest_shrub',sky:'sky_aztec_canyon',sun:[-.67,.66,-.32],mist:.0028,dragon:'dragon_aztec'},
+ chinese:{title:'The Celestial Peaks',structure:'pagoda',ground:'tex_highland_valley',masonry:'tex_chinese_pagoda',roof:'tex_chinese_pagoda_albedo',tree:'tree_cherry_blossom',second:'tree_real_woodland_pine',shrub:'foliage_real_forest_shrub',sky:'sky_chinese_peaks',sun:[-.54,.48,-.64],mist:.0034,dragon:'dragon_chinese'},
+ nordic:{title:'The Frozen Fjord',structure:'stave',ground:'tex_frost_glacier',masonry:'tex_norse_stave',roof:'tex_norse_stave_albedo',tree:'tree_nordic_snow_pine',second:'tree_real_snow_spruce',shrub:'foliage_real_snow_shrub',sky:'sky_norse_fjord',sun:[-.58,.32,-.75],mist:.0026,dragon:'dragon_nordic'}
 };
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 export function groundHeight(x,z){
  const d=Math.hypot(x,(z+30)*.8),edge=smooth((d-40)/70);
  const hills=3.7*Math.sin(x*.045)*Math.cos(z*.048)+2.2*Math.sin(z*.081+x*.03)+1.5*Math.cos(x*.111-z*.073);
- const ridge=34*Math.pow(smooth((Math.abs(x)-78)/92),1.4)+25*Math.pow(smooth((-z-85)/85),1.6);
+ const profile=.59+.28*Math.sin(x*.042+z*.019)+.13*Math.sin(z*.093-x*.053);
+ const ridge=73*Math.pow(smooth((Math.abs(x)-70)/105),1.5)*profile+64*Math.pow(smooth((-z-78)/108),1.7)*(1.18-profile*.68);
  const excavation=smooth((8-Math.abs(x-32))/3)*smooth((-z-11)/11)*smooth((z+65)/4);
  const basic=(hills+ridge)*edge-6*excavation;
  const riverX=-67+7*Math.sin(z*.035);
@@ -46,10 +47,30 @@ export function createWorld(realm='european'){
  const river=createMeshDocument('empty');river.name='Meandering valley river';river.materials[0]={...river.materials[0],color:'#46676b',smooth:true,roughness:.16};
  for(let i=0;i<=96;i++){const z=-192+i*4,c=-67+7*Math.sin(z*.035);river.vertices.push([c-6,-1.4,z],[c+6,-1.4,z]);if(i){const a=(i-1)*2;river.faces.push({v:[a,a+2,a+1],m:0},{v:[a+1,a+2,a+3],m:0})}}
  addMesh('river',validateMeshDocument(river));add('river','river',idTransform([0,0,0]));
- addMesh('foliage',photoCard());addMesh('foliage2',photoCard());addMesh('understory',photoCard());
+ const treeSpecies={european:['oak','birch'],aztec:['tropical','tropical'],chinese:['cherry','pine'],nordic:['snow','pine']}[realm];
+ const forest=[];
+ for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++){
+  const tree=createForestTree({species:treeSpecies[variant],seed:735+variant*439,lod});
+  addMesh('bark-'+variant+'-'+lod,tree.bark);addMesh('crown-'+variant+'-'+lod,tree.crown);
+ }
+ addMesh('understory',createUnderstory({snow:realm==='nordic'}));
+ const bevel=(id,color)=>addMesh(id,createBevelBox({bevel:.12,material:{name:id,color,metallic:0,roughness:.89}}));
+ bevel('carved-stone','#a7a29a');bevel('timber','#61452f');bevel('iron','#3c3b34');bevel('gold','#b49a54');
+ addMesh('column',createIndustrialCylinder({sides:12,material:{name:'Carved column',color:'#afa293',metallic:0,roughness:.86}}));
+ addMesh('vessel',createIndustrialCylinder({sides:12,material:{name:'Clay vessel',color:'#80614a',metallic:0,roughness:.91}}));
+ const dark=createBevelBox({bevel:.06,material:{name:'Deep recess',color:'#181e1b',metallic:0,roughness:1}});addMesh('recess',dark);
+ const rock=createMeshDocument('sphere');rock.name='Weathered irregular boulder';Object.assign(rock.materials[0],{color:'#8e8c82',metallic:0,roughness:.97});rock.faces=rock.faces.flatMap(f=>f.v.length===4?[{v:f.v.slice(0,3),m:0},{v:[f.v[0],f.v[2],f.v[3]],m:0}]:[f]);rock.vertices=rock.vertices.map(([x,y,z],i)=>[x*(.82+.18*Math.sin(i*1.71)),y*(.88+.12*Math.cos(i*2.11)),z*(.83+.17*Math.sin(i*2.3))]);addMesh('boulder',validateMeshDocument(rock));
  let serial=0;
- const eave=createMeshDocument('empty');eave.name='Sloping roof fascia';eave.vertices=[[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1],[-.68,1,-.68],[.68,1,-.68],[.68,1,.68],[-.68,1,.68]];
- eave.faces=[[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]].map(v=>({v,m:0}));eave.materials[0]={...eave.materials[0],color:'#685346',roughness:.82};addMesh('eave',validateMeshDocument(eave));
+ const eave=createMeshDocument('empty');eave.name='Layered curved tiled roof fascia';
+ const ring=32,levels=5;
+ for(let j=0;j<=levels;j++){
+  const t=j/levels,r=1-.29*t;
+  for(let i=0;i<ring;i++){const a=i*2*Math.PI/ring,c=Math.cos(a),v=Math.sin(a),x=Math.sign(c)*Math.pow(Math.abs(c),.18),z=Math.sign(v)*Math.pow(Math.abs(v),.18);eave.vertices.push([x*r,t*t+(realm==='chinese'?.19*Math.pow(Math.abs(x*z),7)*(1-t):0),z*r])}
+ }
+ for(let j=0;j<levels;j++)for(let i=0;i<ring;i++){const a=j*ring+i,b=j*ring+(i+1)%ring;eave.faces.push({v:[a,b,a+ring],m:0},{v:[b,b+ring,a+ring],m:0})}
+ eave.materials[0]={...eave.materials[0],color:'#685346',metallic:0,smooth:true,roughness:.82};addMesh('eave',validateMeshDocument(eave));
+ const gable=createMeshDocument('empty');gable.name='Steep timber roof';gable.vertices=[[-1,0,-1],[1,0,-1],[0,1,-1],[-1,0,1],[1,0,1],[0,1,1]];
+ gable.faces=[[0,2,1],[3,4,5],[0,3,5,2],[1,2,5,4],[0,1,4,3]].map(v=>({v,m:0}));Object.assign(gable.materials[0],{color:'#55473b',metallic:0,roughness:.88});addMesh('gable',validateMeshDocument(gable));
  function fascia(x,y,z,w,d,h){add('eave-'+serial++,'eave',idTransform([x,y-h,z],[w/2,h,d/2]))}
 
  function box(mesh,x,y,z,w,h,d,{support=true,collide=true}={}){
@@ -114,11 +135,57 @@ export function createWorld(realm='european'){
  }else{
   for(const x of [-9,-6,-3,3,6,9])wall(x,.1,z0+7.1,.55,5.8,.6,'trim');
  }
+ // Authored architectural detail: continuous stone cornices, recessed windows, curved portals,
+ // columns, roof ornament, furnishings, and hearths. Keep the tested doorway and deck clear.
+ const detail=(mesh,x,y,z,w,h,d,rotation=[0,0,0,1])=>add('detail-'+serial++,mesh,idTransform([x,y,z],[w/2,h/2,d/2],rotation));
+ const rotZ=a=>[0,0,Math.sin(a/2),Math.cos(a/2)];
+ function portal(z,base=0,material='carved-stone'){
+  for(const x of [-1.9,1.9])detail(material,x,base+1.17,z,.63,2.4,.85);
+  for(let k=0;k<9;k++){const a=(k+.5)*Math.PI/9;detail(material,Math.cos(a)*1.9,base+2.22+Math.sin(a)*1.9,z,.72,.57,.87,rotZ(a-Math.PI/2))}
+ }
+ const front=z0+(realm==='european'?9.83:realm==='aztec'?11.35:realm==='chinese'?9.35:7.35);
+ portal(front,.1,realm==='european'||realm==='aztec'?'carved-stone':'timber');
+ if(realm==='european'){
+  for(const y of [5.8,9.65]){detail('carved-stone',0,y,z0+9.82,23.8,.46,.65);for(const x of [-11.8,11.8])detail('carved-stone',x,y,z0,.55,.43,19.7)}
+  for(const x of [-19,19]){detail('gable',x,11.2,z0-4,7,4,7);for(const y of [3.3,7.5]){detail('recess',x,y,z0-.91,.64,1.9,.14);detail('carved-stone',x,y-.98,z0-.81,1.1,.24,.38)}}
+  for(const x of [-8,-4,4,8])for(const y of [3.2,7.9]){detail('recess',x,y,z0+9.85,.7,1.65,.12);detail('carved-stone',x,y-.9,z0+10.0,1.15,.23,.65);}
+  for(let i=0;i<11;i++)detail('stone',-10+i*2,10.65,z0+9,.95,1.1,1.1);
+ }else if(realm==='aztec'){
+  for(const [y,w,d] of [[4.8,26,22],[9.6,19,16],[14.4,12,10]]){
+   detail('carved-stone',0,y,z0+d/2,w+.9,.55,1.15);for(const x of [-w/2,w/2])detail('carved-stone',x,y,z0,.9,.55,d+1);
+   for(let x=-w/2+1;x<w/2;x+=2.3)detail('carved-stone',x,y-.72,z0+d/2+.34,.45,.52,.45);
+  }
+ }else if(realm==='chinese'){
+  for(const [y,w,d] of [[4.7,24,22],[9.2,19,17],[13.2,14,13]]){
+   for(let x=-w/2+.6;x<w/2;x+=1.1){detail('timber',x,y-1.05,z0+d/2-.55,.29,.36,1.1);detail('gold',x,y-.74,z0+d/2-.35,.18,.16,.34)}
+   for(const x of [-w/2,w/2])detail('gold',x,y-.4,z0, .18,.18,d);
+  }
+  for(const x of [-8,-5,5,8])detail('column',x,2.35,z0+9.4,.58,4.5,.58);
+ }else{
+  for(const x of [-10,10]){detail('column',x,2.8,z0+7.35,.7,5.6,.7);detail('timber',x,5.6,z0,1,.4,15)}
+  for(let i=0;i<9;i++)detail('timber',-8+i*2,5.25,z0+7.55,.33,.8,.7);
+  for(const x of [-5,5])detail('gable',x,5.9,z0-2,5.8,3.5,12.5);
+ }
+ // Ground-floor furniture is off the central passage and east stair shaft.
+ for(const side of [-1,1]){
+  const x=side*5.5,z=z0-3.2;
+  box('timber',x,.75,z,2.8,.16,1.25);
+  for(const dx of [-1.07,1.07])for(const dz of [-.44,.44])box('timber',x+dx,.35,z+dz,.17,.68,.17,{support:false});
+  box('timber',x,.43,z+1.45,2.8,.19,.58);for(const dx of [-1.05,1.05])box('timber',x+dx,.2,z+1.45,.2,.4,.45,{support:false});
+  detail('vessel',x+.6,.99,z,.38,.35,.38);
+  detail('vessel',x-.5,.92,z,.24,.21,.24);
+  box('carved-stone',side*7.8,.35,z0-6,1.3,.7,1.25);
+  detail('iron',side*7.8,.82,z0-6,.82,.28,.82);
+  lights.push([side*7.8,2.5,z0-6,7]);
+ }
  landmarks.push({name:cfg.structure,position:[0,.1,z0]});
  // Secondary buildings have real doors and interior volume; no cross-realm architectural assets.
  for(const [k,x,z] of [[0,-31,-16],[1,-43,-33],[2,47,-25]]){
   const w=realm==='aztec'?11:9,d=8,y=terrainSupport(x,z)+.12;
   storey(x,y,z,w,d,3.4,realm==='aztec'?'stone':'wood');floor(x,y+3.4,z,w+1,d+1,realm==='aztec'?'stone':'roof');
+  if(realm==='aztec'){detail('carved-stone',x,y+3.55,z,w+1.5,.35,d+1.5);detail('carved-stone',x,y+4.2,z,w*.72,1.05,d*.68);}
+  else if(realm==='chinese')fascia(x,y+5.65,z,w+2.3,d+2.3,2.25);
+  else detail('gable',x,y+3.4,z,w+1.25,realm==='nordic'?3.6:2.8,d+1.5);
   landmarks.push({name:'Outbuilding '+(k+1),position:[x,y,z]});
  }
  // Terrain-cut crypt: sloping entry, covered passage and two connected chambers.
@@ -132,19 +199,25 @@ export function createWorld(realm='european'){
  // Clustering with deliberate clearings and a navigable approach; shared mesh instances.
  let seed=53811+Object.keys(REALMS).indexOf(realm)*871;
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- for(let i=0;i<145;i++){
-  const x=(rng()-.5)*235,z=(rng()-.56)*220;
-  if(Math.abs(x-(-67+7*Math.sin(z*.035)))<11||Math.hypot(x,z+42)<32||Math.abs(x)<7&&z>-35||Math.abs(x-32)<12&&z>-68&&z<0||Math.abs(x)>112)continue;
+ for(let i=0;i<190;i++){
+  const x=(rng()-.5)*255,z=(rng()-.56)*245;
+  if(Math.abs(x-(-67+7*Math.sin(z*.035)))<11||Math.hypot(x,z+42)<31||Math.abs(x)<8&&z>-35||Math.abs(x-32)<12&&z>-68&&z<0||Math.abs(x)>122)continue;
   if(landmarks.some(l=>Math.hypot(x-l.position[0],z-l.position[2])<10))continue;
-  const y=terrainSupport(x,z),h=7+rng()*9,w=h*(realm==='nordic'?.58:.78);
-  const cards=Math.hypot(x,z)<70?12:6,mesh=rng()<.7?'foliage':'foliage2';
-  for(const t of canopyPlacements({x,z,y,height:h,width:w,cards,phase:rng()*Math.PI}))add('tree-'+serial++,mesh,t);
-  // Real trunks define the walkable tree obstacle; the alpha canopy does not.
-  box('wood',x,y+h*.19,z,.55,h*.38,.55,{support:false});
-  if(rng()<.6)for(const t of canopyPlacements({x:x+1.4,z:z+1,y,height:1.2+rng(),width:2.6,cards:4,phase:rng()}))add('shrub-'+serial++,'understory',t);
+  const y=terrainSupport(x,z),h=7+rng()*9,variant=rng()<.65?0:1,angle=rng()*Math.PI*2;
+  const lod=2,t=idTransform([x,y-.14,z],[h,h,h],[0,Math.sin(angle/2),0,Math.cos(angle/2)]);
+  const bark='tree-bark-'+serial,crown='tree-crown-'+serial++;
+  add(bark,'bark-'+variant+'-'+lod,t);add(crown,'crown-'+variant+'-'+lod,t);
+  forest.push({bark,crown,x,y,z,variant,lod});
+  const radius=h*.078;solids.push({id:bark,min:[x-radius,y,z-radius],max:[x+radius,y+h*.58,z+radius],support:false,collide:true});
+  if(rng()<.36){const sx=x+2,sz=z+1;add('fern-'+serial++,'understory',idTransform([sx,terrainSupport(sx,sz),sz],[1.15,1.15,1.15]));}
+ }
+ // Boulders are sculpted solid geometry, rooted in the terrain rather than repeated cones.
+ for(let i=0;i<75;i++){const x=(rng()-.5)*240,z=(rng()-.56)*240;
+  if(Math.hypot(x,z+42)<32||Math.abs(x)<8||Math.abs(x-32)<13&&z>-70&&z<0||Math.abs(x-(-67+7*Math.sin(z*.035)))<10||landmarks.some(l=>Math.hypot(x-l.position[0],z-l.position[2])<9))continue;
+  const r=.45+rng()*1.8;add('rock-'+serial++,'boulder',idTransform([x,terrainSupport(x,z)-r*.22,z],[r,r*.65,r*.82]));
  }
  const graph=createNativeSceneGraph({format:'moonskai.native-scene.v1',name:cfg.title,camera:{eye:[0,4,15],target:[0,4,-30]},meshes,nodes});
- return {graph,solids,landmarks,lights,encounters,cfg};
+ return {graph,solids,landmarks,lights,encounters,cfg,forest};
 }
 const within=(s,x,z,pad=0)=>x>=s.min[0]-pad&&x<=s.max[0]+pad&&z>=s.min[2]-pad&&z<=s.max[2]+pad;
 export function supportAt(world,x,z,ceiling=Infinity){
@@ -168,4 +241,16 @@ export function walkStep(world,p,dx,dz,dt){
 export function landingAt(world,x,z,previousY,nextY){
  const floor=supportAt(world,x,z,previousY);
  return Number.isFinite(floor)&&nextY<=floor&&previousY>=floor&&!blocked(world,x,floor,z,.4,1.75)?floor:null;
+}
+
+// All LODs are 3D; cap the expensive near mesh count deliberately. Never swap to cards.
+export function updateForestLOD(world,eye,quality=2){
+ const sorted=world.forest.map(t=>({t,d:Math.hypot(t.x-eye[0],t.y+5-eye[1],t.z-eye[2])})).sort((a,b)=>a.d-b.d);
+ const edits=[];for(const [i,{t,d}] of sorted.entries()){
+  const lod=quality>0&&i<5&&d<38?0:i<19&&d<76?1:2;
+  if(lod===t.lod)continue;
+  edits.push({type:'updateNode',id:t.bark,patch:{meshId:'bark-'+t.variant+'-'+lod}},{type:'updateNode',id:t.crown,patch:{meshId:'crown-'+t.variant+'-'+lod}});t.lod=lod;
+ }
+ if(edits.length)world.graph.apply(edits);
+ return edits.length;
 }

@@ -1,6 +1,6 @@
 import {waves} from './waves.mjs';
 import {atmosphereShader} from './atmosphere.mjs';
-export const surfaces=Object.freeze({standard:0,terrain:1,river:2,scales:3,paint:4,alloy:5,basalt:6,wing:7});
+export const surfaces=Object.freeze({standard:0,terrain:1,river:2,scales:3,paint:4,alloy:5,basalt:6,wing:7,foliage:8});
 export function surfaceIndex(name='standard'){
  if(!Object.hasOwn(surfaces,name))throw RangeError('Unknown surface '+name);
  return surfaces[name];
@@ -52,11 +52,14 @@ void detail16(inout vec3 base,inout vec3 N,inout float metal,inout float rough,i
   metal=.62;rough=.24+.07*flake;base*=1.+.17*flake;return;
  }
  if(uFinish==2){wave16(base,N,rough,metal);return;}
+ if(uFinish==8){rough=.83;metal=0.;return;}
  if(uFinish==1){
   float up=clamp(N.y,0.,1.),zone=tri16(p*.25,N);
   float grass=smoothstep(.53,.86,up)*(.7+.3*zone);
   float snow=smoothstep(24.,37.,p.y+zone*7.)*smoothstep(.32,.79,up);
-  base=mix(mix(vec3(.23,.191,.166),vec3(.072,.164,.034),grass),vec3(.94,.965,1.),snow);
+  // Preserve photographic albedo. Terrain grade only modulates it; do not replace it.
+  base*=mix(vec3(.84,.78,.73),vec3(.98,1.02,.92),grass)*( .84+.30*zone );
+  base=mix(base,vec3(.78,.83,.86),snow*.50);
   metal=0.;
  }
  if(uFinish==3||uFinish==7){
@@ -77,9 +80,9 @@ void detail16(inout vec3 base,inout vec3 N,inout float metal,inout float rough,i
  }else{
   float split=abs(fract(p.y*.55+rock*1.1+grit*.21+p.x*.16)-.5);
   float crack=(1.-smoothstep(.01,.045+min(.15,fwidth(split)),split))*(uFinish==1?smoothstep(.19,.55,1.-N.y):1.);
-  base*=vec3(.92,.95,1.)*(.38+.69*rock+.49*grit+.35*sharp*micro);
+  base*=vec3(.96,.98,1.)*(.74+.24*rock+.14*grit+.14*sharp*micro);
   ao*=1.-.38*crack;rough=.93;
-  N=surfaceGradient(N,.073*rock+.046*grit-.018*crack+.002*micro*sharp);
+  N=surfaceGradient(N,.021*rock+.015*grit-.005*crack+.001*micro*sharp);
  }
 }
 vec3 finish16(vec3 lit,vec3 base,vec3 V,vec3 N,float visibility){
@@ -92,6 +95,7 @@ vec3 finish16(vec3 lit,vec3 base,vec3 V,vec3 N,float visibility){
  }
  if(uFinish==3||uFinish==7)lit+=uSunColor*rim*visibility*(.10+.16*max(dot(N,uSun),0.));
  if(uFinish==7)lit+=base*(.2+rim)*max(0.,dot(-N,uSun));
+ if(uFinish==8)lit+=base*uSunColor*(.11+.13*max(0.,dot(-N,uSun)))*(.45+.55*visibility);
  if(uFinish==2)return water16(lit,N,V,visibility);
  return lit;
 }

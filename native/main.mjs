@@ -1,17 +1,18 @@
+import {flightCamera,poseFlight} from './flight.mjs';
 import {createCinematicRenderer} from './engine/engines/native_scene_renderer/cinematic.mjs';
 import {importRuntimeGlb} from './engine/engines/native_scene/vehicle.mjs';
 import {nativeComposeTransform,nativeMatrixMultiply,nativeQuaternionFromEuler} from './engine/engines/native_scene/index.mjs';
-import {REALMS,createWorld,terrainSupport,supportAt,walkStep,landingAt,blocked} from './world.mjs';
+import {REALMS,createWorld,terrainSupport,supportAt,walkStep,landingAt,blocked,updateForestLOD} from './world.mjs';
 const $=s=>document.querySelector(s),canvas=$('canvas'),status=$('#status');
 const asset=path=>new URL('../assets/'+path,import.meta.url);
 const linear=x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4};
-async function image(path,{limit=1024,dimensions=null}={}){
+async function image(path,{limit=1024,dimensions=null,crop=null}={}){
  const r=await fetch(asset(path));if(!r.ok)throw Error('Asset missing: '+path);
  const bitmap=await createImageBitmap(await r.blob());
  try{
   const scale=Math.min(1,limit/Math.max(bitmap.width,bitmap.height));
   const c=document.createElement('canvas');[c.width,c.height]=dimensions??[Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale))];
-  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,c.width,c.height);
+  const ctx=c.getContext('2d',{willReadFrequently:true});if(crop){const [x,y,w,h]=crop;ctx.drawImage(bitmap,x*bitmap.width,y*bitmap.height,w*bitmap.width,h*bitmap.height,0,0,c.width,c.height);}else ctx.drawImage(bitmap,0,0,c.width,c.height);
   return {width:c.width,height:c.height,pixels:new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data)};
  }finally{bitmap.close()}
 }
@@ -27,32 +28,40 @@ async function material(name,tile,relief=.12){
  return {...a,mode:'triplanar',tile,relief,surface,pbr:packed};
 }
 async function renderedAssets(cfg){
- const [terrain,stone,roof,foliage,foliage2,understory,sky,crypt]=await Promise.all([
-  material(cfg.ground,9,.13),material(cfg.masonry,3.4,.09),
-  image('textures/'+cfg.roof+'.jpg'),image('fantasy/'+cfg.tree+'.png'),image('fantasy/'+cfg.second+'.png'),image('fantasy/'+cfg.shrub+'.png'),image('textures/'+cfg.sky+'.jpg',{dimensions:[1024,512]}),material('tex_fortress_stone',3,.13)
+ const [terrain,stone,roof,bark,sky,crypt]=await Promise.all([
+  material(cfg.ground,9,.075),material(cfg.masonry,3.4,.065),
+  image('textures/'+cfg.roof+'.jpg'),image('fantasy/tree_oak_real.png',{crop:[280/640,435/640,55/640,95/640],dimensions:[128,256]}),
+  image('textures/'+cfg.sky+'.jpg',{dimensions:[1024,512]}),material('tex_fortress_stone',3,.075)
  ]);
- const cut=a=>({...a,mode:'uv',alphaCutoff:.38});
+ const tiled=(a,tile)=>({...a,mode:'triplanar',tile});
+ const barkSurface=new Uint8Array(bark.pixels.length);
+ for(let i=0;i<barkSurface.length;i+=4){barkSurface.set([Math.round(.21*bark.pixels[i]+.72*bark.pixels[i+1]+.07*bark.pixels[i+2]),237,255,255],i);bark.pixels[i+3]=255;}
+ const barkMaterial={...tiled(bark,.85),surface:barkSurface,relief:.045};
  const env=new Float32Array(sky.pixels.length);for(let i=0;i<env.length;i++)env[i]=i%4===3?1:linear(sky.pixels[i])*1.4;
- return {textures:{terrain,stone,roof:{...roof,mode:'triplanar',tile:3},eave:{...roof,mode:'triplanar',tile:3},wood:{...stone,mode:'triplanar',tile:2.4},dungeon:crypt,foliage:cut(foliage),foliage2:cut(foliage2),understory:cut(understory)},envMap:{width:sky.width,height:sky.height,pixels:env}};
+ const textures={terrain,stone,roof:tiled(roof,3),eave:tiled(roof,3),gable:tiled(roof,3),wood:cfg.structure==='pagoda'||cfg.structure==='stave'?stone:barkMaterial,timber:barkMaterial,'carved-stone':stone,column:cfg.structure==='pagoda'||cfg.structure==='stave'?barkMaterial:stone,dungeon:crypt,boulder:crypt};
+ for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++)textures['bark-'+variant+'-'+lod]=barkMaterial;
+ return {textures,envMap:{width:sky.width,height:sky.height,pixels:env}};
 }
+
 let state=null,renderer=null,model=null,world=null,elapsed=0,loading=false,keys=new Set(),look=[0,0],raf=0,drag=null,metrics=null;
+let lodAt=-1;
 const settings={quality:new URLSearchParams(location.search).has('qa')?0:2};
 function resetInput(){keys.clear();drag=null}
 window.addEventListener('blur',resetInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput()});
 function action(code){
  if(!state||loading)return;
  if(code==='KeyE'){
-  if(state.mounted){const y=supportAt(world,state.pos[0],state.pos[2],state.pos[1]+.25);if(Number.isFinite(y)&&Math.abs(y-state.pos[1])<.3&&!blocked(world,state.pos[0],y,state.pos[2])){state.mounted=false;state.pos[1]=y;status.textContent='On foot · explore';}else status.textContent='Land safely before dismounting';}
+  if(state.mounted){const y=supportAt(world,state.pos[0],state.pos[2],state.pos[1]+.25);if(Number.isFinite(y)&&Math.abs(y-state.pos[1])<.3&&!blocked(world,state.pos[0],y,state.pos[2])){state.mounted=false;state.airborne=false;state.pos[1]=y;state.parkYaw=state.yaw;const p=state.pos,dx=-Math.sin(state.yaw)*3.5,dz=-Math.cos(state.yaw)*3.5;for(const sign of [-1,1]){const x=p[0]+dx*sign,z=p[2]+dz*sign;if(Math.abs(supportAt(world,x,z,y+.15)-y)<.15&&!blocked(world,x,y,z,.45,1.9)){state.dragon=[x,y,z];break;}}status.textContent='On foot · explore';}else status.textContent='Land safely before dismounting';}
   else if(Math.hypot(state.pos[0]-state.dragon[0],state.pos[1]-state.dragon[1],state.pos[2]-state.dragon[2])<5){state.mounted=true;status.textContent='Mounted · Space to ascend';}
   else status.textContent='Return within five metres of your dragon';
  }
- if(code==='KeyR'){state.pos=[0,terrainSupport(0,8),8];state.dragon=[...state.pos];state.mounted=true;}
+ if(code==='KeyR'){state.pos=[0,22,24];state.dragon=[...state.pos];state.mounted=true;state.airborne=true;state.yaw=0;state.bank=state.pitch=0;look=[0,0];}
  if(code==='KeyF'&&state.mounted){state.breath=1.1}
 }
 document.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(!e.repeat)action(e.code);keys.add(e.code)});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!drag||!state)return;state.yaw-=(e.clientX-drag[0])*.004;look[1]=Math.max(-.65,Math.min(.65,look[1]-(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]});
+canvas.addEventListener('pointermove',e=>{if(!drag||!state)return;state.reveal=false;state.yaw-=(e.clientX-drag[0])*.004;look[1]=Math.max(-.65,Math.min(.65,look[1]-(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]});
 for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,()=>drag=null);
 for(const b of document.querySelectorAll('[data-key]')){
  const key=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(key);action(key)});
@@ -77,9 +86,9 @@ async function loadRealm(key){
  try{
   const cfg=REALMS[key], [art,dragonBytes]=await Promise.all([renderedAssets(cfg),fetch(asset('models/'+cfg.dragon+'.glb')).then(r=>{if(!r.ok)throw Error('Dragon asset unavailable');return r.arrayBuffer()})]);
   world=createWorld(key);model=await importRuntimeGlb(dragonBytes);
-  renderer=createCinematicRenderer(canvas,{pixelRatio:Math.min(1.5,devicePixelRatio),preserveDrawingBuffer:true,projectedTextures:art.textures,envMap:art.envMap,foliage:['foliage','foliage2','understory'],sun:cfg.sun,shadowSize:1024,clearColor:[.34,.46,.55],exposure:1.0});
-  let y=supportAt(world,0,8);state={key,pos:[0,y,8],dragon:[0,y,8],yaw:0,mounted:true,airborne:false,breath:0};
-  look=[0,0];elapsed=0;$('#realm').value=key;$('#title').textContent=cfg.title;status.textContent='Mounted · explore the realm';loading=false;last=performance.now();raf=requestAnimationFrame(frame);
+  renderer=createCinematicRenderer(canvas,{pixelRatio:Math.min(1.5,devicePixelRatio),preserveDrawingBuffer:true,projectedTextures:art.textures,envMap:art.envMap,foliage:['understory',...Array.from({length:6},(_,i)=>'crown-'+Math.floor(i/3)+'-'+i%3)],sun:cfg.sun,shadowSize:1024,clearColor:[.30,.43,.56],exposure:1.08});
+  state={key,pos:[0,22,24],dragon:[0,22,24],yaw:0,parkYaw:0,bank:0,pitch:0,reveal:true,mounted:true,airborne:true,breath:0};lodAt=-1;
+  look=[0,0];elapsed=0;$('#realm').value=key;$('#title').textContent=cfg.title;status.textContent='In flight · explore the realm';loading=false;last=performance.now();raf=requestAnimationFrame(frame);
  }catch(e){loading=false;status.textContent='Native world failed: '+e.message;console.error(e);window.__dragonError=String(e)}
 }
 $('#realm').addEventListener('change',e=>loadRealm(e.target.value));
@@ -87,6 +96,8 @@ $('#quality').addEventListener('change',e=>settings.quality=Number(e.target.valu
 let last=0;
 function step(dt){
  const s=state;
+ if(keys.size||drag)s.reveal=false;
+ poseFlight(s,dt,Number(keys.has('ArrowLeft'))-Number(keys.has('ArrowRight')),Number(keys.has('Space'))-Number(keys.has('ShiftLeft')||keys.has('ShiftRight')));
  if(keys.has('ArrowLeft'))s.yaw+=dt*1.6;
  if(keys.has('ArrowRight'))s.yaw-=dt*1.6;
  const f=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
@@ -102,16 +113,18 @@ function step(dt){
  if(s.mounted)s.dragon=[...s.pos];
  s.breath=Math.max(0,s.breath-dt);
 }
-function camera(){
- const s=state,[x,y,z]=s.pos,dir=[-Math.sin(s.yaw),-Math.cos(s.yaw)];
- if(!s.mounted)return {eye:[x,y+1.65,z],target:[x+dir[0]*10,y+1.65+look[1]*10,z+dir[1]*10],fov:68,near:.08,far:430};
- return {eye:[x-dir[0]*9,y+5.1+look[1]*5,z-dir[1]*9],target:[x+dir[0]*8,y+1.7+look[1]*7,z+dir[1]*8],fov:63,near:.15,far:480};
-}
+function camera(){return flightCamera(state,look[1],elapsed)}
 function render(){
  const s=state;
- const vehicles=[{model,matrix:matrix([s.dragon[0],s.dragon[1]+1.05,s.dragon[2]],1.6,s.yaw),nodeMatrices:wings(model,elapsed,s.airborne)}];
- metrics=renderer.render(world.graph,camera(),{vehicles,quality:settings.quality,seconds:elapsed,wind:.32,shadows:true,cascadedShadows:settings.quality>0,shadowCenter:s.pos,shadowRadius:100,mist:world.cfg.mist,finish:{profile:'cinema'},temporal:false,realm:'alpine',clouds:[42,24,.45],airDensity:.07,focus:0,contactBounce:.55,anamorphicFlare:0,lights:world.lights,surfacePresets:{terrain:'terrain',river:'river'},waterDepth:2.4});
+ const cam=camera();
+ if(elapsed>=lodAt){updateForestLOD(world,cam.eye,settings.quality);lodAt=elapsed+.65;}
+ const dragonDistance=Math.hypot(...s.dragon.map((v,i)=>v-cam.eye[i]));
+ const vehicles=s.mounted||dragonDistance>4.5?[{model,matrix:matrix([s.dragon[0],s.dragon[1]+1.05+(s.airborne?.16*Math.sin(elapsed*4.9-.65):0),s.dragon[2]],1.24,s.mounted?s.yaw:s.parkYaw,s.pitch,s.bank),nodeMatrices:wings(model,elapsed,s.airborne)}]:[];
+ const surfacePresets={terrain:'terrain',river:'river',boulder:'basalt',understory:'foliage'};
+ for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++)surfacePresets['crown-'+variant+'-'+lod]='foliage';
+ metrics=renderer.render(world.graph,cam,{vehicles,quality:settings.quality,seconds:elapsed,wind:.17,shadows:true,cascadedShadows:settings.quality>0,shadowCenter:s.pos,shadowRadius:100,mist:world.cfg.mist,finish:{profile:'cinema'},temporal:false,realm:'alpine',clouds:[86,30,.32],airDensity:.0018,focus:0,contactBounce:.48,anamorphicFlare:0,lights:world.lights,surfacePresets,waterDepth:2.4});
  const nearest=world.landmarks.map(l=>({...l,d:Math.hypot(l.position[0]-s.pos[0],l.position[2]-s.pos[2])})).sort((a,b)=>a.d-b.d)[0];
+ if(s.mounted)status.textContent=s.airborne?'In flight':'Landed · dismount to explore';
  $('#location').textContent=nearest.d<25?nearest.name:'Wilderness';
  $('#altitude').textContent=(s.mounted?'Mounted':'On foot')+' · '+Math.round(s.pos[1])+' m';
 }
@@ -120,8 +133,8 @@ function frame(now){
  try{step(dt);render();raf=requestAnimationFrame(frame)}catch(e){status.textContent='Render stopped: '+e.message;console.error(e);window.__dragonError=String(e)}
 }
 // Diagnostic surface is read-only unless explicit QA mode; not used by the game.
-window.__dragonQA={snapshot:()=>state?{realm:state.key,position:[...state.pos],mounted:state.mounted,airborne:state.airborne,metrics,webglError:canvas.getContext('webgl2').getError()}:null};
+window.__dragonQA={snapshot:()=>state?{realm:state.key,position:[...state.pos],mounted:state.mounted,airborne:state.airborne,metrics,forest:world.forest.reduce((a,t)=>(a[t.lod]++,a),[0,0,0]),camera:camera(),webglError:canvas.getContext('webgl2').getError()}:null};
 if(new URLSearchParams(location.search).has('qa')){
- Object.assign(window.__dragonQA,{pause:()=>cancelAnimationFrame(raf),loadRealm,place:(p,mounted=true)=>{state.pos=[...p];state.dragon=[...p];state.mounted=mounted;state.airborne=mounted;render()},step:(dt,codes)=>{keys=new Set(codes);step(dt);keys.clear();render()},action,render});
+ Object.assign(window.__dragonQA,{pause:()=>cancelAnimationFrame(raf),loadRealm,place:(p,mounted=true)=>{state.reveal=false;state.pos=[...p];state.dragon=mounted?[...p]:[0,0,8];state.mounted=mounted;state.airborne=mounted;lodAt=-1;render()},step:(dt,codes)=>{keys=new Set(codes);step(dt);keys.clear();render()},action,render});
 }
 loadRealm(new URLSearchParams(location.search).get('realm') in REALMS?new URLSearchParams(location.search).get('realm'):'european');
