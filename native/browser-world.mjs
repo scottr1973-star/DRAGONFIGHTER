@@ -6,7 +6,7 @@ const page=await browser.newPage({viewport:{width:800,height:450},deviceScaleFac
 const errs=[];page.on('pageerror',e=>errs.push(String(e)));page.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 try{
  const home=await page.request.get('http://127.0.0.1:8765/');
- const root=await home.text();assert.match(root,/href="\.\/native\/" class="cta"/);
+ const root=await home.text();assert.match(root,/href="\.\/openworld\.html" class="cta"/);
  await page.goto('http://127.0.0.1:8765/native/?qa=1');
  await page.waitForFunction(()=>window.__dragonError||window.__dragonQA?.snapshot()?.metrics,{},{timeout:120000});
  const inspect=async()=>{const s=await page.evaluate(()=>{window.__dragonQA.pause();return {s:window.__dragonQA.snapshot(),error:window.__dragonError}});assert.ok(!s.error,s.error);assert.ok(s.s?.metrics?.triangles>1000,JSON.stringify(s));assert.equal(s.s.webglError,0);return s.s};
@@ -28,10 +28,34 @@ try{
   await page.screenshot({path:'native-'+key+'-hall.jpg',type:'jpeg',quality:90});
   await page.evaluate(()=>window.__dragonQA.place([-30,3,10],false));await inspect();
   await page.screenshot({path:'native-'+key+'-ground.jpg',type:'jpeg',quality:85});
+  // Capture the exact same tree and camera angles used for the photograph comparison below.
+  for(const [name,above,angle] of [['ground',false,.32],['rotate',false,1.4],['above',true,.32]]){
+   await page.evaluate(([above,angle])=>window.__dragonQA.treeView(above,angle),[above,angle]);await inspect();
+   await page.screenshot({path:'native-compare-old-'+key+'-'+name+'.jpg',type:'jpeg',quality:93});
+  }
+  await page.evaluate(()=>window.__dragonQA.clearView());
   await page.locator('#quality').selectOption('0');
  }
  await page.evaluate(()=>window.__dragonQA.place([32,-6,-52],false));await inspect();
  await page.screenshot({path:'native-dungeon.jpg',type:'jpeg',quality:78});
+ // Same real scenes, same camera coordinates, with the original image assets instead of solid geometric leaves.
+ await page.goto('http://127.0.0.1:8765/native/?qa=1&photo=1');
+ await page.waitForFunction(()=>window.__dragonError||window.__dragonQA?.snapshot()?.metrics,{},{timeout:120000});
+ await inspect();
+ for(const key of Object.keys(roofs)){
+  if(key!=='european'){await page.evaluate(async key=>{await window.__dragonQA.loadRealm(key)},key);await page.waitForFunction(()=>window.__dragonError||window.__dragonQA?.snapshot()?.metrics,{},{timeout:120000});await inspect();}
+  await page.locator('#quality').selectOption('2');
+  for(const [name,above,angle] of [['ground',false,.32],['rotate',false,1.4],['above',true,.32]]){
+   await page.evaluate(([above,angle])=>window.__dragonQA.treeView(above,angle),[above,angle]);
+   const s=await inspect();assert.equal(s.photographic,true);
+   await page.screenshot({path:'native-compare-photo-'+key+'-'+name+'.jpg',type:'jpeg',quality:93});
+  }
+  await page.evaluate(()=>{window.__dragonQA.clearView();window.__dragonQA.place([0,22,24]);});
+  await inspect();
+  await page.screenshot({path:'native-compare-photo-'+key+'-world.jpg',type:'jpeg',quality:93});
+  console.log('PASS',key,'photographic assets, ground, rotation, overhead and full scene');
+  await page.locator('#quality').selectOption('0');
+ }
  // Exercise Classic in a separate page so the native game keeps its independent module graph.
  const classic=await browser.newPage();
  await classic.route('**/openworld.html',async route=>{
