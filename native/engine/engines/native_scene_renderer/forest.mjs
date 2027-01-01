@@ -37,9 +37,9 @@ export function createForestTree({species='oak',seed=1,lod=0}={}){
  const r=rngFor(seed),conifer=species==='pine'||species==='snow',tropical=species==='tropical';
  const bark=make(species+' branch skeleton',[mat('Weathered bark','#68584b',.96)]);
  const crown=make(species+' live foliage',palette[species].map((c,i)=>mat('Leaf '+i,c,.9,false)));
- const sides=[8,6,5][lod],trunk=conifer?.072:.088,lean=(r()-.5)*.12;
+ const sides=[8,6,5][lod],trunk=conifer?.034:.043,lean=(r()-.5)*.12;
  tube(bark,[[0,0,0],[lean*.25,.33,0],[lean*.7,.68,.025],[lean,1,0]],[trunk,trunk*.71,trunk*.36,.006],sides);
- const levels=conifer?6:4,branches=[5,4,3][lod],per=[20,9,4][lod];
+ const levels=conifer?6:4,branches=[5,4,3][lod],per=[32,14,5][lod];
  for(let level=0;level<levels;level++){
   const y=(conifer?.24:.40)+level*(conifer?.118:.135),spread=conifer?.42*(1-y)+.035:(.30+.12*Math.sin(level*1.2))*(level===levels-1?.65:1)*(tropical?1.17:1);
   for(let j=0;j<branches;j++){
@@ -50,8 +50,8 @@ export function createForestTree({species='oak',seed=1,lod=0}={}){
     const b=a+(k?-.9:.9),q=[mid[0]+Math.cos(b)*l*.62,mid[1]+(conifer?.025:.12),mid[2]+Math.sin(b)*l*.62];
     tube(bark,[mid,q],[trunk*.11,.0025],Math.max(5,sides-2));
     for(let n=0;n<per;n++){
-     const t=r(),theta=r()*TAU,rad=.006*r(),p=[mid[0]+(q[0]-mid[0])*t+Math.cos(theta)*rad,mid[1]+(q[1]-mid[1])*t+(r()-.5)*rad,mid[2]+(q[2]-mid[2])*t+Math.sin(theta)*rad];
-     const d=[Math.cos(theta),.18+(r()-.5)*.9,Math.sin(theta)],size=(conifer?.13:.095)*[1,1.55,2.3][lod]*(.7+r()*.6);
+     const t=r(),theta=r()*TAU,rad=.036*r(),p=[mid[0]+(q[0]-mid[0])*t+Math.cos(theta)*rad,mid[1]+(q[1]-mid[1])*t+(r()-.5)*rad,mid[2]+(q[2]-mid[2])*t+Math.sin(theta)*rad];
+     const d=[Math.cos(theta),.18+(r()-.5)*.9,Math.sin(theta)],size=(conifer?.095:.063)*[1,1.55,2.3][lod]*(.7+r()*.6);
      leaf(crown,p,d,size,conifer?.19:.36,species==='snow'&&r()<.55?2:Math.floor(r()*3));
     }
    }

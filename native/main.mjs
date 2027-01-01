@@ -38,7 +38,7 @@ async function renderedAssets(cfg){
  for(let i=0;i<barkSurface.length;i+=4){barkSurface.set([Math.round(.21*bark.pixels[i]+.72*bark.pixels[i+1]+.07*bark.pixels[i+2]),237,255,255],i);bark.pixels[i+3]=255;}
  const barkMaterial={...tiled(bark,.85),surface:barkSurface,relief:.045};
  const env=new Float32Array(sky.pixels.length);for(let i=0;i<env.length;i++)env[i]=i%4===3?1:linear(sky.pixels[i])*1.4;
- const textures={terrain,stone,roof:tiled(roof,3),eave:tiled(roof,3),gable:tiled(roof,3),wood:cfg.structure==='pagoda'||cfg.structure==='stave'?stone:barkMaterial,timber:barkMaterial,'carved-stone':stone,column:cfg.structure==='pagoda'||cfg.structure==='stave'?barkMaterial:stone,dungeon:crypt,boulder:crypt};
+ const textures={terrain,mound:terrain,stone,roof:tiled(roof,3),eave:tiled(roof,3),gable:tiled(roof,3),wood:cfg.structure==='pagoda'||cfg.structure==='stave'?stone:barkMaterial,timber:barkMaterial,'carved-stone':stone,column:cfg.structure==='pagoda'||cfg.structure==='stave'?barkMaterial:stone,dungeon:crypt,boulder:crypt};
  for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++)textures['bark-'+variant+'-'+lod]=barkMaterial;
  return {textures,envMap:{width:sky.width,height:sky.height,pixels:env}};
 }
@@ -106,7 +106,7 @@ function step(dt){
  if(s.mounted&&(s.airborne||keys.has('Space'))){
   const p=s.pos,nx=Math.max(-180,Math.min(180,p[0]+dx)),nz=Math.max(-180,Math.min(180,p[2]+dz));const up=Number(keys.has('Space'))-Number(keys.has('ShiftLeft')||keys.has('ShiftRight'));
   const ny=Math.max(-8,Math.min(95,p[1]+up*13*dt)),floor=landingAt(world,nx,nz,p[1],ny);
-  if(floor!==null&&up<0){s.pos=[nx,floor,nz];s.airborne=false}
+  if(floor!==null&&up<0){s.pos=[nx,floor,nz];s.airborne=false;status.textContent='Landed · dismount to explore'}
   else if(ny>=terrainSupport(nx,nz)&&!blocked(world,nx,ny,nz,.75,2.2)){s.pos=[nx,ny,nz];s.airborne=true}
   if(up>0)s.airborne=true;
  }else s.pos=walkStep(world,s.pos,dx,dz,dt);
@@ -120,11 +120,12 @@ function render(){
  if(elapsed>=lodAt){updateForestLOD(world,cam.eye,settings.quality);lodAt=elapsed+.65;}
  const dragonDistance=Math.hypot(...s.dragon.map((v,i)=>v-cam.eye[i]));
  const vehicles=s.mounted||dragonDistance>4.5?[{model,matrix:matrix([s.dragon[0],s.dragon[1]+1.05+(s.airborne?.16*Math.sin(elapsed*4.9-.65):0),s.dragon[2]],1.24,s.mounted?s.yaw:s.parkYaw,s.pitch,s.bank),nodeMatrices:wings(model,elapsed,s.airborne)}]:[];
- const surfacePresets={terrain:'terrain',river:'river',boulder:'basalt',understory:'foliage'};
+ const surfacePresets={terrain:'terrain',mound:'terrain',river:'river',boulder:'basalt',understory:'foliage'};
  for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++)surfacePresets['crown-'+variant+'-'+lod]='foliage';
- metrics=renderer.render(world.graph,cam,{vehicles,quality:settings.quality,seconds:elapsed,wind:.17,shadows:true,cascadedShadows:settings.quality>0,shadowCenter:s.pos,shadowRadius:100,mist:world.cfg.mist,finish:{profile:'cinema'},temporal:false,realm:'alpine',clouds:[86,30,.32],airDensity:.0018,focus:0,contactBounce:.48,anamorphicFlare:0,lights:world.lights,surfacePresets,waterDepth:2.4});
+ metrics=renderer.render(world.graph,cam,{vehicles,quality:settings.quality,seconds:elapsed,wind:.17,shadows:true,cascadedShadows:settings.quality>0,shadowCenter:s.pos,shadowRadius:100,mist:world.cfg.mist,finish:{profile:'cinema'},temporal:false,realm:'alpine',clouds:[86,30,.32],airDensity:.0018,focus:0,contactBounce:.48,anamorphicFlare:0,lights:world.lights,lightColors:world.lights.map(([,y])=>y<0?[1,.58,.26,13]:[1,.69,.37,9]),surfacePresets,waterDepth:2.4});
  const nearest=world.landmarks.map(l=>({...l,d:Math.hypot(l.position[0]-s.pos[0],l.position[2]-s.pos[2])})).sort((a,b)=>a.d-b.d)[0];
- if(s.mounted)status.textContent=s.airborne?'In flight':'Landed · dismount to explore';
+ if(!s.mounted&&status.textContent.startsWith('In flight'))status.textContent='On foot · explore';
+ if(s.mounted&&status.textContent!=='Land safely before dismounting')status.textContent=s.airborne?'In flight':'Landed · dismount to explore';
  $('#location').textContent=nearest.d<25?nearest.name:'Wilderness';
  $('#altitude').textContent=(s.mounted?'Mounted':'On foot')+' · '+Math.round(s.pos[1])+' m';
 }

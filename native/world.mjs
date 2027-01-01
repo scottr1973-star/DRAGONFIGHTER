@@ -12,12 +12,16 @@ const mix=(a,b,t)=>a+(b-a)*t;
 export function groundHeight(x,z){
  const d=Math.hypot(x,(z+30)*.8),edge=smooth((d-40)/70);
  const hills=3.7*Math.sin(x*.045)*Math.cos(z*.048)+2.2*Math.sin(z*.081+x*.03)+1.5*Math.cos(x*.111-z*.073);
- const profile=.59+.28*Math.sin(x*.042+z*.019)+.13*Math.sin(z*.093-x*.053);
- const ridge=73*Math.pow(smooth((Math.abs(x)-70)/105),1.5)*profile+64*Math.pow(smooth((-z-78)/108),1.7)*(1.18-profile*.68);
- const excavation=smooth((8-Math.abs(x-32))/3)*smooth((-z-11)/11)*smooth((z+65)/4);
+ // Eroded shoulders with a continuous catchment beyond the river head.
+ const crest=(x0,z0,w,h)=>h*Math.pow(Math.max(0,1-Math.hypot((x-x0)/w,(z-z0)/(w*.84))),1.32);
+ const spurs=Math.max(crest(-117,-155,88,54),crest(-52,-182,64,40),crest(58,-161,75,64),crest(130,-109,63,48),crest(-156,-43,75,53),crest(162,10,74,57));
+ const broken=Math.abs(Math.sin(.118*x+.079*z+1.3*Math.sin(.06*z)))*4+Math.sin(.23*x-.12*z)*1.9+Math.sin(.45*z+.36*x)*.9;
+ const rim=smooth((Math.max(Math.abs(x),-z)-92)/93);
+ const ridge=spurs+(15+broken+5*Math.cos(x*.064+z*.047))*rim+broken*Math.min(1,spurs/16);
+ const excavation=smooth((12-Math.abs(x-32))/4)*smooth((-z-11)/11)*smooth((z+69)/5);
  const basic=(hills+ridge)*edge-6*excavation;
  const riverX=-67+7*Math.sin(z*.035);
- const channel=smooth((12-Math.abs(x-riverX))/6);
+ const channel=smooth((16-Math.abs(x-riverX))/10)*smooth((z+146)/45);
  return mix(basic,-2.2,channel);
 }
 function terrain(){
@@ -166,9 +170,55 @@ export function createWorld(realm='european'){
   for(let i=0;i<9;i++)detail('timber',-8+i*2,5.25,z0+7.55,.33,.8,.7);
   for(const x of [-5,5])detail('gable',x,5.9,z0-2,5.8,3.5,12.5);
  }
+ const ember=createIndustrialCylinder({sides:12,material:{name:'Lit glass',color:'#ffbe60',emissive:'#ff9b38',metallic:0,roughness:.4}});
+ addMesh('ember',ember);
+ const height={european:6.1,chinese:4.7,nordic:5.9,aztec:4.9}[realm];
+ const back=z0-({european:9.5,chinese:9,nordic:7,aztec:11}[realm])+.52;
+ const frame=realm==='aztec'?'carved-stone':'timber';
+ const dye={european:'#6d1722',aztec:'#176457',chinese:'#9f2c1d',nordic:'#23425a'}[realm];
+ bevel('woven',dye);
+ for(const side of [-1,1]){
+  for(const z of [z0+3,z0-1,back+.45]){
+   const x=side*3.52;
+   box(frame,x,height/2,z,.48,height,.48,{support:false});
+   detail('gold',x,height-.84,z,.63,.18,.63);
+   detail('carved-stone',x,.32,z,.84,.48,.84);
+   detail(frame,x-side*.52,height-.94,z,1.85,.29,.32,rotZ(side*.75));
+   detail(frame,x/2,height-.49,z,3.62,.38,.44);
+  }
+  const x=side*2.36;
+  detail('woven',x,height*.54,back,1.42,height*.64,.08);
+  detail('gold',x,height*.54,back+.064,.63,.63,.06,rotZ(Math.PI/4));
+  detail('woven',x,height*.54,back+.103,.44,.44,.05,rotZ(Math.PI/4));
+  for(const y of [.26,.82])detail('gold',x,height*y,back+.061,1.44,.07,.08);
+  const lx=side*3.06;
+  for(const z of [z0-1,back+1]){
+   detail('iron',lx,height-1.18,z,.045,1.54,.045);
+   detail('ember',lx,height-2.15,z,.34,.56,.34);
+   for(const v of [-.3,.3])detail('iron',lx,height-2.15+v,z,.46,.08,.46);
+   lights.push([lx,height-2.15,z,5.8]);
+  }
+ }
+ detail('woven',0,.12,z0,3.1,.035,11);
+ for(const x of [-1.39,1.39])detail('gold',x,.142,z0,.055,.012,10.9);
+ if(realm==='aztec'){
+  for(let i=0;i<4;i++)box('carved-stone',0,.26+i*.32,back+1.45,3.6-i*.53,.32,2.4-i*.33);
+  detail('vessel',0,1.65,back+1.45,.74,.54,.74);
+ }else if(realm==='chinese'){
+  for(let i=-5;i<=5;i++)detail('timber',i*.25,2,back,.065,3.8,.17);
+  for(let i=0;i<6;i++)detail('timber',0,.6+i*.56,back+.05,2.6,.065,.13);
+ }else{
+  const f=realm==='nordic'?'timber':'carved-stone';
+  for(const x of [-1.06,1.06])box(f,x,1.2,back+.56,.52,2.4,1.22);
+  detail(f,0,2.46,back+.56,2.95,.38,1.36);
+  detail('recess',0,1.18,back,1.72,2.25,.16);
+  for(let i=-2;i<=2;i++)detail('ember',i*.29,.37,back+.56,.3,.48+.15*Math.cos(i*2),.45);
+  lights.push([0,.88,back+1,6]);
+ }
  // Ground-floor furniture is off the central passage and east stair shaft.
  for(const side of [-1,1]){
   const x=side*5.5,z=z0-3.2;
+  if(realm==='aztec'){box('carved-stone',x,.63,z,2.6,1.1,1.4);detail('vessel',x,1.48,z,.72,.6,.72);continue}
   box('timber',x,.75,z,2.8,.16,1.25);
   for(const dx of [-1.07,1.07])for(const dz of [-.44,.44])box('timber',x+dx,.35,z+dz,.17,.68,.17,{support:false});
   box('timber',x,.43,z+1.45,2.8,.19,.58);for(const dx of [-1.05,1.05])box('timber',x+dx,.2,z+1.45,.2,.4,.45,{support:false});
@@ -176,7 +226,7 @@ export function createWorld(realm='european'){
   detail('vessel',x-.5,.92,z,.24,.21,.24);
   box('carved-stone',side*7.8,.35,z0-6,1.3,.7,1.25);
   detail('iron',side*7.8,.82,z0-6,.82,.28,.82);
-  lights.push([side*7.8,2.5,z0-6,7]);
+  detail('ember',side*7.8,1.07,z0-6,.52,.25,.52);
  }
  landmarks.push({name:cfg.structure,position:[0,.1,z0]});
  // Secondary buildings have real doors and interior volume; no cross-realm architectural assets.
@@ -191,10 +241,33 @@ export function createWorld(realm='european'){
  // Terrain-cut crypt: sloping entry, covered passage and two connected chambers.
  // The excavated path is the same surface used by collision and rendering.
  const dx=32;
+ // Turf mound over the buried hall. Keep the entrance and stair approach clear.
+ const mound=createMeshDocument('empty');mound.name='Undercroft grass roof';
+ mound.materials[0]={...mound.materials[0],metallic:0,smooth:true,roughness:.95};
+ for(let j=0;j<=22;j++)for(let i=0;i<=12;i++){
+  const u=i/6-1,t=j/22,h=.16+2.35*(1-u*u)*Math.sin(Math.PI*t)*(.9+.1*Math.sin(i*1.3+j*.6));
+  mound.vertices.push([dx+10*u,h,-24.5-39*t]);
+  if(i&&j){const a=j*13+i;mound.faces.push({v:[a-14,a-13,a],m:0},{v:[a-14,a,a-1],m:0})}
+ }
+ addMesh('mound',validateMeshDocument(mound));add('mound','mound',idTransform([0,0,0]));
+ for(let j=0;j<22;j++)for(let i=0;i<12;i++){
+  const a=j*13+i,v=mound.vertices;
+  const y=Math.max(...[a,a+1,a+13,a+14].map(k=>v[k][1]));
+  solids.push({id:'turf-'+a,min:[v[a][0],-.1,v[a+13][2]],max:[v[a+1][0],y,v[a][2]],support:true,collide:true});
+ }
+ for(const side of [-1,1])for(let i=0;i<4;i++)detail('carved-stone',dx+side*4.25,-5.25+i*1.44,-24.4,2.6,1.42,1.3);
+ for(let i=0;i<11;i++){const a=(i+.5)*Math.PI/11;detail('carved-stone',dx+Math.cos(a)*3.22,-3.68+Math.sin(a)*3.22,-24.15,.98,.77,1.28,rotZ(a-Math.PI/2))}
+
  for(let z=-27;z>=-57;z-=5){floor(dx,-6,z,11,5,'dungeon');wall(dx-5.5,-6,z,.65,5.9,5,'dungeon');wall(dx+5.5,-6,z,.65,5.9,5,'dungeon');floor(dx,-.1,z,12,5,'dungeon')}
  wall(dx-3.6,-6,-39,3.8,5.9,.6,'dungeon');wall(dx+3.6,-6,-39,3.8,5.9,.6,'dungeon');
  wall(dx,-6,-59,11,5.9,.7,'dungeon');
- for(const z of [-30,-42,-54]){lights.push([dx-3.8,-3.1,z,13]);box('trim',dx-4.5,-3.3,z,.35,.7,.35,{support:false,collide:false})}
+ for(const z of [-29,-36,-44,-51,-57])for(const side of [-1,1]){
+  detail('column',dx+side*4.45,-3.12,z,.82,5.78,.82);
+  detail('carved-stone',dx+side*4.45,-.83,z,1.14,.54,1.14);
+  detail('carved-stone',dx+side*4.45,-5.68,z,1.17,.62,1.17);
+  detail('carved-stone',dx+side*2.26,-.69,z,4.55,.58,.96);
+ }
+ for(const z of [-30,-42,-54]){lights.push([dx-3.8,-3.1,z,9]);detail('ember',dx-4.48,-2.75,z,.29,.5,.29);box('trim',dx-4.5,-3.3,z,.35,.7,.35,{support:false,collide:false})}
  landmarks.push({name:'The undercroft',position:[dx,-6,-52]});encounters.push({id:'crypt-guardian',position:[dx,-6,-52],kind:'guardian'});
  // Clustering with deliberate clearings and a navigable approach; shared mesh instances.
  let seed=53811+Object.keys(REALMS).indexOf(realm)*871;
@@ -208,7 +281,7 @@ export function createWorld(realm='european'){
   const bark='tree-bark-'+serial,crown='tree-crown-'+serial++;
   add(bark,'bark-'+variant+'-'+lod,t);add(crown,'crown-'+variant+'-'+lod,t);
   forest.push({bark,crown,x,y,z,variant,lod});
-  const radius=h*.078;solids.push({id:bark,min:[x-radius,y,z-radius],max:[x+radius,y+h*.58,z+radius],support:false,collide:true});
+  const radius=h*.043;solids.push({id:bark,min:[x-radius,y,z-radius],max:[x+radius,y+h*.58,z+radius],support:false,collide:true});
   if(rng()<.36){const sx=x+2,sz=z+1;add('fern-'+serial++,'understory',idTransform([sx,terrainSupport(sx,sz),sz],[1.15,1.15,1.15]));}
  }
  // Boulders are sculpted solid geometry, rooted in the terrain rather than repeated cones.

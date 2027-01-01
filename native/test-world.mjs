@@ -16,6 +16,12 @@ function walk(w,p,dx,dz,n){for(let i=0;i<n;i++)p=walkStep(w,p,dx,dz,.02);return 
 for(const key of Object.keys(REALMS)){
  const w=createWorld(key);
  const y=supportAt(w,0,-42);
+ assert.ok(terrainSupport(-68,-180)>25,'river closes beneath ridge');
+ assert.ok(w.graph.node('mound').visible);
+ const hall=key==='aztec'?walk(w,walk(w,[-4,0,-28],.1,0,40),0,-.1,100):walk(w,[0,0,-14],0,-.1,240);
+ assert.ok(hall[2]<-37&&Math.abs(hall[1]-.1)<.01,'ground floor approach '+key);
+ assert.ok(w.graph.document().nodes.filter(n=>n.meshId==='ember').length>=7);
+
  assert.ok(y>5&&y<20);
  assert.equal(landingAt(w,0,-42,y+3,y-.1),y);
  assert.ok(supportAt(w,0,-42,1)<1);
@@ -43,7 +49,7 @@ console.log('PASS',count,'realm graphs, sky-independent terrain, botanical meshe
 import {flightCamera,poseFlight} from './flight.mjs';
 const rider={pos:[0,22,24],yaw:0,reveal:true,airborne:true,mounted:true,pitch:0,bank:0};
 const opening=flightCamera(rider,0,0),chase=flightCamera(rider,0,6);
-assert.deepEqual(opening.eye,[10,37,53]);assert.deepEqual(chase.eye,[0,33,47]);
+assert.deepEqual(opening.eye,[10,37,53]);assert.deepEqual(chase.eye,[6,36,47]);
 poseFlight(rider,.1,1,1);assert.ok(rider.bank>0&&rider.pitch>0);
 rider.airborne=false;poseFlight(rider,2,0,0);assert.ok(Math.abs(rider.bank)<.001);
 assert.deepEqual(rider.pos,[0,22,24]);
