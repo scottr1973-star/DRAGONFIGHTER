@@ -1,6 +1,7 @@
 import {createMeshDocument,validateMeshDocument,createBevelBox,createIndustrialCylinder} from './engine/engines/mesh_authoring/index.mjs';
 import {createNativeSceneGraph} from './engine/engines/native_scene/index.mjs';
 import {createForestTree,createUnderstory} from './engine/engines/native_scene_renderer/forest.mjs';
+import {createPhotoForestTree,createPhotoUnderstory} from './engine/engines/native_scene_renderer/photo_forest.mjs';
 export const REALMS={
  european:{title:'The Highland Kingdom',structure:'castle',ground:'tex_highland_valley',masonry:'tex_castle_ashlar',roof:'arch_slate_roof',tree:'tree_oak_real',second:'tree_birch_real',shrub:'foliage_real_forest_shrub',sky:'sky_dragon_realm',sun:[-.62,.57,-.54],mist:.0021,dragon:'dragon_european'},
  aztec:{title:'The Quetzal Sanctuary',structure:'pyramid',ground:'tex_mossy_cliff',masonry:'tex_aztec_temple',roof:'tex_aztec_temple_albedo',tree:'tree_jungle_canopy',second:'tree_jungle_canopy',shrub:'foliage_real_forest_shrub',sky:'sky_aztec_canyon',sun:[-.67,.66,-.32],mist:.0028,dragon:'dragon_aztec'},
@@ -39,7 +40,7 @@ export function terrainSupport(x,z){
  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
 }
 const idTransform=(position,scale=[1,1,1],rotation=[0,0,0,1])=>({position,rotation,scale});
-export function createWorld(realm='european'){
+export function createWorld(realm='european',{photographic=false,photoSpecs=[]}={}){
  const cfg=REALMS[realm];if(!cfg)throw Error('Unknown realm');
  const meshes=[],nodes=[],solids=[],lights=[],landmarks=[],encounters=[];
  const addMesh=(id,mesh)=>meshes.push({id,mesh});
@@ -54,10 +55,11 @@ export function createWorld(realm='european'){
  const treeSpecies={european:['oak','birch'],aztec:['tropical','tropical'],chinese:['cherry','pine'],nordic:['snow','pine']}[realm];
  const forest=[];
  for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++){
-  const tree=createForestTree({species:treeSpecies[variant],seed:735+variant*439,lod});
+  const species=treeSpecies[variant],aspect=realm==='nordic'&&variant===0?480/640:null;
+  const tree=photographic?createPhotoForestTree({species,seed:735+variant*439,lod,aspect:photoSpecs[variant]?.sourceAspect??aspect,bounds:photoSpecs[variant]?.bounds??null}):createForestTree({species,seed:735+variant*439,lod});
   addMesh('bark-'+variant+'-'+lod,tree.bark);addMesh('crown-'+variant+'-'+lod,tree.crown);
  }
- addMesh('understory',createUnderstory({snow:realm==='nordic'}));
+ addMesh('understory',photographic?createPhotoUnderstory():createUnderstory({snow:realm==='nordic'}));
  const bevel=(id,color)=>addMesh(id,createBevelBox({bevel:.12,material:{name:id,color,metallic:0,roughness:.89}}));
  bevel('carved-stone','#a7a29a');bevel('timber','#61452f');bevel('iron','#3c3b34');bevel('gold','#b49a54');
  addMesh('column',createIndustrialCylinder({sides:12,material:{name:'Carved column',color:'#afa293',metallic:0,roughness:.86}}));
@@ -305,7 +307,7 @@ export function createWorld(realm='european'){
   const r=.45+rng()*1.8;add('rock-'+serial++,'boulder',idTransform([x,terrainSupport(x,z)-r*.22,z],[r,r*.65,r*.82]));
  }
  const graph=createNativeSceneGraph({format:'moonskai.native-scene.v1',name:cfg.title,camera:{eye:[0,4,15],target:[0,4,-30]},meshes,nodes});
- return {graph,solids,landmarks,lights,encounters,cfg,forest};
+ return {graph,solids,landmarks,lights,encounters,cfg,forest,photographic};
 }
 const within=(s,x,z,pad=0)=>x>=s.min[0]-pad&&x<=s.max[0]+pad&&z>=s.min[2]-pad&&z<=s.max[2]+pad;
 export function supportAt(world,x,z,ceiling=Infinity){
@@ -331,7 +333,7 @@ export function landingAt(world,x,z,previousY,nextY){
  return Number.isFinite(floor)&&nextY<=floor&&previousY>=floor&&!blocked(world,x,floor,z,.4,1.75)?floor:null;
 }
 
-// All LODs are 3D; cap the expensive near mesh count deliberately. Never swap to cards.
+// Cap the detailed near representation; photo LODs preserve original source masks and world bounds.
 export function updateForestLOD(world,eye,quality=2){
  const sorted=world.forest.map(t=>({t,d:Math.hypot(t.x-eye[0],t.y+5-eye[1],t.z-eye[2])})).sort((a,b)=>a.d-b.d);
  const edits=[];for(const [i,{t,d}] of sorted.entries()){

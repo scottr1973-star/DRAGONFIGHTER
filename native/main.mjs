@@ -1,9 +1,12 @@
 import {flightCamera,poseFlight} from './flight.mjs';
+import {buildFoliageAtlas} from './engine/engines/native_scene_renderer/photo_forest.mjs';
 import {createCinematicRenderer} from './engine/engines/native_scene_renderer/cinematic.mjs';
 import {importRuntimeGlb} from './engine/engines/native_scene/vehicle.mjs';
 import {nativeComposeTransform,nativeMatrixMultiply,nativeQuaternionFromEuler} from './engine/engines/native_scene/index.mjs';
 import {REALMS,createWorld,terrainSupport,supportAt,walkStep,landingAt,blocked,updateForestLOD} from './world.mjs';
 const $=s=>document.querySelector(s),canvas=$('canvas'),status=$('#status');
+const params=new URLSearchParams(location.search);
+const photographic=params.get('photo')==='1';
 const asset=path=>new URL('../assets/'+path,import.meta.url);
 const linear=x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4};
 async function image(path,{limit=1024,dimensions=null,crop=null}={}){
@@ -40,7 +43,15 @@ async function renderedAssets(cfg){
  const env=new Float32Array(sky.pixels.length);for(let i=0;i<env.length;i++)env[i]=i%4===3?1:linear(sky.pixels[i])*1.4;
  const textures={terrain,mound:terrain,stone,roof:tiled(roof,3),eave:tiled(roof,3),gable:tiled(roof,3),wood:cfg.structure==='pagoda'||cfg.structure==='stave'?stone:barkMaterial,timber:barkMaterial,'carved-stone':stone,column:cfg.structure==='pagoda'||cfg.structure==='stave'?barkMaterial:stone,dungeon:crypt,boulder:crypt};
  for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++)textures['bark-'+variant+'-'+lod]=barkMaterial;
- return {textures,envMap:{width:sky.width,height:sky.height,pixels:env}};
+ let photoSpecs=[];
+ if(photographic){
+  const [a,b,shrub]=await Promise.all([cfg.tree,cfg.second,cfg.shrub].map(n=>image('fantasy/'+n+'.png')));
+  const foliage=[a,b].map(src=>({...buildFoliageAtlas(src),mode:'uv',alphaCutoff:.29}));
+  photoSpecs=foliage.map(({sourceAspect,bounds})=>({sourceAspect,bounds}));
+  for(let variant=0;variant<2;variant++)for(let lod=0;lod<3;lod++)textures['crown-'+variant+'-'+lod]=foliage[variant];
+  textures.understory={...shrub,mode:'uv',alphaCutoff:.29};
+ }
+ return {textures,photoSpecs,envMap:{width:sky.width,height:sky.height,pixels:env}};
 }
 
 let state=null,renderer=null,model=null,world=null,elapsed=0,loading=false,keys=new Set(),look=[0,0],raf=0,drag=null,metrics=null;
@@ -81,11 +92,11 @@ function wings(model,time,fly){
 }
 async function loadRealm(key){
  if(loading)return;
- loading=true;cancelAnimationFrame(raf);resetInput();status.textContent='Constructing '+REALMS[key].title+'…';
+ loading=true;qaCamera=null;cancelAnimationFrame(raf);resetInput();status.textContent='Constructing '+REALMS[key].title+'…';
  renderer?.dispose();model?.dispose();renderer=null;model=null;world=null;state=null;metrics=null;
  try{
   const cfg=REALMS[key], [art,dragonBytes]=await Promise.all([renderedAssets(cfg),fetch(asset('models/'+cfg.dragon+'.glb')).then(r=>{if(!r.ok)throw Error('Dragon asset unavailable');return r.arrayBuffer()})]);
-  world=createWorld(key);model=await importRuntimeGlb(dragonBytes);
+  world=createWorld(key,{photographic,photoSpecs:art.photoSpecs});model=await importRuntimeGlb(dragonBytes);
   renderer=createCinematicRenderer(canvas,{pixelRatio:Math.min(1.5,devicePixelRatio),preserveDrawingBuffer:true,projectedTextures:art.textures,envMap:art.envMap,foliage:['understory',...Array.from({length:6},(_,i)=>'crown-'+Math.floor(i/3)+'-'+i%3)],sun:cfg.sun,shadowSize:1024,clearColor:[.30,.43,.56],exposure:1.08});
   state={key,pos:[0,22,24],dragon:[0,22,24],yaw:0,parkYaw:0,bank:0,pitch:0,reveal:true,mounted:true,airborne:true,breath:0};lodAt=-1;
   look=[0,0];elapsed=0;$('#realm').value=key;$('#title').textContent=cfg.title;status.textContent='In flight · explore the realm';loading=false;last=performance.now();raf=requestAnimationFrame(frame);
@@ -113,7 +124,8 @@ function step(dt){
  if(s.mounted)s.dragon=[...s.pos];
  s.breath=Math.max(0,s.breath-dt);
 }
-function camera(){return flightCamera(state,look[1],elapsed)}
+let qaCamera=null;
+function camera(){return qaCamera??flightCamera(state,look[1],elapsed)}
 function render(){
  const s=state;
  const cam=camera();
@@ -134,8 +146,15 @@ function frame(now){
  try{step(dt);render();raf=requestAnimationFrame(frame)}catch(e){status.textContent='Render stopped: '+e.message;console.error(e);window.__dragonError=String(e)}
 }
 // Diagnostic surface is read-only unless explicit QA mode; not used by the game.
-window.__dragonQA={snapshot:()=>state?{realm:state.key,position:[...state.pos],mounted:state.mounted,airborne:state.airborne,metrics,forest:world.forest.reduce((a,t)=>(a[t.lod]++,a),[0,0,0]),camera:camera(),webglError:canvas.getContext('webgl2').getError()}:null};
+window.__dragonQA={snapshot:()=>state?{realm:state.key,photographic:world.photographic,position:[...state.pos],mounted:state.mounted,airborne:state.airborne,metrics,forest:world.forest.reduce((a,t)=>(a[t.lod]++,a),[0,0,0]),camera:camera(),webglError:canvas.getContext('webgl2').getError()}:null};
 if(new URLSearchParams(location.search).has('qa')){
- Object.assign(window.__dragonQA,{pause:()=>cancelAnimationFrame(raf),loadRealm,place:(p,mounted=true)=>{state.reveal=false;state.pos=[...p];state.dragon=mounted?[...p]:[0,0,8];state.mounted=mounted;state.airborne=mounted;lodAt=-1;render()},step:(dt,codes)=>{keys=new Set(codes);step(dt);keys.clear();render()},action,render});
+ Object.assign(window.__dragonQA,{pause:()=>cancelAnimationFrame(raf),loadRealm,treeView:(above=false,angle=0)=>{
+  // Reproducible close-up of a specific actual forest tree in each realm.
+  const t=world.forest.filter(t=>Math.hypot(t.x,t.z+42)>42).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0];
+  const h=world.graph.node(t.crown).transform.scale[1];
+  const x=t.x+Math.sin(angle)*h*.95,z=t.z+Math.cos(angle)*h*.95;
+  qaCamera={eye:[x,above?t.y+h*1.8:Math.max(t.y+1.65,terrainSupport(x,z)+1.65),z],target:[t.x,t.y+h*.62,t.z],fov:56,near:.1,far:430};
+  lodAt=-1;render();
+ },clearView:()=>{qaCamera=null;lodAt=-1;render()},place:(p,mounted=true)=>{qaCamera=null;state.reveal=false;state.pos=[...p];state.dragon=mounted?[...p]:[0,0,8];state.mounted=mounted;state.airborne=mounted;lodAt=-1;render()},step:(dt,codes)=>{keys=new Set(codes);step(dt);keys.clear();render()},action,render});
 }
 loadRealm(new URLSearchParams(location.search).get('realm') in REALMS?new URLSearchParams(location.search).get('realm'):'european');
