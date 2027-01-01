@@ -1,0 +1,31 @@
+name: Dragon Fighter native world qualification
+on:
+  push:
+    branches: [qualification/native-cinematic-world]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node native/test-world.mjs
+      - name: Install browser test tooling
+        run: |
+          npm install --prefix /tmp/dragon-qa playwright@1.56.1
+          /tmp/dragon-qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Native browser playthrough
+        run: |
+          python -m http.server 8765 > /tmp/dragon-http.log 2>&1 &
+          export PLAYWRIGHT_PATH=/tmp/dragon-qa/node_modules/playwright/index.mjs
+          node native/browser-world.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-world-screens
+          path: native-*.jpg
