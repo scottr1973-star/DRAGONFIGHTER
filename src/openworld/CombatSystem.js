@@ -1,7 +1,7 @@
 // Dragon Fighter v10.0 — Close-Quarters Combat, Realm-Pure Warrior NPCs,
 // Discoverable Realm-Matched Bows & Arrows, 90-Second Persistent Battles & Gruesome Blood/Gore VFX
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as Moon from '../../moonstone/index.mjs';
+import {GLTFLoader, AnimationMixer, cloneRig} from '../../moonstone/loader.mjs';
 
 const REALM_NPC_GLBS = {
   european: [
@@ -21,31 +21,7 @@ const REALM_NPC_GLBS = {
   ],
 };
 
-function cloneSkinnedGLB(source) {
-  const sourceLookup = new Map();
-  const cloneLookup = new Map();
-  const clone = source.clone(true);
-
-  const parallelTraverse = (a, b, cb) => {
-    cb(a, b);
-    for (let i = 0; i < a.children.length; i++) {
-      if (b.children[i]) parallelTraverse(a.children[i], b.children[i], cb);
-    }
-  };
-  parallelTraverse(source, clone, (srcNode, clnNode) => {
-    sourceLookup.set(clnNode, srcNode);
-    cloneLookup.set(srcNode, clnNode);
-  });
-
-  clone.traverse((node) => {
-    if (!node.isSkinnedMesh) return;
-    const srcMesh = sourceLookup.get(node);
-    const srcBones = srcMesh.skeleton.bones;
-    const clnBones = srcBones.map((b) => cloneLookup.get(b));
-    node.bind(new THREE.Skeleton(clnBones, srcMesh.skeleton.boneInverses), node.bindMatrix);
-  });
-  return clone;
-}
+function cloneSkinnedGLB(source){return cloneRig(source)}
 import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=10.2';
 
 export const REALM_COMBAT_THEMES = {
@@ -186,8 +162,8 @@ function makeBloodDecalTex() {
   g.fill();
   g.restore();
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -200,7 +176,7 @@ function makeContactShadowTex() {
   grd.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new Moon.CanvasTexture(c);
   return tex;
 }
 
@@ -211,7 +187,7 @@ export class CombatSystem {
     this.audio = audio;
     this.cb = callbacks; // { showToast, addGold, onPlayerDamaged, onWeaponChanged, onBattleStatus }
 
-    this.group = new THREE.Group();
+    this.group = new Moon.Group();
     this.scene.add(this.group);
 
     this.realmId = 'european';
@@ -225,9 +201,9 @@ export class CombatSystem {
 
     this.bloodTex = makeBloodDecalTex();
     this.shadowTex = makeContactShadowTex();
-    this.bloodDropGeo = new THREE.SphereGeometry(0.085, 6, 5);
-    this.bloodMatBright = new THREE.MeshStandardMaterial({ color: 0x6e0408, roughness: 0.12, metalness: 0.10 });
-    this.bloodMatDark = new THREE.MeshStandardMaterial({ color: 0x2e0103, roughness: 0.14, metalness: 0.08 });
+    this.bloodDropGeo = new Moon.SphereGeometry(0.085, 6, 5);
+    this.bloodMatBright = new Moon.MeshStandardMaterial({ color: 0x6e0408, roughness: 0.12, metalness: 0.10 });
+    this.bloodMatDark = new Moon.MeshStandardMaterial({ color: 0x2e0103, roughness: 0.14, metalness: 0.08 });
     this.bloodMistTex = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 128;
       const g = c.getContext('2d');
@@ -236,10 +212,10 @@ export class CombatSystem {
       rg.addColorStop(0.45, 'rgba(65, 2, 5, 0.36)');
       rg.addColorStop(1, 'rgba(40, 0, 2, 0)');
       g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      const t = new Moon.CanvasTexture(c); t.colorSpace = Moon.SRGBColorSpace; return t;
     })();
     this.bloodMists = [];
-    this.decalGeo = new THREE.PlaneGeometry(1, 1);
+    this.decalGeo = new Moon.PlaneGeometry(1, 1);
     this.decalGeo.rotateX(-Math.PI / 2);
 
     this.playerHp = 100;
@@ -255,7 +231,7 @@ export class CombatSystem {
 
   _loadTex(path) {
     const t = this.texLoader.load(path);
-    t.colorSpace = THREE.SRGBColorSpace;
+    t.colorSpace = Moon.SRGBColorSpace;
     t.anisotropy = 8;
     return t;
   }
@@ -345,7 +321,7 @@ export class CombatSystem {
 
   _spawnWarrior(x, z, tex, idx) {
     const y = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(x, z));
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
 
     // v12.0: REAL 3D ARTICULATED ARMORED WARRIOR RIG (independent legs, arms, shield, 3D blade, cape & helmet!)
     const realmPal = {
@@ -355,67 +331,67 @@ export class CombatSystem {
       aztec:    { armor: 0xb88628, cloth: 0x1c5c42, trim: 0xe2b838, skin: 0xb88058 },
     }[this.realmId] || { armor: 0x7a828c, cloth: 0x8b161c, trim: 0xc9a042, skin: 0xd8b294 };
 
-    const mat = new THREE.MeshStandardMaterial({ color: realmPal.armor, roughness: 0.34, metalness: 0.72 });
-    const clothMat = new THREE.MeshStandardMaterial({ color: realmPal.cloth, roughness: 0.82, metalness: 0.06, side: THREE.DoubleSide });
-    const trimMat = new THREE.MeshStandardMaterial({ color: realmPal.trim, roughness: 0.32, metalness: 0.78 });
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.88 });
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.85, metalness: 0.12 });
+    const mat = new Moon.MeshStandardMaterial({ color: realmPal.armor, roughness: 0.34, metalness: 0.72 });
+    const clothMat = new Moon.MeshStandardMaterial({ color: realmPal.cloth, roughness: 0.82, metalness: 0.06, side: Moon.DoubleSide });
+    const trimMat = new Moon.MeshStandardMaterial({ color: realmPal.trim, roughness: 0.32, metalness: 0.78 });
+    const steelMat = new Moon.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.88 });
+    const bootMat = new Moon.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.85, metalness: 0.12 });
 
-    const sprite = new THREE.Group();
-    const pelvis = new THREE.Group();
+    const sprite = new Moon.Group();
+    const pelvis = new Moon.Group();
     pelvis.position.y = 1.05;
     sprite.add(pelvis);
 
     // Armored Torso & Pauldrons
-    const torso = new THREE.Group();
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.78, 0.38), mat);
+    const torso = new Moon.Group();
+    const chest = new Moon.Mesh(new Moon.BoxGeometry(0.66, 0.78, 0.38), mat);
     chest.position.y = 0.42; chest.castShadow = true;
-    const surcoat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.41), clothMat);
+    const surcoat = new Moon.Mesh(new Moon.BoxGeometry(0.56, 0.66, 0.41), clothMat);
     surcoat.position.y = 0.32;
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.42), trimMat);
+    const belt = new Moon.Mesh(new Moon.BoxGeometry(0.68, 0.12, 0.42), trimMat);
     belt.position.y = 0.06;
     torso.add(chest, surcoat, belt);
 
     // Sculpted Helmeted Head & Crest
-    const head = new THREE.Group();
+    const head = new Moon.Group();
     head.position.y = 0.92;
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat);
+    const helm = new Moon.Mesh(new Moon.SphereGeometry(0.24, 12, 10), mat);
     helm.scale.set(0.95, 1.12, 1.0); helm.castShadow = true;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.22), bootMat);
+    const visor = new Moon.Mesh(new Moon.BoxGeometry(0.32, 0.08, 0.22), bootMat);
     visor.position.set(0, 0.01, 0.15);
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.38), clothMat);
+    const crest = new Moon.Mesh(new Moon.BoxGeometry(0.07, 0.22, 0.38), clothMat);
     crest.position.set(0, 0.24, -0.04);
     head.add(helm, visor, crest);
     torso.add(head);
 
     // Flowing Back Cape
-    const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.25), clothMat);
+    const cape = new Moon.Mesh(new Moon.PlaneGeometry(0.68, 1.25), clothMat);
     cape.position.set(0, 0.18, -0.24);
     cape.rotation.x = 0.14;
     torso.add(cape);
 
     // Left Arm + 3D Shield
-    const leftArm = new THREE.Group();
+    const leftArm = new Moon.Group();
     leftArm.position.set(-0.44, 0.72, 0);
-    const lPauldron = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), mat);
-    const lLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.085, 0.72, 8), mat);
+    const lPauldron = new Moon.Mesh(new Moon.SphereGeometry(0.18, 8, 8), mat);
+    const lLimb = new Moon.Mesh(new Moon.CylinderGeometry(0.10, 0.085, 0.72, 8), mat);
     lLimb.position.y = -0.34; lLimb.castShadow = true;
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.76, 0.56), clothMat);
+    const shield = new Moon.Mesh(new Moon.BoxGeometry(0.10, 0.76, 0.56), clothMat);
     shield.position.set(-0.14, -0.42, 0.12); shield.castShadow = true;
-    const shieldRim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.58), trimMat);
+    const shieldRim = new Moon.Mesh(new Moon.BoxGeometry(0.12, 0.12, 0.58), trimMat);
     shieldRim.position.set(-0.14, -0.42, 0.12);
     leftArm.add(lPauldron, lLimb, shield, shieldRim);
     torso.add(leftArm);
 
     // Right Arm + 3D Steel Longsword / Weapon
-    const rightArm = new THREE.Group();
+    const rightArm = new Moon.Group();
     rightArm.position.set(0.44, 0.72, 0);
-    const rPauldron = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), mat);
-    const rLimb = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.085, 0.72, 8), mat);
+    const rPauldron = new Moon.Mesh(new Moon.SphereGeometry(0.18, 8, 8), mat);
+    const rLimb = new Moon.Mesh(new Moon.CylinderGeometry(0.10, 0.085, 0.72, 8), mat);
     rLimb.position.y = -0.34; rLimb.castShadow = true;
-    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.08), trimMat);
+    const hilt = new Moon.Mesh(new Moon.BoxGeometry(0.32, 0.06, 0.08), trimMat);
     hilt.position.set(0, -0.68, 0.18);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 1.32), steelMat);
+    const blade = new Moon.Mesh(new Moon.BoxGeometry(0.07, 0.04, 1.32), steelMat);
     blade.position.set(0, -0.68, 0.86); blade.castShadow = true;
     rightArm.add(rPauldron, rLimb, hilt, blade);
     torso.add(rightArm);
@@ -424,11 +400,11 @@ export class CombatSystem {
 
     // Independently Articulated Left & Right Legs
     const makeLeg = (sx) => {
-      const leg = new THREE.Group();
+      const leg = new Moon.Group();
       leg.position.set(sx * 0.19, 0, 0);
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.105, 0.56, 8), mat);
+      const thigh = new Moon.Mesh(new Moon.CylinderGeometry(0.13, 0.105, 0.56, 8), mat);
       thigh.position.y = -0.28; thigh.castShadow = true;
-      const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 0.52, 8), bootMat);
+      const greave = new Moon.Mesh(new Moon.CylinderGeometry(0.10, 0.09, 0.52, 8), bootMat);
       greave.position.y = -0.78; greave.castShadow = true;
       leg.add(thigh, greave);
       return leg;
@@ -441,23 +417,23 @@ export class CombatSystem {
     grp.add(sprite);
 
     // Grounded shadow disc
-    const sh = new THREE.Mesh(
+    const sh = new Moon.Mesh(
       this.decalGeo,
-      new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false })
+      new Moon.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false })
     );
     sh.scale.set(2.1, 1, 2.1);
     sh.position.y = 0.08;
     grp.add(sh);
 
     // Compact floating HP bar above warrior
-    const hpBg = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.7, 0.16),
-      new THREE.MeshBasicMaterial({ color: 0x1a0808, side: THREE.DoubleSide })
+    const hpBg = new Moon.Mesh(
+      new Moon.PlaneGeometry(1.7, 0.16),
+      new Moon.MeshBasicMaterial({ color: 0x1a0808, side: Moon.DoubleSide })
     );
     hpBg.position.set(0, 3.35, 0);
-    const hpFill = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.64, 0.11),
-      new THREE.MeshBasicMaterial({ color: 0xe62e2e, side: THREE.DoubleSide })
+    const hpFill = new Moon.Mesh(
+      new Moon.PlaneGeometry(1.64, 0.11),
+      new Moon.MeshBasicMaterial({ color: 0xe62e2e, side: Moon.DoubleSide })
     );
     hpFill.position.set(0, 3.35, 0.02);
     grp.add(hpBg, hpFill);
@@ -474,7 +450,7 @@ export class CombatSystem {
       mat,
       hpBg,
       hpFill,
-      pos: new THREE.Vector3(x, y, z),
+      pos: new Moon.Vector3(x, y, z),
       homeX: x,
       homeZ: z,
       hp: maxHp,
@@ -561,7 +537,7 @@ export class CombatSystem {
     if (!next || en.activeActionName === name) return;
     const prev = en.activeActionName ? en.actions[en.activeActionName] : null;
     next.reset();
-    next.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, loopOnce ? 1 : Infinity);
+    next.setLoop(loopOnce ? "once" : "repeat", loopOnce ? 1 : Infinity);
     next.clampWhenFinished = loopOnce;
     next.setEffectiveWeight(1);
     next.play();
@@ -618,11 +594,11 @@ export class CombatSystem {
           o.material.metalness = Math.min(o.material.metalness ?? 0.6, 0.62);
           o.material.roughness = Math.max(0.28, Math.min(o.material.roughness ?? 0.45, 0.48));
           if (o.material.map) {
-            o.material.map.colorSpace = THREE.SRGBColorSpace;
+            o.material.map.colorSpace = Moon.SRGBColorSpace;
             o.material.map.anisotropy = 4;
           }
           if (o.material.emissiveMap) {
-            o.material.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+            o.material.emissiveMap.colorSpace = Moon.SRGBColorSpace;
             o.material.emissiveIntensity = 1.8;
           }
           o.material.needsUpdate = true;
@@ -676,7 +652,7 @@ export class CombatSystem {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
-    this._npcShadowTex = new THREE.CanvasTexture(c);
+    this._npcShadowTex = new Moon.CanvasTexture(c);
     return this._npcShadowTex;
   }
 
@@ -704,7 +680,7 @@ export class CombatSystem {
             o.material.envMapIntensity = 1.25;
             if (o.material.normalScale) o.material.normalScale.set(1.35, 1.35);
             if (o.material.map) {
-              o.material.map.colorSpace = THREE.SRGBColorSpace;
+              o.material.map.colorSpace = Moon.SRGBColorSpace;
               o.material.map.anisotropy = 4;
             }
             o.material.needsUpdate = true;
@@ -716,9 +692,9 @@ export class CombatSystem {
       this._attachNpcGlbGear(rightHand, leftHand, spec.role, targetRealm, () => this.realmId === targetRealm && !!en.grp.parent);
 
       // Soft grounded contact shadow disc so NPCs never look like they float
-      const shDisc = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.55, 1.55),
-        new THREE.MeshBasicMaterial({ map: this._getNpcContactShadowTex(), transparent: true, depthWrite: false })
+      const shDisc = new Moon.Mesh(
+        new Moon.PlaneGeometry(1.55, 1.55),
+        new Moon.MeshBasicMaterial({ map: this._getNpcContactShadowTex(), transparent: true, depthWrite: false })
       );
       shDisc.rotation.x = -Math.PI * 0.5;
       shDisc.position.y = 0.03;
@@ -729,7 +705,7 @@ export class CombatSystem {
       en.sprite.position.set(0, 0, 0);
       en.sprite.rotation.set(0, en.sprite.rotation.y, 0);
 
-      const mixer = new THREE.AnimationMixer(model);
+      const mixer = new AnimationMixer(model);
       const actions = {};
       for (const clip of gltf.animations || []) {
         actions[clip.name] = mixer.clipAction(clip);
@@ -747,18 +723,18 @@ export class CombatSystem {
 
   _spawnPickup(type, x, z, tex, label, tintHex = 0xffffff) {
     const y = Math.max(WATER_LEVEL + 0.6, getTerrainHeight(x, z));
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
 
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    const sp = new Moon.Sprite(new Moon.SpriteMaterial({
       map: tex, color: tintHex, transparent: true, depthWrite: false,
     }));
     sp.scale.set(2.3, 2.3, 1);
     sp.position.y = 1.65;
     grp.add(sp);
 
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.15, 0.08, 8, 24),
-      new THREE.MeshBasicMaterial({ color: type === 'bow' ? 0xffd24a : 0x54f5a8 })
+    const ring = new Moon.Mesh(
+      new Moon.TorusGeometry(1.15, 0.08, 8, 24),
+      new Moon.MeshBasicMaterial({ color: type === 'bow' ? 0xffd24a : 0x54f5a8 })
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.25;
@@ -773,7 +749,7 @@ export class CombatSystem {
       grp,
       sp,
       ring,
-      pos: new THREE.Vector3(x, y, z),
+      pos: new Moon.Vector3(x, y, z),
       collected: false,
     });
   }
@@ -810,17 +786,17 @@ export class CombatSystem {
   // Spawn visceral gruesome crimson blood spray & arterial splatter particles + persistent ground blood pool
   spawnBloodSpray(origin, impactDir, count = 28, spawnPool = true) {
     // 1. Fine crimson arterial mist burst at impact point
-    const mistMat = new THREE.SpriteMaterial({ map: this.bloodMistTex, transparent: true, opacity: 0.78, depthWrite: false });
-    const mist = new THREE.Sprite(mistMat);
+    const mistMat = new Moon.SpriteMaterial({ map: this.bloodMistTex, transparent: true, opacity: 0.78, depthWrite: false });
+    const mist = new Moon.Sprite(mistMat);
     mist.position.copy(origin);
     mist.position.y += 0.15;
     mist.scale.set(0.65, 0.65, 1);
     this.group.add(mist);
-    this.bloodMists.push({ sprite: mist, mat: mistMat, age: 0, maxAge: 0.48, vel: impactDir ? impactDir.clone().multiplyScalar(1.8) : new THREE.Vector3(0, 0.4, 0) });
+    this.bloodMists.push({ sprite: mist, mat: mistMat, age: 0, maxAge: 0.48, vel: impactDir ? impactDir.clone().multiplyScalar(1.8) : new Moon.Vector3(0, 0.4, 0) });
 
     // 2. High-velocity directional liquid arterial droplets stretched along trajectory
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(this.bloodDropGeo, i % 2 === 0 ? this.bloodMatDark : this.bloodMatBright);
+      const m = new Moon.Mesh(this.bloodDropGeo, i % 2 === 0 ? this.bloodMatDark : this.bloodMatBright);
       m.position.copy(origin);
       m.position.y += (Math.random() - 0.35) * 0.65;
       const r = 0.42 + Math.random() * 1.15;
@@ -828,7 +804,7 @@ export class CombatSystem {
       this.group.add(m);
 
       const spread = i < count * 0.45 ? 4.2 : 9.2;
-      const vel = new THREE.Vector3(
+      const vel = new Moon.Vector3(
         (Math.random() - 0.5) * spread + (impactDir ? impactDir.x * (5.5 + Math.random() * 5.0) : 0),
         1.8 + Math.random() * 5.6,
         (Math.random() - 0.5) * spread + (impactDir ? impactDir.z * (5.5 + Math.random() * 5.0) : 0)
@@ -838,9 +814,9 @@ export class CombatSystem {
 
     if (spawnPool) {
       const gy = Math.max(WATER_LEVEL + 0.06, getTerrainHeight(origin.x, origin.z)) + 0.07;
-      const pool = new THREE.Mesh(
+      const pool = new Moon.Mesh(
         this.decalGeo,
-        new THREE.MeshPhysicalMaterial({
+        new Moon.MeshPhysicalMaterial({
           map: this.bloodTex,
           transparent: true,
           opacity: 0.96,
@@ -900,8 +876,8 @@ export class CombatSystem {
       const toE = en.pos.clone().sub(playerPos);
       const dist = Math.hypot(toE.x, toE.z);
       if (dist <= range) {
-        const flatAim = new THREE.Vector3(aimDir.x, 0, aimDir.z).normalize();
-        const flatTo = new THREE.Vector3(toE.x, 0, toE.z).normalize();
+        const flatAim = new Moon.Vector3(aimDir.x, 0, aimDir.z).normalize();
+        const flatTo = new Moon.Vector3(toE.x, 0, toE.z).normalize();
         if (dist < 2.2 || flatAim.dot(flatTo) > 0.25) {
           this.damageEnemy(en, this.theme.meleeDmg, flatAim, true);
           hitAny = true;
@@ -916,35 +892,35 @@ export class CombatSystem {
   }
 
   _fireArrow(playerPos, aimDir, drawPower = 0.75) {
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
     const dir = aimDir.clone().normalize();
     // v20.1 Proper +Z-forward war arrow (Object3D.lookAt aligns +Z with velocity!)
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022, 0.020, 1.32, 8),
-      new THREE.MeshStandardMaterial({ color: this.theme.arrowShaftColor, roughness: 0.65 })
+    const shaft = new Moon.Mesh(
+      new Moon.CylinderGeometry(0.022, 0.020, 1.32, 8),
+      new Moon.MeshStandardMaterial({ color: this.theme.arrowShaftColor, roughness: 0.65 })
     );
     shaft.rotation.x = Math.PI / 2;
-    const ferrule = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.024, 0.08, 8),
-      new THREE.MeshStandardMaterial({ color: this.theme.arrowTipColor, metalness: 0.82, roughness: 0.24 })
+    const ferrule = new Moon.Mesh(
+      new Moon.CylinderGeometry(0.028, 0.024, 0.08, 8),
+      new Moon.MeshStandardMaterial({ color: this.theme.arrowTipColor, metalness: 0.82, roughness: 0.24 })
     );
     ferrule.rotation.x = Math.PI / 2;
     ferrule.position.z = 0.64;
-    const tip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.058, 0.26, 4),
-      new THREE.MeshStandardMaterial({ color: this.theme.arrowTipColor, metalness: 0.85, roughness: 0.20 })
+    const tip = new Moon.Mesh(
+      new Moon.ConeGeometry(0.058, 0.26, 4),
+      new Moon.MeshStandardMaterial({ color: this.theme.arrowTipColor, metalness: 0.85, roughness: 0.20 })
     );
     tip.rotation.x = Math.PI / 2; // Point broadhead forward along +Z!
     tip.position.z = 0.78;
 
     // 3 radial angled feathered fletching vanes at the arrow tail (-Z)
-    const fletchMat = new THREE.MeshStandardMaterial({
-      color: this.theme.arrowFletchColor, roughness: 0.72, side: THREE.DoubleSide
+    const fletchMat = new Moon.MeshStandardMaterial({
+      color: this.theme.arrowFletchColor, roughness: 0.72, side: Moon.DoubleSide
     });
-    const vaneGeo = new THREE.PlaneGeometry(0.11, 0.28);
+    const vaneGeo = new Moon.PlaneGeometry(0.11, 0.28);
     for (let f = 0; f < 3; f++) {
       const ang = (f * Math.PI * 2) / 3;
-      const vane = new THREE.Mesh(vaneGeo, fletchMat);
+      const vane = new Moon.Mesh(vaneGeo, fletchMat);
       vane.position.set(Math.cos(ang) * 0.052, Math.sin(ang) * 0.052, -0.52);
       vane.rotation.x = Math.PI / 2;
       vane.rotation.y = -ang;
@@ -952,7 +928,7 @@ export class CombatSystem {
     }
     grp.add(shaft, ferrule, tip);
 
-    const start = playerPos.clone().add(new THREE.Vector3(0, 1.62, 0)).addScaledVector(dir, 1.05);
+    const start = playerPos.clone().add(new Moon.Vector3(0, 1.62, 0)).addScaledVector(dir, 1.05);
     grp.position.copy(start);
     grp.lookAt(start.clone().add(dir));
     this.group.add(grp);
@@ -1021,25 +997,25 @@ export class CombatSystem {
   // Attach a roaring multi-layered 3D flame engulfment rig to a burning warrior NPC!
   _attachEnemyFireRig(en) {
     if (en.fireRig) return en.fireRig;
-    const grp = new THREE.Group();
-    const core = new THREE.Mesh(
-      new THREE.ConeGeometry(0.65, 2.8, 7),
-      new THREE.MeshBasicMaterial({ color: 0xfff07a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+    const grp = new Moon.Group();
+    const core = new Moon.Mesh(
+      new Moon.ConeGeometry(0.65, 2.8, 7),
+      new Moon.MeshBasicMaterial({ color: 0xfff07a, transparent: true, opacity: 0.92, blending: Moon.AdditiveBlending, depthWrite: false })
     );
     core.position.y = 1.65;
-    const mid = new THREE.Mesh(
-      new THREE.ConeGeometry(1.05, 3.6, 7),
-      new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+    const mid = new Moon.Mesh(
+      new Moon.ConeGeometry(1.05, 3.6, 7),
+      new Moon.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.85, blending: Moon.AdditiveBlending, depthWrite: false })
     );
     mid.position.y = 1.95;
-    const outer = new THREE.Mesh(
-      new THREE.ConeGeometry(1.35, 4.1, 7),
-      new THREE.MeshBasicMaterial({ color: 0xff1e00, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false })
+    const outer = new Moon.Mesh(
+      new Moon.ConeGeometry(1.35, 4.1, 7),
+      new Moon.MeshBasicMaterial({ color: 0xff1e00, transparent: true, opacity: 0.68, blending: Moon.AdditiveBlending, depthWrite: false })
     );
     outer.position.y = 2.15;
-    const smoke = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.95, 0),
-      new THREE.MeshBasicMaterial({ color: 0x161210, transparent: true, opacity: 0.58, depthWrite: false })
+    const smoke = new Moon.Mesh(
+      new Moon.DodecahedronGeometry(0.95, 0),
+      new Moon.MeshBasicMaterial({ color: 0x161210, transparent: true, opacity: 0.58, depthWrite: false })
     );
     smoke.position.y = 4.2;
     grp.add(outer, mid, core, smoke);
@@ -1056,7 +1032,7 @@ export class CombatSystem {
     const rig = this._attachEnemyFireRig(en);
     rig.grp.visible = true;
     // Fiery ember & blood burst on ignition
-    this.spawnBloodSpray(en.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), blastDir, 22, false);
+    this.spawnBloodSpray(en.pos.clone().add(new Moon.Vector3(0, 1.5, 0)), blastDir, 22, false);
   }
 
   // Check Dragonfire / Nova blast impacts against ground enemies (burst into flames!)
@@ -1324,7 +1300,7 @@ export class CombatSystem {
               this.camShake = 0.32;
               this.audio.play('hit', 0.68, 0.78);
               // Spawn hit blood slightly toward enemy (never right inside the camera near-plane!)
-              this.spawnBloodSpray(playerPos.clone().add(new THREE.Vector3(-lnx * 0.9, 1.15, -lnz * 0.9)), null, 12, false);
+              this.spawnBloodSpray(playerPos.clone().add(new Moon.Vector3(-lnx * 0.9, 1.15, -lnz * 0.9)), null, 12, false);
               this.cb.onPlayerDamaged?.(this.playerHp, this.playerMaxHp);
               if (this.playerHp <= 0) {
                 this.playerHp = this.playerMaxHp;

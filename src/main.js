@@ -1,3 +1,4 @@
+import {MoonstoneRenderer} from '../moonstone/render.mjs';
 /**
  * DRAGON FIGHTER v4 — Realism & Moonskai Game Machine v1.16 Showcase
  * Built with the Moonskai Game Machine (lean runtime, zero editor UI, zero sci-fi HUD).
@@ -8,11 +9,11 @@
  * - Instant mid-flight Realm Switcher (top bar + Pause menu + keys 1–4) without backing out of the app.
  * - Bright sunlit European Highlands daylight, real glacial Frostspire cliffs, sculpted dragon heads & branching imperial antlers.
  */
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import * as Moon from '../moonstone/index.mjs';
+import {GLTFLoader} from '../moonstone/loader.mjs';
+import { EffectComposer } from '../moonstone/render.mjs';
+import { RenderPass } from '../moonstone/render.mjs';
+import { UnrealBloomPass } from '../moonstone/render.mjs';
 
 import { REALMS } from './skins/realmRegistry.js';
 import { DragonAudio } from './audio/DragonAudio.js';
@@ -72,25 +73,25 @@ const stick = document.getElementById('stick');
 
 const audio = new DragonAudio();
 const gltfLoader = new GLTFLoader();
-const texLoader = new THREE.TextureLoader();
+const texLoader = new Moon.TextureLoader();
 
 /* ===== Renderer & Photorealistic Post-Processing ===== */
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new MoonstoneRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = Moon.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = Moon.PCFSoftShadowMap;
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 1650);
+const scene = new Moon.Scene();
+const camera = new Moon.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 1650);
 scene.add(camera);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  new Moon.Vector2(window.innerWidth, window.innerHeight),
   0.38,
   0.42,
   0.64
@@ -110,8 +111,8 @@ let warpStreaks = null;
 let keyStarFlare = null;
 
 /* ===== Dramatic Natural Daylight & Cinematic Lighting ===== */
-const hemiLight = new THREE.HemisphereLight(0xeaf4ff, 0x5c704a, 1.65);
-const sunLight = new THREE.DirectionalLight(0xfff5dc, 3.1);
+const hemiLight = new Moon.HemisphereLight(0xeaf4ff, 0x5c704a, 1.65);
+const sunLight = new Moon.DirectionalLight(0xfff5dc, 3.1);
 sunLight.position.set(55, 95, 48);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
@@ -122,15 +123,15 @@ sunLight.shadow.camera.right = 75;
 sunLight.shadow.camera.top = 75;
 sunLight.shadow.camera.bottom = -75;
 sunLight.shadow.bias = -0.0008;
-const headLight = new THREE.PointLight(0xffe8c8, 3.0, 240);
-const rimLight = new THREE.DirectionalLight(0xc2e6ff, 1.85);
+const headLight = new Moon.PointLight(0xffe8c8, 3.0, 240);
+const rimLight = new Moon.DirectionalLight(0xc2e6ff, 1.85);
 rimLight.position.set(-48, 46, -65);
 scene.add(hemiLight, sunLight, headLight, rimLight);
 
 /* ===== Organic Displaced 3D Terrain & Sculpted Stone Viaduct Builders ===== */
 // Seamless periodic-Z rolling gorge/valley/fjord floor (zero flat plane look)
 function buildOrganicFloorGeometry(width = 230, length = 200, segX = 36, segZ = 28) {
-  const geo = new THREE.PlaneGeometry(width, length, segX, segZ);
+  const geo = new Moon.PlaneGeometry(width, length, segX, segZ);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const twoPiOverL = (Math.PI * 2) / length;
@@ -153,12 +154,12 @@ function buildOrganicFloorGeometry(width = 230, length = 200, segX = 36, segZ = 
     const x = Math.abs(pos.getX(i));
     const yVal = pos.getY(i);
     // Damp shadowed riverbank near channel center, sunlit bright slopes rising toward cliffs
-    const bankAO = THREE.MathUtils.clamp(0.58 + (x / 72) * 0.42 + (yVal / 26) * 0.14, 0.50, 1.08);
+    const bankAO = Moon.MathUtils.clamp(0.58 + (x / 72) * 0.42 + (yVal / 26) * 0.14, 0.50, 1.08);
     colors[i * 3 + 0] = bankAO;
     colors[i * 3 + 1] = bankAO * 1.01;
     colors[i * 3 + 2] = bankAO * 0.99;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('color', new Moon.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -166,7 +167,7 @@ function buildOrganicFloorGeometry(width = 230, length = 200, segX = 36, segZ = 
 // Seamless periodic-Z sculpted 3D canyon cliff face with strata ledges & craggy ridges
 function buildOrganicCliffGeometry(segLen = 68, height = 96, depth = 38, segY = 22, segZ = 24, sideSign = 1) {
   // Build a sculpted thick cliff face facing inward toward the canyon (-sideSign X)
-  const geo = new THREE.PlaneGeometry(segLen, height, segZ, segY);
+  const geo = new Moon.PlaneGeometry(segLen, height, segZ, segY);
   // PlaneGeometry lies in XY (x = along Z length, y = height). Rotate so face points inward.
   if (sideSign > 0) {
     geo.rotateY(-Math.PI / 2); // Right cliff: normal points -X
@@ -203,7 +204,7 @@ function buildOrganicCliffGeometry(segLen = 68, height = 96, depth = 38, segY = 
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const yNorm = THREE.MathUtils.clamp((y + height * 0.5) / height, 0, 1);
+    const yNorm = Moon.MathUtils.clamp((y + height * 0.5) / height, 0, 1);
     // Rich gorge-bottom AO, sedimentary rock strata banding, and bright sunlit mountain peaks
     const strataShade = 0.92 + 0.10 * Math.sin(y * 0.34 + Math.sin(z * 0.08) * 1.4);
     const vertAO = (0.56 + yNorm * 0.54) * strataShade;
@@ -211,7 +212,7 @@ function buildOrganicCliffGeometry(segLen = 68, height = 96, depth = 38, segY = 
     cColors[i * 3 + 1] = Math.min(1.12, vertAO);
     cColors[i * 3 + 2] = Math.min(1.12, vertAO * 1.02);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(cColors, 3));
+  geo.setAttribute('color', new Moon.BufferAttribute(cColors, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -219,13 +220,13 @@ function buildOrganicCliffGeometry(segLen = 68, height = 96, depth = 38, segY = 
 // Real sculpted 3D Stone Arch Viaduct Bridge (curved semicircular arches + battlements + piers)
 // Positioned at y = 20 so dragons can fly UNDER the huge arches (y < 16) OR soar OVER the bridge deck (y > 24)!
 function buildSculptedViaduct(archMat) {
-  const group = new THREE.Group();
+  const group = new Moon.Group();
   const halfSpan = 66;
   const deckTop = 2.6;
   const archBase = -9.5;
 
   // Build bridge elevation profile with 3 graceful semicircular arches cut through
-  const shape = new THREE.Shape();
+  const shape = new Moon.Shape();
   shape.moveTo(-halfSpan, archBase);
   shape.lineTo(halfSpan, archBase);
   shape.lineTo(halfSpan, deckTop);
@@ -238,7 +239,7 @@ function buildSculptedViaduct(archMat) {
     { cx: 34,  r: 12.5 }
   ];
   for (const a of archSpecs) {
-    const hole = new THREE.Path();
+    const hole = new Moon.Path();
     hole.moveTo(a.cx - a.r, archBase - 0.5);
     hole.lineTo(a.cx + a.r, archBase - 0.5);
     hole.lineTo(a.cx + a.r, -3.5);
@@ -247,7 +248,7 @@ function buildSculptedViaduct(archMat) {
     shape.holes.push(hole);
   }
 
-  const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+  const extrudeGeo = new Moon.ExtrudeGeometry(shape, {
     depth: 7.2,
     bevelEnabled: true,
     bevelThickness: 0.45,
@@ -261,31 +262,31 @@ function buildSculptedViaduct(archMat) {
   for (let i = 0; i < uv.count; i++) {
     uv.setXY(i, uv.getX(i) * 0.06, uv.getY(i) * 0.08);
   }
-  const body = new THREE.Mesh(extrudeGeo, archMat);
+  const body = new Moon.Mesh(extrudeGeo, archMat);
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
 
   // Raised stone parapet curbs & crenellated battlements along both edges of the viaduct deck
-  const parapetGeo = new THREE.BoxGeometry(halfSpan * 2, 1.15, 0.9);
+  const parapetGeo = new Moon.BoxGeometry(halfSpan * 2, 1.15, 0.9);
   for (const pz of [-3.4, 3.4]) {
-    const parapet = new THREE.Mesh(parapetGeo, archMat);
+    const parapet = new Moon.Mesh(parapetGeo, archMat);
     parapet.position.set(0, deckTop + 0.55, pz);
     group.add(parapet);
   }
-  const merlonGeo = new THREE.BoxGeometry(2.4, 1.0, 1.0);
+  const merlonGeo = new Moon.BoxGeometry(2.4, 1.0, 1.0);
   for (let mx = -48; mx <= 48; mx += 6.0) {
     for (const pz of [-3.4, 3.4]) {
-      const m = new THREE.Mesh(merlonGeo, archMat);
+      const m = new Moon.Mesh(merlonGeo, archMat);
       m.position.set(mx, deckTop + 1.45, pz);
       group.add(m);
     }
   }
 
   // Tapered vertical stone piers anchoring the bridge down into the gorge
-  const pierGeo = new THREE.CylinderGeometry(2.6, 4.2, 34, 8);
+  const pierGeo = new Moon.CylinderGeometry(2.6, 4.2, 34, 8);
   for (const px of [-49, -18.5, 18.5, 49]) {
-    const pier = new THREE.Mesh(pierGeo, archMat);
+    const pier = new Moon.Mesh(pierGeo, archMat);
     pier.position.set(px, archBase - 16, 0);
     group.add(pier);
   }
@@ -303,7 +304,7 @@ function loadGlb(url) {
         if (obj.isMesh && obj.material) {
           if (obj.material.map) {
             obj.material.map.anisotropy = 8;
-            obj.material.map.colorSpace = THREE.SRGBColorSpace;
+            obj.material.map.colorSpace = Moon.SRGBColorSpace;
           }
           obj.material.envMapIntensity = 1.45;
           obj.castShadow = true;
@@ -388,7 +389,7 @@ const fantasyTexCache = new Map();
 function loadFantasyTex(url) {
   if (fantasyTexCache.has(url)) return fantasyTexCache.get(url);
   const t = texLoader.load(url);
-  t.colorSpace = THREE.SRGBColorSpace;
+  t.colorSpace = Moon.SRGBColorSpace;
   t.anisotropy = 4;
   fantasyTexCache.set(url, t);
   return t;
@@ -407,8 +408,8 @@ let fireSurgeTimer = 0;
 
 function spawnRelic(posOverride = null) {
   const spec = RELIC_TYPES[(Math.random() * RELIC_TYPES.length) | 0];
-  const group = new THREE.Group();
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  const group = new Moon.Group();
+  const sprite = new Moon.Sprite(new Moon.SpriteMaterial({
     map: loadFantasyTex(spec.tex),
     transparent: true,
     depthWrite: false
@@ -416,13 +417,13 @@ function spawnRelic(posOverride = null) {
   sprite.scale.set(5.4, 5.4, 1);
   group.add(sprite);
 
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(3.2, 0.14, 8, 24),
-    new THREE.MeshBasicMaterial({
+  const ring = new Moon.Mesh(
+    new Moon.TorusGeometry(3.2, 0.14, 8, 24),
+    new Moon.MeshBasicMaterial({
       color: spec.color,
       transparent: true,
       opacity: 0.78,
-      blending: THREE.AdditiveBlending,
+      blending: Moon.AdditiveBlending,
       depthWrite: false
     })
   );
@@ -448,7 +449,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   if (titleHeading) titleHeading.textContent = realm.title;
   document.documentElement.style.setProperty('--accent', realm.accentCss);
 
-  scene.fog = new THREE.Fog(realm.fogColor, realm.fogNear, realm.fogFar);
+  scene.fog = new Moon.Fog(realm.fogColor, realm.fogNear, realm.fogFar);
   hemiLight.color.setHex(realm.hemiTop);
   hemiLight.groundColor.setHex(realm.hemiBottom);
   hemiLight.intensity = realm.hemiIntensity ?? 1.5;
@@ -464,10 +465,10 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   // Dedicated Cultural 2K Skybox
   if (skySphere) scene.remove(skySphere);
   const skyTex = texLoader.load(realm.skyTexture);
-  skyTex.colorSpace = THREE.SRGBColorSpace;
-  skySphere = new THREE.Mesh(
-    new THREE.SphereGeometry(980, 32, 22),
-    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+  skyTex.colorSpace = Moon.SRGBColorSpace;
+  skySphere = new Moon.Mesh(
+    new Moon.SphereGeometry(980, 32, 22),
+    new Moon.MeshBasicMaterial({ map: skyTex, side: Moon.BackSide, fog: false })
   );
   scene.add(skySphere);
 
@@ -483,7 +484,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   });
   floorMat.vertexColors = true;
   for (let i = 0; i < 4; i++) {
-    const tile = new THREE.Mesh(organicFloorGeo, floorMat);
+    const tile = new Moon.Mesh(organicFloorGeo, floorMat);
     tile.position.set(0, -19.5, -i * 200 + 40);
     tile.receiveShadow = true;
     scene.add(tile);
@@ -513,13 +514,13 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   if (heroDragonRig) scene.remove(heroDragonRig.root);
   const heroClone = heroSrc.clone(true);
   heroDragonRig = bindDragonNodes(heroClone);
-  heroMawFlash = new THREE.Mesh(
-    new THREE.SphereGeometry(0.48, 12, 10),
-    new THREE.MeshBasicMaterial({
+  heroMawFlash = new Moon.Mesh(
+    new Moon.SphereGeometry(0.48, 12, 10),
+    new Moon.MeshBasicMaterial({
       color: realm.breathColor,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      blending: Moon.AdditiveBlending,
       depthWrite: false
     })
   );
@@ -534,20 +535,20 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   canyonSegments = [];
   swayingBanners = [];
   foliageKit = createRealmFoliageKit(realm, loadFantasyTex);
-  const gargoyleMat = new THREE.MeshBasicMaterial({
+  const gargoyleMat = new Moon.MeshBasicMaterial({
     map: loadFantasyTex(realm.gargoyleTexture || './assets/fantasy/gargoyle_stone.png'),
     transparent: true,
     alphaTest: 0.15,
-    side: THREE.DoubleSide
+    side: Moon.DoubleSide
   });
-  const castleTowerMat = realm.id === 'european' ? new THREE.MeshBasicMaterial({
+  const castleTowerMat = realm.id === 'european' ? new Moon.MeshBasicMaterial({
     map: loadFantasyTex('./assets/fantasy/castle_watchtower.png'),
     transparent: true,
     alphaTest: 0.15,
-    side: THREE.DoubleSide
+    side: Moon.DoubleSide
   }) : null;
-  const gargoyleGeo = new THREE.PlaneGeometry(8.0, 8.0);
-  const towerGeo = new THREE.PlaneGeometry(24, 34);
+  const gargoyleGeo = new Moon.PlaneGeometry(8.0, 8.0);
+  const towerGeo = new Moon.PlaneGeometry(24, 34);
   const wallMat = loadPbrMat(texLoader, realm.wallTexture, {
     rx: 3, ry: 3,
     roughness: realm.wallRoughness ?? 0.78,
@@ -565,16 +566,16 @@ async function buildWorld(realm, isMidFlightSwap = false) {
   });
 
   for (let i = 0; i < 12; i++) {
-    const segGroup = new THREE.Group();
+    const segGroup = new Moon.Group();
     segGroup.position.set(0, 0, -i * 68);
 
     // Wide organic sculpted canyon cliffs (inner face around ±54 so dragon has wide ±42 flight freedom!)
-    const cliffR = new THREE.Mesh(organicCliffRightGeo, wallMat);
+    const cliffR = new Moon.Mesh(organicCliffRightGeo, wallMat);
     cliffR.position.set(66, 22, 0);
     cliffR.receiveShadow = true;
     segGroup.add(cliffR);
 
-    const cliffL = new THREE.Mesh(organicCliffLeftGeo, wallMat);
+    const cliffL = new Moon.Mesh(organicCliffLeftGeo, wallMat);
     cliffL.position.set(-66, 22, 0);
     cliffL.receiveShadow = true;
     segGroup.add(cliffL);
@@ -588,21 +589,21 @@ async function buildWorld(realm, isMidFlightSwap = false) {
       viaduct.position.set(0, 20, 0);
       segGroup.add(viaduct);
 
-      const bowlGeo = new THREE.CylinderGeometry(1.15, 0.72, 1.35, 12);
-      const brazierSpriteMat = new THREE.SpriteMaterial({
+      const bowlGeo = new Moon.CylinderGeometry(1.15, 0.72, 1.35, 12);
+      const brazierSpriteMat = new Moon.SpriteMaterial({
         map: fireballFx.flameTex,
         color: realm.breathColor,
         transparent: true,
         opacity: 0.92,
-        blending: THREE.AdditiveBlending,
+        blending: Moon.AdditiveBlending,
         depthWrite: false
       });
       for (const gx of [-18.5, 18.5]) {
         for (const gz of [-3.4, 3.4]) {
-          const bowl = new THREE.Mesh(bowlGeo, archMat);
+          const bowl = new Moon.Mesh(bowlGeo, archMat);
           bowl.position.set(gx, 24.4, gz);
           segGroup.add(bowl);
-          const brazierFlame = new THREE.Sprite(brazierSpriteMat);
+          const brazierFlame = new Moon.Sprite(brazierSpriteMat);
           brazierFlame.position.set(gx, 26.4, gz);
           brazierFlame.scale.set(3.2, 4.2, 1);
           segGroup.add(brazierFlame);
@@ -610,7 +611,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
         }
       }
       for (const gx of [-34, 34]) {
-        const garg = new THREE.Mesh(gargoyleGeo, gargoyleMat);
+        const garg = new Moon.Mesh(gargoyleGeo, gargoyleMat);
         garg.position.set(gx, 26.8, 3.9);
         segGroup.add(garg);
       }
@@ -619,7 +620,7 @@ async function buildWorld(realm, isMidFlightSwap = false) {
     // Distant Highland Watchtower Silhouettes perched high on European mountain ridges
     if (castleTowerMat && i % 4 === 0) {
       for (const sx of [-1, 1]) {
-        const tower = new THREE.Mesh(towerGeo, castleTowerMat);
+        const tower = new Moon.Mesh(towerGeo, castleTowerMat);
         tower.position.set(sx * 69, 50, -12);
         tower.rotation.y = sx > 0 ? -Math.PI * 0.22 : Math.PI * 0.22;
         segGroup.add(tower);
@@ -653,11 +654,11 @@ async function buildWorld(realm, isMidFlightSwap = false) {
       pos[i * 3 + 1] = (Math.random() - 0.25) * 180;
       pos[i * 3 + 2] = -Math.random() * 480 + 20;
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    emberPoints = new THREE.Points(
+    const geo = new Moon.BufferGeometry();
+    geo.setAttribute('position', new Moon.BufferAttribute(pos, 3));
+    emberPoints = new Moon.Points(
       geo,
-      new THREE.PointsMaterial({ color: realm.breathColor, size: 1.0, transparent: true, opacity: 0.72 })
+      new Moon.PointsMaterial({ color: realm.breathColor, size: 1.0, transparent: true, opacity: 0.72 })
     );
     scene.add(emberPoints);
   } else {
@@ -716,8 +717,8 @@ let shakeMag = 0;
 let warningTimer = 0;
 let toastTimer = 0;
 
-const playerPos = new THREE.Vector3(0, FLIGHT_CENTER_Y, 0);
-const targetPos = new THREE.Vector2(0, FLIGHT_CENTER_Y);
+const playerPos = new Moon.Vector3(0, FLIGHT_CENTER_Y, 0);
+const targetPos = new Moon.Vector2(0, FLIGHT_CENTER_Y);
 const aimInput = { x: 0, y: 0 };
 const joyInput = { x: 0, y: 0, active: false };
 let controlMode = 'neutral';
@@ -762,9 +763,9 @@ function spawnRivalDragon(isBoss = false) {
     isBoss ? -175 : -145 - Math.random() * 45
   );
 
-  const hitShell = new THREE.Mesh(
-    new THREE.SphereGeometry(2.4, 10, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+  const hitShell = new Moon.Mesh(
+    new Moon.SphereGeometry(2.4, 10, 8),
+    new Moon.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0, blending: Moon.AdditiveBlending, depthWrite: false })
   );
   clone.add(hitShell);
 
@@ -820,11 +821,11 @@ function fireBreath() {
   heroFireRecoil = 1.0;
   // Continuous roaring dragonfire stream handled smoothly by audio.setBreathActive() in animate()
 
-  const origin = new THREE.Vector3(playerPos.x, playerPos.y - 0.15, playerPos.z - 3.6);
+  const origin = new Moon.Vector3(playerPos.x, playerPos.y - 0.15, playerPos.z - 3.6);
   const locked = findBestTarget();
-  let vel = new THREE.Vector3(0, 0, -195);
+  let vel = new Moon.Vector3(0, 0, -195);
   if (locked) {
-    const dir = new THREE.Vector3().subVectors(locked.group.position, origin);
+    const dir = new Moon.Vector3().subVectors(locked.group.position, origin);
     if (Math.hypot(dir.x, dir.y) < 24) vel = dir.normalize().multiplyScalar(200);
   }
   const bolt = fireballFx.createFireball('breath', currentRealm.id, currentRealm.breathColor);
@@ -841,8 +842,8 @@ function fireNova() {
   heroFireRecoil = 1.35;
   audio.play('nova', 0.62, 0.92 + Math.random() * 0.10);
   const target = findBestTarget();
-  const origin = new THREE.Vector3(playerPos.x, playerPos.y - 0.1, playerPos.z - 4.2);
-  const vel = new THREE.Vector3(0, 0, -138);
+  const origin = new Moon.Vector3(playerPos.x, playerPos.y - 0.1, playerPos.z - 4.2);
+  const vel = new Moon.Vector3(0, 0, -138);
   const comet = fireballFx.createFireball('nova', currentRealm.id, currentRealm.breathColor);
   comet.position.copy(origin);
   fireballFx.orientAlongVelocity(comet, vel);
@@ -862,7 +863,7 @@ function triggerWingRoll() {
 function spawnEnemyFireball(origin, targetPosVec, colorHex, speed = 74, dmg = 14) {
   const mesh = fireballFx.createFireball('enemy', currentRealm.id, colorHex);
   mesh.position.copy(origin);
-  const vel = new THREE.Vector3().subVectors(targetPosVec, origin).normalize().multiplyScalar(speed);
+  const vel = new Moon.Vector3().subVectors(targetPosVec, origin).normalize().multiplyScalar(speed);
   fireballFx.orientAlongVelocity(mesh, vel);
   scene.add(mesh);
   enemyShots.push({ mesh, vel, dmg, life: 4.0 });
@@ -1163,25 +1164,25 @@ function animate(now) {
 
   if (kx !== 0 || ky !== 0) {
     controlMode = 'keys';
-    targetPos.x = THREE.MathUtils.clamp(targetPos.x + kx * 58 * dt, FLIGHT_MIN_X, FLIGHT_MAX_X);
-    targetPos.y = THREE.MathUtils.clamp(targetPos.y + ky * 38 * dt, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
+    targetPos.x = Moon.MathUtils.clamp(targetPos.x + kx * 58 * dt, FLIGHT_MIN_X, FLIGHT_MAX_X);
+    targetPos.y = Moon.MathUtils.clamp(targetPos.y + ky * 38 * dt, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
   } else if (joyInput.active) {
     // Touch Reins: smooth velocity steering so you can climb high over bridges or hold any lane/altitude!
-    targetPos.x = THREE.MathUtils.clamp(targetPos.x + joyInput.x * 64 * dt, FLIGHT_MIN_X, FLIGHT_MAX_X);
-    targetPos.y = THREE.MathUtils.clamp(targetPos.y + joyInput.y * 42 * dt, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
+    targetPos.x = Moon.MathUtils.clamp(targetPos.x + joyInput.x * 64 * dt, FLIGHT_MIN_X, FLIGHT_MAX_X);
+    targetPos.y = Moon.MathUtils.clamp(targetPos.y + joyInput.y * 42 * dt, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
   } else if (controlMode === 'mouse') {
-    targetPos.x = THREE.MathUtils.clamp(aimInput.x * FLIGHT_MAX_X, FLIGHT_MIN_X, FLIGHT_MAX_X);
+    targetPos.x = Moon.MathUtils.clamp(aimInput.x * FLIGHT_MAX_X, FLIGHT_MIN_X, FLIGHT_MAX_X);
     const mouseY = aimInput.y >= 0
       ? FLIGHT_CENTER_Y + aimInput.y * (FLIGHT_MAX_Y - FLIGHT_CENTER_Y)
       : FLIGHT_CENTER_Y + aimInput.y * (FLIGHT_CENTER_Y - FLIGHT_MIN_Y);
-    targetPos.y = THREE.MathUtils.clamp(mouseY, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
+    targetPos.y = Moon.MathUtils.clamp(mouseY, FLIGHT_MIN_Y, FLIGHT_MAX_Y);
   }
 
-  playerPos.x = THREE.MathUtils.lerp(playerPos.x, targetPos.x, Math.min(1, dt * 10.5));
-  playerPos.y = THREE.MathUtils.lerp(playerPos.y, targetPos.y, Math.min(1, dt * 10.5));
+  playerPos.x = Moon.MathUtils.lerp(playerPos.x, targetPos.x, Math.min(1, dt * 10.5));
+  playerPos.y = Moon.MathUtils.lerp(playerPos.y, targetPos.y, Math.min(1, dt * 10.5));
 
-  const bankZ = THREE.MathUtils.clamp((playerPos.x - targetPos.x) * 0.085, -0.72, 0.72);
-  const pitchX = THREE.MathUtils.clamp((targetPos.y - playerPos.y) * 0.06, -0.42, 0.42);
+  const bankZ = Moon.MathUtils.clamp((playerPos.x - targetPos.x) * 0.085, -0.72, 0.72);
+  const pitchX = Moon.MathUtils.clamp((targetPos.y - playerPos.y) * 0.06, -0.42, 0.42);
   const rollAngle = rollTimer > 0 ? rollDir * (1 - rollTimer / 0.65) * Math.PI * 2 : 0;
 
   if (heroFireRecoil > 0.05) {
@@ -1207,7 +1208,7 @@ function animate(now) {
 
   const targetFov = rollTimer > 0 ? 79 : 68;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 11));
+    camera.fov = Moon.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 11));
     camera.updateProjectionMatrix();
   }
 
@@ -1234,8 +1235,8 @@ function animate(now) {
     camera.position.set(playerPos.x + sx, playerPos.y + 1.55 + sy, playerPos.z + 1.35);
     camera.rotation.set(pitchX * 0.34 - 0.04, 0, bankZ * 0.28 + rollAngle);
   } else {
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, playerPos.x * 0.86, dt * 7.5) + sx;
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, playerPos.y * 0.90 + 3.6, dt * 7.5) + sy;
+    camera.position.x = Moon.MathUtils.lerp(camera.position.x, playerPos.x * 0.86, dt * 7.5) + sx;
+    camera.position.y = Moon.MathUtils.lerp(camera.position.y, playerPos.y * 0.90 + 3.6, dt * 7.5) + sy;
     camera.position.z = 11.4;
     camera.lookAt(playerPos.x * 0.65, playerPos.y * 0.72, -48);
   }
@@ -1306,13 +1307,13 @@ function animate(now) {
       const prevX = pos.x;
       pos.x = Math.sin(e.age * e.swayFreq) * e.swayAmpX;
       pos.y = 10.0 + Math.sin(e.age * e.swayFreq * 1.5) * e.swayAmpY;
-      e.group.rotation.z = THREE.MathUtils.clamp((prevX - pos.x) * 0.35, -0.45, 0.45);
+      e.group.rotation.z = Moon.MathUtils.clamp((prevX - pos.x) * 0.35, -0.45, 0.45);
     } else {
       pos.z += e.speed * dt;
       const prevX = pos.x;
-      pos.x = THREE.MathUtils.clamp(e.anchorX + Math.sin(e.age * e.swayFreq) * e.swayAmpX, -38, 38);
-      pos.y = THREE.MathUtils.clamp(e.anchorY + Math.cos(e.age * e.swayFreq * 1.2) * e.swayAmpY, -10, 30);
-      e.group.rotation.z = THREE.MathUtils.clamp((prevX - pos.x) * 0.42, -0.7, 0.7);
+      pos.x = Moon.MathUtils.clamp(e.anchorX + Math.sin(e.age * e.swayFreq) * e.swayAmpX, -38, 38);
+      pos.y = Moon.MathUtils.clamp(e.anchorY + Math.cos(e.age * e.swayFreq * 1.2) * e.swayAmpY, -10, 30);
+      e.group.rotation.z = Moon.MathUtils.clamp((prevX - pos.x) * 0.42, -0.7, 0.7);
     }
 
     animateDragonRig(e.rig, e.age, e.isBoss ? 3.4 : 5.4, 0.46, e.jawOpen, e.group.rotation.z);
@@ -1329,10 +1330,10 @@ function animate(now) {
       } else if (e.fireTimer <= 0) {
         e.fireTimer = (e.isBoss ? 1.5 : 2.2) + Math.random() * 0.8;
         e.jawOpen = 0;
-        const origin = pos.clone().add(new THREE.Vector3(0, 0, 2.5));
+        const origin = pos.clone().add(new Moon.Vector3(0, 0, 2.5));
         if (e.isBoss) {
           for (const ox of [-3.5, 0, 3.5]) {
-            spawnEnemyFireball(origin, playerPos.clone().add(new THREE.Vector3(ox, 0, 0)), currentRealm.enemyBoltColor, 76, 14);
+            spawnEnemyFireball(origin, playerPos.clone().add(new Moon.Vector3(ox, 0, 0)), currentRealm.enemyBoltColor, 76, 14);
           }
         } else {
           spawnEnemyFireball(origin, playerPos, currentRealm.enemyBoltColor, 74, 11);
@@ -1362,7 +1363,7 @@ function animate(now) {
     const s = playerShots[i];
     s.life -= dt;
     if (s.homing && s.target && !s.target.dead) {
-      const desired = new THREE.Vector3().subVectors(s.target.group.position, s.mesh.position).normalize().multiplyScalar(152);
+      const desired = new Moon.Vector3().subVectors(s.target.group.position, s.mesh.position).normalize().multiplyScalar(152);
       s.vel.lerp(desired, Math.min(1, dt * 8.5));
       fireballFx.orientAlongVelocity(s.mesh, s.vel);
     }

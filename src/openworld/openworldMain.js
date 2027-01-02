@@ -1,3 +1,4 @@
+import {MoonstoneRenderer} from '../../moonstone/render.mjs';
 // DRAGON FIGHTER v10.0 — Realm-Pure Streaming Open World, Close-Quarters Combat & PWA Edition
 // - Fixed Right Joystick in BOTH 1st-Person (free-look & foot turn) and 3rd-Person
 // - Strict 1-theme-per-world architecture (ZERO cross-pollination) with memory-saving Realm Border Transition Scene
@@ -5,12 +6,12 @@
 // - Photorealistic Realm Warrior NPCs, 90-second (1.5 min) persistent battles, gruesome close-up blood/splatter VFX
 // - Photorealistic Melee Weapons + Discoverable Realm-Matched Bows & 3D Arrows
 // - 7 actively soaring sky dragons + 2 perched dragons per realm
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import * as Moon from '../../moonstone/index.mjs';
+import {GLTFLoader} from '../../moonstone/loader.mjs';
+import { EffectComposer } from '../../moonstone/render.mjs';
+import { RenderPass } from '../../moonstone/render.mjs';
+import { UnrealBloomPass } from '../../moonstone/render.mjs';
+import { OutputPass } from '../../moonstone/render.mjs';
 
 import { DragonAudio } from '../audio/DragonAudio.js';
 import { createPhotoGradePass } from '../graphics/photoGradePass.js';
@@ -66,18 +67,18 @@ const psGoldEl = document.getElementById('psGold');
 const psArrowsEl = document.getElementById('psArrows');
 const psWeaponEl = document.getElementById('psWeapon');
 
-// Three.js Renderer + Post-Processing
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// Moonstone Renderer + Post-Processing
+const renderer = new MoonstoneRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = Moon.ACESFilmicToneMapping;
+renderer.outputColorSpace = Moon.SRGBColorSpace;
 renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = Moon.PCFSoftShadowMap;
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.15, 5500);
+const scene = new Moon.Scene();
+const camera = new Moon.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.15, 5500);
 scene.add(camera);
 
 // v19.6: Bypass UnrealBloomPass (prevents Adreno/Mali mobile GPU NaN half-float black-rectangle screen wipeouts!)
@@ -91,7 +92,7 @@ photoGradePass.uniforms.uSaturation.value = 1.18;
 composer.addPass(photoGradePass);
 
 const audio = new DragonAudio();
-const texLoader = new THREE.TextureLoader();
+const texLoader = new Moon.TextureLoader();
 const gltfLoader = new GLTFLoader();
 
 const world = new OpenWorldBuilder(scene, texLoader, gltfLoader, renderer);
@@ -135,7 +136,7 @@ const state = {
   camPitch: 0.20,
   fpLookYaw: 0,   // 1st-person free-look offset while riding dragon!
   fpLookPitch: 0,
-  dragonPos: new THREE.Vector3(185, 36, 230),
+  dragonPos: new Moon.Vector3(185, 36, 230),
   dragonYaw: Math.PI,
   dragonPitch: 0,
   dragonRoll: 0,
@@ -143,7 +144,7 @@ const state = {
   rollTimer: 0,
   rollDuration: 0.65,
   rollDir: 1,
-  riderPos: new THREE.Vector3(185, 14, 210),
+  riderPos: new Moon.Vector3(185, 14, 210),
   riderYaw: Math.PI,
   riderVelY: 0,
   riderGrounded: true,
@@ -179,30 +180,30 @@ const walkableRider = actorFactory.createWalkableRider();
 // v11.1 PHOTOREALISTIC FULL-MOTION 3D CAMERA-SPACE ARMORED SWORD ARM + SHIELD ARM RIG
 // Combines true photography-grade transparent PNG armor/weapon cutouts with full 3D 3-phase cleave & brace motion!
 function createFirstPersonWeaponRig() {
-  const root = new THREE.Group();
+  const root = new Moon.Group();
   root.visible = false;
 
   const loadCutout = (path) => {
     const tex = texLoader.load(path);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.colorSpace = Moon.SRGBColorSpace;
     tex.anisotropy = 8;
-    return new THREE.MeshBasicMaterial({
+    return new Moon.MeshBasicMaterial({
       map: tex,
       transparent: true,
       alphaTest: 0.08,
       depthTest: false,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
     });
   };
 
   // Dedicated camera-space warm fill light so the 3D bow wood, leather, gold & steel arrow gleam realistically
-  const fpLight = new THREE.PointLight(0xfff1d6, 2.4, 4.5);
+  const fpLight = new Moon.PointLight(0xfff1d6, 2.4, 4.5);
   fpLight.position.set(0.25, 0.35, -0.15);
   root.add(fpLight);
 
   // RIGHT ARM PIVOT (Melee Weapons)
-  const rightArmPivot = new THREE.Group();
+  const rightArmPivot = new Moon.Group();
   rightArmPivot.position.set(0.36, -0.48, -0.58);
   rightArmPivot.renderOrder = 30;
   root.add(rightArmPivot);
@@ -211,17 +212,17 @@ function createFirstPersonWeaponRig() {
     const mat = loadCutout(path);
     mat.depthTest = false;
     mat.depthWrite = false;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    const m = new Moon.Mesh(new Moon.PlaneGeometry(w, h), mat);
     m.position.set(ox, oy, 0);
     m.rotation.z = rotZ;
     m.renderOrder = order;
     return m;
   };
 
-  const sleeveMat = new THREE.MeshStandardMaterial({
+  const sleeveMat = new Moon.MeshStandardMaterial({
     color: 0x3b332e, roughness: 0.62, metalness: 0.45, depthTest: false, depthWrite: false,
   });
-  const upperArmSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.95, 12), sleeveMat);
+  const upperArmSleeve = new Moon.Mesh(new Moon.CylinderGeometry(0.11, 0.15, 0.95, 12), sleeveMat);
   upperArmSleeve.position.set(0.24, -0.52, 0.04);
   upperArmSleeve.rotation.set(0.25, 0, -0.34);
   upperArmSleeve.renderOrder = 29;
@@ -238,7 +239,7 @@ function createFirstPersonWeaponRig() {
   // Uses real DSLR-quality transparent PNGs matching the photorealistic melee weapon arms!
   upperArmSleeve.visible = false;
 
-  const bowPivot = new THREE.Group();
+  const bowPivot = new Moon.Group();
   bowPivot.position.set(-0.26, -0.14, -0.78);
   bowPivot.visible = false;
   bowPivot.renderOrder = 32;
@@ -248,7 +249,7 @@ function createFirstPersonWeaponRig() {
   const bowArmMat = loadCutout('./assets/ui/bow_recurve_real_arm.png');
   bowArmMat.depthTest = false;
   bowArmMat.depthWrite = false;
-  const bowArmCard = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 1.12), bowArmMat);
+  const bowArmCard = new Moon.Mesh(new Moon.PlaneGeometry(0.84, 1.12), bowArmMat);
   bowArmCard.position.set(-0.04, -0.02, 0.0);
   bowArmCard.renderOrder = 34;
   bowPivot.add(bowArmCard);
@@ -257,7 +258,7 @@ function createFirstPersonWeaponRig() {
   const arrowDrawMat = loadCutout('./assets/ui/bow_arrow_real_drawn.png');
   arrowDrawMat.depthTest = false;
   arrowDrawMat.depthWrite = false;
-  const arrowDrawCard = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.4275), arrowDrawMat);
+  const arrowDrawCard = new Moon.Mesh(new Moon.PlaneGeometry(0.76, 0.4275), arrowDrawMat);
   arrowDrawCard.position.set(0.30, 0.02, 0.03);
   arrowDrawCard.rotation.set(0.0, 0.16, -0.04);
   arrowDrawCard.renderOrder = 36;
@@ -301,7 +302,7 @@ function createFirstPersonWeaponRig() {
   }
   updateBowDrawPose(0, 0, 0, 0, true);
 
-  const leftArmPivot = new THREE.Group();
+  const leftArmPivot = new Moon.Group();
   leftArmPivot.visible = false;
   root.add(leftArmPivot);
 
@@ -330,11 +331,11 @@ const fpWeaponRig = createFirstPersonWeaponRig();
 walkableRider.root.visible = false;
 scene.add(walkableRider.root);
 
-const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
-const _tmpQuat = new THREE.Quaternion();
-const _tmpVec = new THREE.Vector3();
-const _tmpCamPos = new THREE.Vector3();
-const _tmpLook = new THREE.Vector3();
+const _tmpEuler = new Moon.Euler(0, 0, 0, 'YXZ');
+const _tmpQuat = new Moon.Quaternion();
+const _tmpVec = new Moon.Vector3();
+const _tmpCamPos = new Moon.Vector3();
+const _tmpLook = new Moon.Vector3();
 
 // Toast Helper
 let toastTimer = null;
@@ -543,7 +544,7 @@ function spawnDragonFireball(kind = 'breath') {
   const isNova = kind === 'nova';
   const yaw = state.dragonYaw + (state.firstPerson ? state.fpLookYaw : 0);
   const pitch = state.dragonPitch + (state.firstPerson ? state.fpLookPitch : 0);
-  const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).normalize();
+  const fwd = new Moon.Vector3(0, 0, -1).applyEuler(new Moon.Euler(pitch, yaw, 0, 'YXZ')).normalize();
   const start = state.dragonPos.clone().addScaledVector(fwd, isNova ? 5.5 : 4.8);
   start.y += 0.9;
 
@@ -578,7 +579,7 @@ function triggerNovaOrSwitchWeapon() {
 
 function triggerOnFootAttack(drawPower = 0.8) {
   if (state.mode !== 'FOOT') return;
-  const aimDir = new THREE.Vector3();
+  const aimDir = new Moon.Vector3();
   camera.getWorldDirection(aimDir);
   combat.triggerAttack(state.riderPos, aimDir, drawPower);
 }
@@ -653,7 +654,7 @@ function toggleDismountOrMount() {
     state.mode = 'FOOT';
     state.firstPerson = true;
     if (btnCam) { btnCam.textContent = '1ST POV'; btnCam.classList.add('on'); }
-    const side = new THREE.Vector3(Math.cos(state.dragonYaw), 0, -Math.sin(state.dragonYaw));
+    const side = new Moon.Vector3(Math.cos(state.dragonYaw), 0, -Math.sin(state.dragonYaw));
     state.riderPos.copy(state.dragonPos).addScaledVector(side, 4.6);
     state.riderPos.y = Math.max(WATER_LEVEL + 0.3, getTerrainHeight(state.riderPos.x, state.riderPos.z));
     state.riderYaw = state.dragonYaw;
@@ -687,7 +688,7 @@ function callDragonToRider() {
     showToast('You are already riding your dragon!');
     return;
   }
-  const ahead = new THREE.Vector3(-Math.sin(state.riderYaw), 0, -Math.cos(state.riderYaw));
+  const ahead = new Moon.Vector3(-Math.sin(state.riderYaw), 0, -Math.cos(state.riderYaw));
   const landX = state.riderPos.x + ahead.x * 7.5;
   const landZ = state.riderPos.z + ahead.z * 7.5;
   const landY = Math.max(WATER_LEVEL + 1.0, getTerrainHeight(landX, landZ));
@@ -1226,8 +1227,8 @@ window.addEventListener('mousemove', (e) => {
   state.lastMouseX = e.clientX;
   state.lastMouseY = e.clientY;
   if (state.firstPerson && state.mode !== 'FOOT') {
-    state.fpLookYaw = THREE.MathUtils.clamp(state.fpLookYaw - dx * 0.0055, -1.85, 1.85);
-    state.fpLookPitch = THREE.MathUtils.clamp(state.fpLookPitch - dy * 0.0045, -0.75, 0.75);
+    state.fpLookYaw = Moon.MathUtils.clamp(state.fpLookYaw - dx * 0.0055, -1.85, 1.85);
+    state.fpLookPitch = Moon.MathUtils.clamp(state.fpLookPitch - dy * 0.0045, -0.75, 0.75);
   } else {
     state.camYaw -= dx * 0.0055;
     state.camPitch = Math.max(-1.48, Math.min(1.15, state.camPitch + dy * 0.0048));
@@ -1252,17 +1253,17 @@ window.addEventListener('resize', () => {
 // --- MAIN 60FPS OPEN WORLD LOOP ---
 let lastTime = performance.now();
 const waterRipples = [];
-const _rippleGeo = new THREE.RingGeometry(0.32, 0.54, 24);
+const _rippleGeo = new Moon.RingGeometry(0.32, 0.54, 24);
 _rippleGeo.rotateX(-Math.PI / 2);
 function spawnWaterRipple(x, z, scaleBoost = 1.0) {
-  const mat = new THREE.MeshBasicMaterial({
+  const mat = new Moon.MeshBasicMaterial({
     color: 0xdff4ff,
     transparent: true,
     opacity: 0.72,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side: Moon.DoubleSide,
   });
-  const mesh = new THREE.Mesh(_rippleGeo, mat);
+  const mesh = new Moon.Mesh(_rippleGeo, mat);
   mesh.position.set(x, WATER_LEVEL + 0.12, z);
   scene.add(mesh);
   waterRipples.push({ mesh, mat, age: 0, maxAge: 1.05, scaleBoost });
@@ -1305,8 +1306,8 @@ function animate(now) {
     if (state.firstPerson && state.mode !== 'FOOT') {
       // 1st-Person Dragon-Rider: Right Stick freely looks around + turns dragon smoothly!
       if (Math.abs(lookX) > 0.04 || Math.abs(lookY) > 0.04) {
-        state.fpLookYaw = THREE.MathUtils.clamp(state.fpLookYaw - lookX * 2.35 * dt, -1.85, 1.85);
-        state.fpLookPitch = THREE.MathUtils.clamp(state.fpLookPitch - lookY * 1.65 * dt, -0.75, 0.75);
+        state.fpLookYaw = Moon.MathUtils.clamp(state.fpLookYaw - lookX * 2.35 * dt, -1.85, 1.85);
+        state.fpLookPitch = Moon.MathUtils.clamp(state.fpLookPitch - lookY * 1.65 * dt, -0.75, 0.75);
         // Gentle yaw assist when looking far left/right
         if (Math.abs(state.fpLookYaw) > 0.65) {
           state.dragonYaw -= lookX * 0.85 * dt;
@@ -1342,7 +1343,7 @@ function animate(now) {
         state.camYaw += diff * Math.min(1, dt * 3.2);
       }
 
-      const climb = THREE.MathUtils.clamp(
+      const climb = Moon.MathUtils.clamp(
         -state.stickMove.y
         + (state.keys['KeyW'] || state.keys['Space'] ? 1 : 0)
         - (state.keys['KeyS'] || state.keys['KeyX'] || state.keys['ControlLeft'] ? 1 : 0),
@@ -1356,12 +1357,12 @@ function animate(now) {
       const targetRoll = -moveR * 0.54;
       state.dragonRoll += (targetRoll - state.dragonRoll) * Math.min(1, dt * 5.2);
 
-      const fwd = new THREE.Vector3(-Math.sin(state.dragonYaw), Math.sin(state.dragonPitch), -Math.cos(state.dragonYaw)).normalize();
+      const fwd = new Moon.Vector3(-Math.sin(state.dragonYaw), Math.sin(state.dragonPitch), -Math.cos(state.dragonYaw)).normalize();
       state.dragonPos.addScaledVector(fwd, state.dragonSpeed * dt);
       state.dragonPos.y += climb * 24 * dt;
 
-      state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
-      state.dragonPos.z = THREE.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
+      state.dragonPos.x = Moon.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
+      state.dragonPos.z = Moon.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
       world.resolveGroundCollision(state.dragonPos, 3.2, true, true);
       const groundY = Math.max(WATER_LEVEL + 1.0, world.getWalkableSurfaceHeight(state.dragonPos.x, state.dragonPos.z, state.dragonPos.y, 12));
       if (state.dragonPos.y < groundY + 1.6) {
@@ -1396,8 +1397,8 @@ function animate(now) {
       state.dragonSpeed = Math.abs(moveF) * spd;
       state.dragonPos.x += -Math.sin(state.dragonYaw) * moveF * spd * dt;
       state.dragonPos.z += -Math.cos(state.dragonYaw) * moveF * spd * dt;
-      state.dragonPos.x = THREE.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
-      state.dragonPos.z = THREE.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
+      state.dragonPos.x = Moon.MathUtils.clamp(state.dragonPos.x, -2100, 2100);
+      state.dragonPos.z = Moon.MathUtils.clamp(state.dragonPos.z, -2100, 2100);
       const surfY = Math.max(WATER_LEVEL + 0.6, world.getWalkableSurfaceHeight(state.dragonPos.x, state.dragonPos.z, state.dragonPos.y, 5.5));
       state.dragonPos.y += (surfY + 1.3 - state.dragonPos.y) * Math.min(1, dt * 14);
       world.resolveGroundCollision(state.dragonPos, 2.2, true, true);
@@ -1406,7 +1407,7 @@ function animate(now) {
       const aheadX = state.dragonPos.x - Math.sin(state.dragonYaw) * 2.4;
       const aheadZ = state.dragonPos.z - Math.cos(state.dragonYaw) * 2.4;
       const aheadY = Math.max(WATER_LEVEL + 0.6, world.getWalkableSurfaceHeight(aheadX, aheadZ, state.dragonPos.y, 5.5));
-      const slopePitch = THREE.MathUtils.clamp(Math.atan2(aheadY - surfY, 2.4), -0.48, 0.48);
+      const slopePitch = Moon.MathUtils.clamp(Math.atan2(aheadY - surfY, 2.4), -0.48, 0.48);
       state.dragonPitch += (slopePitch - state.dragonPitch) * Math.min(1, dt * 8);
 
       if (state.keys['Space']) toggleLandOrTakeoff();
@@ -1432,11 +1433,11 @@ function animate(now) {
       if (state.inInterior && state.interiorMeta) {
       world.updateInterior(dt);
         const b = state.interiorMeta.bounds;
-        state.riderPos.x = THREE.MathUtils.clamp(state.riderPos.x + vx * dt, b.minX, b.maxX);
-        state.riderPos.z = THREE.MathUtils.clamp(state.riderPos.z + vz * dt, b.minZ, b.maxZ);
+        state.riderPos.x = Moon.MathUtils.clamp(state.riderPos.x + vx * dt, b.minX, b.maxX);
+        state.riderPos.z = Moon.MathUtils.clamp(state.riderPos.z + vz * dt, b.minZ, b.maxZ);
       } else {
-        state.riderPos.x = THREE.MathUtils.clamp(state.riderPos.x + vx * dt, -2100, 2100);
-        state.riderPos.z = THREE.MathUtils.clamp(state.riderPos.z + vz * dt, -2100, 2100);
+        state.riderPos.x = Moon.MathUtils.clamp(state.riderPos.x + vx * dt, -2100, 2100);
+        state.riderPos.z = Moon.MathUtils.clamp(state.riderPos.z + vz * dt, -2100, 2100);
         world.resolveGroundCollision(state.riderPos, 0.7, true, true);
       }
 
@@ -1754,7 +1755,7 @@ function animate(now) {
       _tmpCamPos.copy(state.dragonPos).add(_tmpVec);
       camera.position.set(_tmpCamPos.x + shakeX, _tmpCamPos.y + shakeY, _tmpCamPos.z);
       // Apply rider's right-stick free-look rotation on top of dragon orientation!
-      const lookQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(state.fpLookPitch, state.fpLookYaw, 0, 'YXZ'));
+      const lookQ = new Moon.Quaternion().setFromEuler(new Moon.Euler(state.fpLookPitch, state.fpLookYaw, 0, 'YXZ'));
       camera.quaternion.copy(_tmpQuat).multiply(lookQ);
     }
   } else {

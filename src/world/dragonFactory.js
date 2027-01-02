@@ -3,7 +3,7 @@
  * Builds culture-specific hero dragon mounts (European Horned, Chinese Antlered Lung,
  * Nordic Ice-Drake, Aztec Feathered Quetzal) rigged for bioRig wing/spine animation.
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
 export function loadPbrMat(loader, baseName, {
   rx = 1, ry = 1,
@@ -14,9 +14,9 @@ export function loadPbrMat(loader, baseName, {
 } = {}) {
   const mk = (suf, isColor) => {
     const t = loader.load(`./assets/textures/${baseName}${suf}`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.wrapS = t.wrapT = Moon.RepeatWrapping;
     t.repeat.set(rx, ry);
-    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.colorSpace = isColor ? Moon.SRGBColorSpace : Moon.NoColorSpace;
     t.anisotropy = 8;
     return t;
   };
@@ -35,42 +35,42 @@ export function loadPbrMat(loader, baseName, {
     envMapIntensity
   };
   if (emissive !== 0x000000) {
-    cfg.emissive = new THREE.Color(emissive);
+    cfg.emissive = new Moon.Color(emissive);
     cfg.emissiveMap = map;
     cfg.emissiveIntensity = emissiveIntensity;
   }
-  return new THREE.MeshStandardMaterial(cfg);
+  return new Moon.MeshStandardMaterial(cfg);
 }
 
 export function buildHeroDragon(scaleMat, realm) {
-  const g = new THREE.Group();
+  const g = new Moon.Group();
   const style = realm.dragonStyle || 'european';
 
-  const hornMat = new THREE.MeshStandardMaterial({
+  const hornMat = new Moon.MeshStandardMaterial({
     color: realm.hornColor,
     roughness: style === 'nordic' ? 0.14 : 0.34,
     metalness: style === 'chinese' || style === 'aztec' ? 0.82 : 0.45,
     emissive: style === 'nordic' ? realm.accentGlow : 0x000000,
     emissiveIntensity: style === 'nordic' ? 0.45 : 0
   });
-  const glowMat = new THREE.MeshBasicMaterial({ color: realm.breathColor });
-  const membraneMat = new THREE.MeshStandardMaterial({
+  const glowMat = new Moon.MeshBasicMaterial({ color: realm.breathColor });
+  const membraneMat = new Moon.MeshStandardMaterial({
     color: realm.scaleTint,
     emissive: 0xff5a18,
     emissiveIntensity: 0.68,
     roughness: 0.38,
     metalness: 0.14,
-    side: THREE.DoubleSide
+    side: Moon.DoubleSide
   });
-  const bronzeMat = new THREE.MeshStandardMaterial({
+  const bronzeMat = new Moon.MeshStandardMaterial({
     color: 0x6b4f2e,
     roughness: 0.32,
     metalness: 0.88
   });
 
   // Sculpted armored torso
-  const torso = new THREE.Mesh(
-    new THREE.ConeGeometry(0.62, style === 'chinese' ? 3.4 : 2.6, 8),
+  const torso = new Moon.Mesh(
+    new Moon.ConeGeometry(0.62, style === 'chinese' ? 3.4 : 2.6, 8),
     scaleMat
   );
   torso.rotation.x = -Math.PI / 2;
@@ -78,21 +78,21 @@ export function buildHeroDragon(scaleMat, realm) {
   g.add(torso);
 
   // Armored Neck + Sculpted Dragon Head
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 1.45, 8), scaleMat);
+  const neck = new Moon.Mesh(new Moon.CylinderGeometry(0.24, 0.42, 1.45, 8), scaleMat);
   neck.rotation.x = Math.PI / 2 - 0.22;
   neck.position.set(0, 0.28, -1.38);
   g.add(neck);
 
-  const head = new THREE.Group();
+  const head = new Moon.Group();
   head.position.set(0, 0.48, -2.05);
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.15, 6), scaleMat);
+  const snout = new Moon.Mesh(new Moon.ConeGeometry(0.32, 1.15, 6), scaleMat);
   snout.rotation.x = -Math.PI / 2;
   snout.scale.set(0.95, 1.0, 0.68);
   head.add(snout);
 
   // Glowing dragon eyes
   for (const sx of [-0.18, 0.18]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), glowMat);
+    const eye = new Moon.Mesh(new Moon.SphereGeometry(0.065, 8, 8), glowMat);
     eye.position.set(sx, 0.08, -0.08);
     head.add(eye);
   }
@@ -100,16 +100,16 @@ export function buildHeroDragon(scaleMat, realm) {
   // Culture-specific horns / antlers / feathered crest
   if (style === 'chinese') {
     for (const sx of [-1, 1]) {
-      const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.055, 0.95, 6), hornMat);
+      const antler = new Moon.Mesh(new Moon.CylinderGeometry(0.025, 0.055, 0.95, 6), hornMat);
       antler.position.set(sx * 0.2, 0.32, 0.24);
       antler.rotation.set(-0.65, 0, sx * -0.45);
       head.add(antler);
-      const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.032, 0.42, 6), hornMat);
+      const tine = new Moon.Mesh(new Moon.CylinderGeometry(0.018, 0.032, 0.42, 6), hornMat);
       tine.position.set(sx * 0.32, 0.48, 0.35);
       tine.rotation.set(-0.3, 0, sx * -0.85);
       head.add(tine);
       // Flowing golden whiskers
-      const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.85, 5), glowMat);
+      const whisker = new Moon.Mesh(new Moon.CylinderGeometry(0.012, 0.02, 0.85, 5), glowMat);
       whisker.position.set(sx * 0.24, -0.02, -0.25);
       whisker.rotation.set(0.2, 0, sx * 1.1);
       head.add(whisker);
@@ -117,7 +117,7 @@ export function buildHeroDragon(scaleMat, realm) {
   } else if (style === 'aztec') {
     // Radiant feathered sun-plume crest
     for (let k = -3; k <= 3; k++) {
-      const plume = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55 - Math.abs(k) * 0.05, 0.28), k % 2 === 0 ? hornMat : glowMat);
+      const plume = new Moon.Mesh(new Moon.BoxGeometry(0.08, 0.55 - Math.abs(k) * 0.05, 0.28), k % 2 === 0 ? hornMat : glowMat);
       plume.position.set(k * 0.085, 0.26, 0.22);
       plume.rotation.z = -k * 0.22;
       plume.rotation.x = -0.35;
@@ -126,7 +126,7 @@ export function buildHeroDragon(scaleMat, realm) {
   } else {
     // European curved obsidian horns or Nordic jagged crystal horns
     for (const sx of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.075, style === 'nordic' ? 0.92 : 0.78, 6), hornMat);
+      const horn = new Moon.Mesh(new Moon.ConeGeometry(0.075, style === 'nordic' ? 0.92 : 0.78, 6), hornMat);
       horn.position.set(sx * 0.2, 0.24, 0.25);
       horn.rotation.set(-0.95, 0, sx * -0.38);
       head.add(horn);
@@ -135,10 +135,10 @@ export function buildHeroDragon(scaleMat, realm) {
   g.add(head);
 
   // Forged Bronze Saddle + Rider Silhouette
-  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.72), bronzeMat);
+  const saddle = new Moon.Mesh(new Moon.BoxGeometry(0.54, 0.22, 0.72), bronzeMat);
   saddle.position.set(0, 0.38, -0.15);
   g.add(saddle);
-  const rider = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.58, 6), bronzeMat);
+  const rider = new Moon.Mesh(new Moon.ConeGeometry(0.18, 0.58, 6), bronzeMat);
   rider.position.set(0, 0.68, -0.15);
   g.add(rider);
 
@@ -146,26 +146,26 @@ export function buildHeroDragon(scaleMat, realm) {
   const wings = [];
   const spanScale = style === 'chinese' ? 0.82 : 1.12;
   for (const sx of [-1, 1]) {
-    const innerPivot = new THREE.Group();
+    const innerPivot = new Moon.Group();
     innerPivot.position.set(sx * 0.45, 0.16, -0.2);
 
-    const innerSpar = new THREE.Mesh(new THREE.BoxGeometry(1.55 * spanScale, 0.09, 0.14), scaleMat);
+    const innerSpar = new Moon.Mesh(new Moon.BoxGeometry(1.55 * spanScale, 0.09, 0.14), scaleMat);
     innerSpar.position.set(sx * 0.78 * spanScale, 0, 0);
     innerPivot.add(innerSpar);
 
-    const innerWeb = new THREE.Mesh(new THREE.PlaneGeometry(1.55 * spanScale, 1.25), membraneMat);
+    const innerWeb = new Moon.Mesh(new Moon.PlaneGeometry(1.55 * spanScale, 1.25), membraneMat);
     innerWeb.rotation.x = -Math.PI / 2;
     innerWeb.position.set(sx * 0.78 * spanScale, -0.02, 0.55);
     innerPivot.add(innerWeb);
 
-    const outerPivot = new THREE.Group();
+    const outerPivot = new Moon.Group();
     outerPivot.position.set(sx * 1.52 * spanScale, 0, 0);
 
-    const outerSpar = new THREE.Mesh(new THREE.BoxGeometry(1.45 * spanScale, 0.07, 0.11), hornMat);
+    const outerSpar = new Moon.Mesh(new Moon.BoxGeometry(1.45 * spanScale, 0.07, 0.11), hornMat);
     outerSpar.position.set(sx * 0.72 * spanScale, 0, 0.12);
     outerPivot.add(outerSpar);
 
-    const outerWeb = new THREE.Mesh(new THREE.PlaneGeometry(1.45 * spanScale, 1.05), membraneMat);
+    const outerWeb = new Moon.Mesh(new Moon.PlaneGeometry(1.45 * spanScale, 1.05), membraneMat);
     outerWeb.rotation.x = -Math.PI / 2;
     outerWeb.position.set(sx * 0.72 * spanScale, -0.02, 0.56);
     outerPivot.add(outerWeb);
@@ -180,13 +180,13 @@ export function buildHeroDragon(scaleMat, realm) {
   let prev = g;
   const segCount = style === 'chinese' ? 7 : 5;
   for (let i = 0; i < segCount; i++) {
-    const seg = new THREE.Group();
+    const seg = new Moon.Group();
     seg.position.set(0, i === 0 ? 0.02 : 0, i === 0 ? 1.15 : 0.52);
     const r = Math.max(0.08, 0.34 - i * 0.045);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r, 0.55, 6), scaleMat);
+    const mesh = new Moon.Mesh(new Moon.CylinderGeometry(r * 0.78, r, 0.55, 6), scaleMat);
     mesh.rotation.x = Math.PI / 2;
     seg.add(mesh);
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 4), i === segCount - 1 ? glowMat : hornMat);
+    const fin = new Moon.Mesh(new Moon.ConeGeometry(0.06, 0.24, 4), i === segCount - 1 ? glowMat : hornMat);
     fin.position.set(0, r + 0.08, 0);
     seg.add(fin);
     prev.add(seg);

@@ -5,13 +5,13 @@
  *  - Rich warm-golden highlights & luminous atmospheric shadows
  *  - Vibrant natural color balance
  */
-import * as THREE from 'three';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import * as Moon from '../../moonstone/index.mjs';
+import { ShaderPass } from '../../moonstone/render.mjs';
 
 export const PhotoGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uResolution: { value: new THREE.Vector2(1920, 1080) },
+    uResolution: { value: new Moon.Vector2(1920, 1080) },
     uTime: { value: 0 },
     uSharpness: { value: 0.48 },
     uChromatic: { value: 0.0005 },

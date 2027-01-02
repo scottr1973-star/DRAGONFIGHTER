@@ -1,16 +1,18 @@
+import {canopyFactory} from './PhotoCanopy.js';
 // Dragon Fighter v10.0 — Realm-Pure Streaming Open World Builder
 // Strict 1-theme-per-world architecture (ZERO cross-pollination), seamless 360° sky & horizon blending,
 // full memory disposal on realm transitions, Realm Border Portal Gates, sky-reflective GLSL water,
-// waterfalls, PBR stone viaducts, and 3-plane sun-dappled forests.
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+// waterfalls, PBR stone viaducts, and photo-sampled woodland crowns.
+import * as Moon from '../../moonstone/index.mjs';
+import {GLTFLoader, AnimationMixer} from '../../moonstone/loader.mjs';
 import { createKeyStarFlare } from '../graphics/lensFlare.js';
 import { REALMS } from '../skins/realmRegistry.js';
 
 export const WORLD_SIZE = 4600;
+const TERRAIN_GRID = 240;
 export const WATER_LEVEL = 2.5;
 
-const SUN_DIR_RAW = new THREE.Vector3(320, 390, 240);
+const SUN_DIR_RAW = new Moon.Vector3(320, 390, 240);
 const SUN_DIR = SUN_DIR_RAW.clone().normalize();
 
 // Smooth deterministic terrain heightmap covering inner realm valleys, lake, citadel plateau,
@@ -228,8 +230,8 @@ function makeRealisticFlameTex() {
     ctx.fill();
     ctx.restore();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -252,8 +254,8 @@ function makeRealisticSmokeTex() {
     ctx.arc(px, py, pr, 0, Math.PI * 2);
     ctx.fill();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -277,8 +279,8 @@ function makeSoftCloudTex() {
     g.arc(cx, cy, r, 0, Math.PI * 2);
     g.fill();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -292,8 +294,8 @@ function makeTreeShadowTex() {
   grd.addColorStop(1.0, 'rgba(18, 28, 16, 0.0)');
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -304,8 +306,8 @@ export class OpenWorldBuilder {
     this.gltfLoader = gltfLoader;
     this.renderer = renderer;
 
-    this.staticGroup = new THREE.Group();
-    this.realmGroup = new THREE.Group();
+    this.staticGroup = new Moon.Group();
+    this.realmGroup = new Moon.Group();
     this.scene.add(this.staticGroup);
     this.scene.add(this.realmGroup);
 
@@ -319,11 +321,11 @@ export class OpenWorldBuilder {
     this.enterableBuildings = [];
     this.debris = [];
     this.firePatches = [];
-    this._scorchGeo = new THREE.CircleGeometry(1, 14);
+    this._scorchGeo = new Moon.CircleGeometry(1, 14);
     this._scorchGeo.rotateX(-Math.PI / 2);
-    this._flameGeo = new THREE.ConeGeometry(1, 2.8, 7);
-    this._smokeGeo = new THREE.DodecahedronGeometry(1, 0);
-    this._debrisGeo = new THREE.DodecahedronGeometry(0.68, 0);
+    this._flameGeo = new Moon.ConeGeometry(1, 2.8, 7);
+    this._smokeGeo = new Moon.DodecahedronGeometry(1, 0);
+    this._debrisGeo = new Moon.DodecahedronGeometry(0.68, 0);
     this.relics = [];
     this.clouds = [];
     this.cloudMats = [];
@@ -355,47 +357,47 @@ export class OpenWorldBuilder {
 
   _loadTex(path, rx = 1, ry = 1, isColor = true) {
     const t = this.texLoader.load(path);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.wrapS = t.wrapT = Moon.RepeatWrapping;
     t.repeat.set(rx, ry);
-    if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+    if (isColor) t.colorSpace = Moon.SRGBColorSpace;
     t.anisotropy = 8;
     return t;
   }
 
   _loadSpriteTex(path) {
     const tex = this.texLoader.load(path);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.colorSpace = Moon.SRGBColorSpace;
     tex.anisotropy = 8;
     return tex;
   }
 
   _initSharedMaterials() {
-    this.matStone = new THREE.MeshStandardMaterial({
+    this.matStone = new Moon.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2),
       normalMap: this._loadTex('./assets/textures/tex_castle_ashlar_normal.jpg', 2, 2, false),
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new Moon.Vector2(1.45, 1.45),
       color: 0xeee9df, roughness: 0.72, metalness: 0.08,
     });
-    this.matTimber = new THREE.MeshStandardMaterial({
+    this.matTimber = new Moon.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_norse_stave_albedo.jpg', 2, 2),
       normalMap: this._loadTex('./assets/textures/tex_norse_stave_normal.jpg', 2, 2, false),
       color: 0xd9c2a8, roughness: 0.72, metalness: 0.06,
     });
-    this.matCobble = new THREE.MeshStandardMaterial({
+    this.matCobble = new Moon.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_fortress_stone_albedo.jpg', 8, 8),
       normalMap: this._loadTex('./assets/textures/tex_fortress_stone_normal.jpg', 8, 8, false),
       color: 0xe2ddd4, roughness: 0.76, metalness: 0.06,
     });
-    this.matGold = new THREE.MeshStandardMaterial({
+    this.matGold = new Moon.MeshStandardMaterial({
       color: 0xffd25a, roughness: 0.22, metalness: 0.88,
       emissive: 0x805208, emissiveIntensity: 0.40,
     });
-    this.matBoulder = new THREE.MeshStandardMaterial({
+    this.matBoulder = new Moon.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_mossy_cliff_albedo.jpg', 2, 2),
       normalMap: this._loadTex('./assets/textures/tex_mossy_cliff_normal.jpg', 2, 2, false),
       color: 0xd4d0c8, roughness: 0.85, metalness: 0.05,
     });
-    this.matTreeShadow = new THREE.MeshBasicMaterial({
+    this.matTreeShadow = new Moon.MeshBasicMaterial({
       map: makeTreeShadowTex(), transparent: true, depthWrite: false, opacity: 0.85,
     });
     this.matGrassDetail = this._loadTex('./assets/textures/tex_highland_valley_albedo.jpg', 48, 48);
@@ -408,16 +410,16 @@ export class OpenWorldBuilder {
     this.treePositions = [];
     this.forestGroves = [];
     this.animatedFlames = [];
-    this._firePlaneGeo = new THREE.PlaneGeometry(2.6, 4.4);
+    this._firePlaneGeo = new Moon.PlaneGeometry(2.6, 4.4);
     this._firePlaneGeo.translate(0, 2.0, 0);
-    this._emberGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
-    this._charredStoneMat = new THREE.MeshStandardMaterial({
+    this._emberGeo = new Moon.BoxGeometry(0.16, 0.16, 0.16);
+    this._charredStoneMat = new Moon.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2),
       normalMap: this._loadTex('./assets/textures/tex_castle_ashlar_normal.jpg', 2, 2, false),
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new Moon.Vector2(1.45, 1.45),
       color: 0x26211e, roughness: 0.94, metalness: 0.05,
     });
-    this._charredTimberMat = new THREE.MeshStandardMaterial({
+    this._charredTimberMat = new Moon.MeshStandardMaterial({
       map: this._loadTex('./assets/textures/tex_norse_stave_albedo.jpg', 2, 2),
       color: 0x1d1612, roughness: 0.96, metalness: 0.04,
     });
@@ -430,34 +432,34 @@ export class OpenWorldBuilder {
 
   _makeFoliageMat(path) {
     const tex = this._loadSpriteTex(path);
-    return new THREE.MeshStandardMaterial({
-      map: tex, emissiveMap: tex, emissive: new THREE.Color(0xfff8ee), emissiveIntensity: 0.34,
-      transparent: true, alphaTest: 0.30, roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide,
+    return new Moon.MeshStandardMaterial({
+      map: tex, emissiveMap: tex, emissive: new Moon.Color(0xfff8ee), emissiveIntensity: 0.34,
+      transparent: true, alphaTest: 0.30, roughness: 0.86, metalness: 0.0, side: Moon.DoubleSide,
     });
   }
 
   _makePaintedPlateMat(path, emissiveBoost = 0.22) {
     const tex = this._loadSpriteTex(path);
-    return new THREE.MeshStandardMaterial({
-      map: tex, emissiveMap: tex, emissive: new THREE.Color(0xfff5e4), emissiveIntensity: emissiveBoost,
-      transparent: true, alphaTest: 0.28, roughness: 0.72, metalness: 0.08, side: THREE.DoubleSide,
+    return new Moon.MeshStandardMaterial({
+      map: tex, emissiveMap: tex, emissive: new Moon.Color(0xfff5e4), emissiveIntensity: emissiveBoost,
+      transparent: true, alphaTest: 0.28, roughness: 0.72, metalness: 0.08, side: Moon.DoubleSide,
     });
   }
 
   _buildSkyAndLighting() {
-    this.skyMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(3400, 48, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, fog: false })
+    this.skyMesh = new Moon.Mesh(
+      new Moon.SphereGeometry(3400, 48, 32),
+      new Moon.MeshBasicMaterial({ color: 0xffffff, side: Moon.BackSide, fog: false })
     );
     this.scene.add(this.skyMesh);
 
     // Soft atmospheric horizon-blend cylinder skirt so outer frontier peaks and sky melt seamlessly
-    const mistGeo = new THREE.CylinderGeometry(2650, 2650, 960, 56, 1, true);
-    const mistMat = new THREE.ShaderMaterial({
+    const mistGeo = new Moon.CylinderGeometry(2650, 2650, 960, 56, 1, true);
+    const mistMat = new Moon.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      side: THREE.BackSide,
-      uniforms: { uColor: { value: new THREE.Color(0xc2def4) } },
+      side: Moon.BackSide,
+      uniforms: { uColor: { value: new Moon.Color(0xc2def4) } },
       vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
         uniform vec3 uColor;
@@ -470,16 +472,16 @@ export class OpenWorldBuilder {
         }
       `,
     });
-    this.horizonMistRing = new THREE.Mesh(mistGeo, mistMat);
+    this.horizonMistRing = new Moon.Mesh(mistGeo, mistMat);
     this.horizonMistRing.position.y = 95;
     this.scene.add(this.horizonMistRing);
 
-    this.scene.fog = new THREE.FogExp2(0xc2def4, 0.00024);
+    this.scene.fog = new Moon.FogExp2(0xc2def4, 0.00024);
 
-    this.hemiLight = new THREE.HemisphereLight(0xf4faff, 0x849c6a, 1.88);
+    this.hemiLight = new Moon.HemisphereLight(0xf4faff, 0x849c6a, 1.88);
     this.scene.add(this.hemiLight);
 
-    const sun = new THREE.DirectionalLight(0xfff5de, 3.55);
+    const sun = new Moon.DirectionalLight(0xfff5de, 3.55);
     sun.position.copy(SUN_DIR_RAW);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -496,7 +498,7 @@ export class OpenWorldBuilder {
     this.scene.add(sun.target);
     this.sunLight = sun;
 
-    this.rimLight = new THREE.DirectionalLight(0xc6e6ff, 1.5);
+    this.rimLight = new Moon.DirectionalLight(0xc6e6ff, 1.5);
     this.rimLight.position.set(-260, 180, -220);
     this.scene.add(this.rimLight);
 
@@ -562,35 +564,27 @@ export class OpenWorldBuilder {
     const skyPath = realm.skyTexture || './assets/textures/sky_dragon_realm.jpg';
     const nextTex = this.texLoader.load(skyPath, (tex) => {
       if (mySeq !== this.loadSeq) return;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = Moon.SRGBColorSpace;
+      tex.wrapS = Moon.RepeatWrapping;
+      tex.wrapT = Moon.ClampToEdgeWrapping;
+      tex.mapping = Moon.EquirectangularReflectionMapping;
       if (this.renderer) {
-        try {
-          const pmrem = new THREE.PMREMGenerator(this.renderer);
-          pmrem.compileEquirectangularShader();
-          const envRT = pmrem.fromEquirectangular(tex);
-          if (this.envRT) this.envRT.dispose();
-          this.envRT = envRT;
-          this.scene.environment = envRT.texture;
-          pmrem.dispose();
-        } catch {}
+        this.scene.environment = tex;
       }
       for (const wm of this.waterMeshes) {
         if (wm.material?.uniforms?.uSkyMap) wm.material.uniforms.uSkyMap.value = tex;
       }
     });
-    nextTex.colorSpace = THREE.SRGBColorSpace;
-    nextTex.wrapS = THREE.RepeatWrapping;
-    nextTex.wrapT = THREE.ClampToEdgeWrapping;
+    nextTex.colorSpace = Moon.SRGBColorSpace;
+    nextTex.wrapS = Moon.RepeatWrapping;
+    nextTex.wrapT = Moon.ClampToEdgeWrapping;
     this.skyTex = nextTex;
     if (this.skyMesh) {
       this.skyMesh.material.map = nextTex;
       this.skyMesh.material.needsUpdate = true;
     }
 
-    const fogCol = new THREE.Color(def.fogColor);
+    const fogCol = new Moon.Color(def.fogColor);
     if (this.scene.fog) this.scene.fog.color.copy(fogCol);
     if (this.horizonMistRing?.material?.uniforms?.uColor) {
       this.horizonMistRing.material.uniforms.uColor.value.copy(fogCol);
@@ -611,7 +605,7 @@ export class OpenWorldBuilder {
       if (u.uFogColor) u.uFogColor.value.copy(fogCol);
       if (u.uSunColor) u.uSunColor.value.setHex(realm.sunColor ?? 0xfff4d2);
     }
-    const cloudTint = new THREE.Color(0xffffff).lerp(new THREE.Color(realm.sunColor ?? 0xfff6e2), 0.20);
+    const cloudTint = new Moon.Color(0xffffff).lerp(new Moon.Color(realm.sunColor ?? 0xfff6e2), 0.20);
     for (const cm of this.cloudMats) cm.color.copy(cloudTint);
 
     // Build theme-pure Terrain, Settlements, Forests, Boulders, Relics & Realm Border Gates
@@ -630,18 +624,18 @@ export class OpenWorldBuilder {
   }
 
   _buildTerrain(pal, realmId = 'european') {
-    const segs = 240;
-    const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
+    const segs = TERRAIN_GRID;
+    const geo = new Moon.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const cSand   = new THREE.Color(pal.sand);
-    const cGrass  = new THREE.Color(pal.grass);
-    const cMeadow = new THREE.Color(pal.meadow);
-    const cCliff  = new THREE.Color(pal.cliff);
-    const cPeak   = new THREE.Color(pal.peak);
-    const tmpC    = new THREE.Color();
+    const cSand   = new Moon.Color(pal.sand);
+    const cGrass  = new Moon.Color(pal.grass);
+    const cMeadow = new Moon.Color(pal.meadow);
+    const cCliff  = new Moon.Color(pal.cliff);
+    const cPeak   = new Moon.Color(pal.peak);
+    const tmpC    = new Moon.Color();
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -654,8 +648,8 @@ export class OpenWorldBuilder {
       const slope = Math.hypot(hx - y, hz - y) / 4;
 
       if (y < WATER_LEVEL + 5.2) {
-        const wetPebble = new THREE.Color(0x52483c);
-        const gravelSand = cSand.clone().lerp(new THREE.Color(0xcab68f), 0.35);
+        const wetPebble = new Moon.Color(0x52483c);
+        const gravelSand = cSand.clone().lerp(new Moon.Color(0xcab68f), 0.35);
         if (y < WATER_LEVEL + 0.35) {
           tmpC.copy(wetPebble);
         } else if (y < WATER_LEVEL + 2.35) {
@@ -679,7 +673,7 @@ export class OpenWorldBuilder {
       colors[i * 3 + 2] = tmpC.b;
     }
 
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('color', new Moon.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
     // v11.5: 2026 Cinematic Filmic Highland Terrain (Rich Deep Meadow Grass + Dark Stratified Granite + Ledge-Only Alpine Snow + Wet Pebble Shore)
@@ -694,14 +688,14 @@ export class OpenWorldBuilder {
       ? this._loadTex('./assets/textures/tex_real_snow_woodland_normal.jpg', 82, 82, false)
       : this._loadTex('./assets/textures/tex_real_forest_floor_normal.jpg', 88, 88, false);
     for (const tx of [cliffTex, cliffRock2, snowTex, grassTex, realSnowTex, realWoodTex]) {
-      tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+      tx.wrapS = tx.wrapT = Moon.RepeatWrapping;
       tx.anisotropy = 8;
     }
 
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new Moon.MeshStandardMaterial({
       vertexColors: true,
       normalMap: terrainNormal,
-      normalScale: new THREE.Vector2(1.32, 1.32),
+      normalScale: new Moon.Vector2(1.32, 1.32),
       roughness: 0.90,
       metalness: 0.02,
     });
@@ -827,7 +821,7 @@ export class OpenWorldBuilder {
           float wetBand = 1.0 - smoothstep(uWaterY + 0.1, uWaterY + 3.2, vTriWorldPos.y);
           roughnessFactor = mix(roughnessFactor, 0.22, wetBand * 0.85);`);
     };
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new Moon.Mesh(geo, mat);
     mesh.receiveShadow = true;
     this.realmGroup.add(mesh);
   }
@@ -836,12 +830,12 @@ export class OpenWorldBuilder {
     if (realmId === 'nordic') return; // Snowfield realm uses frost instead of green meadow grass
     const tuftTex = this._loadTex('./assets/textures/foliage_grass_tuft.png', 1, 1, true);
     this._grassWindUniform = { value: 0 };
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new Moon.MeshStandardMaterial({
       map: tuftTex,
       color: realmId === 'aztec' ? 0xc2b26e : 0xb8c89c,
       transparent: true,
       alphaTest: 0.32,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
       roughness: 0.86,
       metalness: 0.0,
     });
@@ -860,7 +854,7 @@ export class OpenWorldBuilder {
     };
 
     // Crossed X-quad geometry for lush 3D volumetric grass tufts from every angle
-    const p1 = new THREE.PlaneGeometry(2.6, 1.85);
+    const p1 = new Moon.PlaneGeometry(2.6, 1.85);
     p1.translate(0, 0.82, 0);
     const p2 = p1.clone();
     p2.rotateY(Math.PI * 0.5);
@@ -870,7 +864,7 @@ export class OpenWorldBuilder {
     const uv1 = p1.attributes.uv.array, uv2 = p2.attributes.uv.array;
     const idx1 = p1.index.array, idx2 = p2.index.array;
     const vCount1 = p1.attributes.position.count;
-    const merged = new THREE.BufferGeometry();
+    const merged = new Moon.BufferGeometry();
     const mPos = new Float32Array(pos1.length + pos2.length);
     mPos.set(pos1, 0); mPos.set(pos2, pos1.length);
     const mNorm = new Float32Array(norm1.length + norm2.length);
@@ -880,16 +874,16 @@ export class OpenWorldBuilder {
     const mIdx = new Uint16Array(idx1.length + idx2.length);
     mIdx.set(idx1, 0);
     for (let i = 0; i < idx2.length; i++) mIdx[idx1.length + i] = idx2[i] + vCount1;
-    merged.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
-    merged.setAttribute('normal', new THREE.BufferAttribute(mNorm, 3));
-    merged.setAttribute('uv', new THREE.BufferAttribute(mUv, 2));
-    merged.setIndex(new THREE.BufferAttribute(mIdx, 1));
+    merged.setAttribute('position', new Moon.BufferAttribute(mPos, 3));
+    merged.setAttribute('normal', new Moon.BufferAttribute(mNorm, 3));
+    merged.setAttribute('uv', new Moon.BufferAttribute(mUv, 2));
+    merged.setIndex(new Moon.BufferAttribute(mIdx, 1));
 
     // v16.0: Dense multi-layer grounded meadows (7,600 tall grasses + 1,800 wildflowers/ferns, ZERO floating!)
     const maxTufts = 7600;
-    const inst = new THREE.InstancedMesh(merged, mat, maxTufts);
+    const inst = new Moon.InstancedMesh(merged, mat, maxTufts);
     inst.receiveShadow = true;
-    const dummy = new THREE.Object3D();
+    const dummy = new Moon.Object3D();
     let placed = 0;
     let seed = 1337;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -926,16 +920,16 @@ export class OpenWorldBuilder {
     this.realmGroup.add(inst);
 
     // Secondary grounded wildflower & forest fern undergrowth layer
-    const fernMat = new THREE.MeshStandardMaterial({
+    const fernMat = new Moon.MeshStandardMaterial({
       map: tuftTex,
       color: realmId === 'aztec' ? 0xd8a842 : 0x7aa458,
       transparent: true,
       alphaTest: 0.34,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
       roughness: 0.85,
     });
     const maxFerns = 1800;
-    const fernInst = new THREE.InstancedMesh(merged, fernMat, maxFerns);
+    const fernInst = new Moon.InstancedMesh(merged, fernMat, maxFerns);
     let fPlaced = 0;
     for (let attempt = 0; attempt < 6000 && fPlaced < maxFerns; attempt++) {
       const gx = (rand() - 0.5) * 1040;
@@ -962,8 +956,8 @@ export class OpenWorldBuilder {
   }
 
   _buildWater() {
-    // v19.3 High-resolution water mesh (220x220) with per-vertex exact water depth for soft feathered rounded pond edges!
-    const geo = new THREE.PlaneGeometry(4600, 4600, 220, 220);
+    // Match terrain triangle diagonals and vertices with per-vertex exact water depth for soft feathered rounded pond edges!
+    const geo = new Moon.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, TERRAIN_GRID, TERRAIN_GRID);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;
@@ -974,23 +968,23 @@ export class OpenWorldBuilder {
       const th = getTerrainHeight(wx, wz);
       depths[i] = WATER_LEVEL - th; // > 0 underwater, <= 0 dry land
     }
-    geo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+    geo.setAttribute('aDepth', new Moon.BufferAttribute(depths, 1));
 
-    const mat = new THREE.ShaderMaterial({
+    const mat = new Moon.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: {
         uSkyMap:       { value: this.skyTex },
         uTime:         { value: 0 },
-        uDeepColor:    { value: new THREE.Color(0x062d42) },
-        uShallowColor: { value: new THREE.Color(0x1f8e88) },
-        uBedColor:     { value: new THREE.Color(0x4a4335) },
-        uSunColor:     { value: new THREE.Color(0xfff4d2) },
+        uDeepColor:    { value: new Moon.Color(0x062d42) },
+        uShallowColor: { value: new Moon.Color(0x1f8e88) },
+        uBedColor:     { value: new Moon.Color(0x4a4335) },
+        uSunColor:     { value: new Moon.Color(0xfff4d2) },
         uSunDir:       { value: SUN_DIR.clone() },
-        uFogColor:     { value: new THREE.Color(0xc2def4) },
+        uFogColor:     { value: new Moon.Color(0xc2def4) },
       },
       vertexShader: /* glsl */ `
-        attribute float aDepth;
+        layout(location=11) in float aDepth;
         uniform float uTime;
         varying vec3 vWorldPos;
         varying float vDepth;
@@ -1116,8 +1110,11 @@ export class OpenWorldBuilder {
           vec3 L = normalize(uSunDir);
 
           // v19.7 Crystal-clear Beer-Lambert depth absorption (inspired by volcanic springs & alpine tarns)
-          float absorbShallow = 1.0 - exp(-depth * 0.58);
-          float absorbDeep = 1.0 - exp(-depth * 0.28);
+          // Refracted path length through water increases at grazing incidence.
+          float incidence = clamp(dot(N,V),0.,1.);
+          float pathLength = depth * inversesqrt(1. - .563 * (1. - incidence*incidence));
+          float absorbShallow = 1.0 - exp(-pathLength * 0.58);
+          float absorbDeep = 1.0 - exp(-pathLength * 0.28);
           vec2 refractUv = wp + N.xz * (0.35 + min(depth, 4.0) * 0.22);
           vec3 bedCobble = mix(uBedColor, submergedCobbles(refractUv), 0.72);
           vec3 crystalTurquoise = mix(uShallowColor, vec3(0.06, 0.62, 0.72), 0.48);
@@ -1148,7 +1145,8 @@ export class OpenWorldBuilder {
           // Dual-lobe crisp solar specular sparkle (broad sheen + tight pinpoint sun glints on calm ripples)
           vec3 H = normalize(L + V);
           float specBroad = pow(max(dot(N, H), 0.0), 64.0) * 0.34;
-          float specGlint = pow(max(dot(N, H), 0.0), 420.0) * 3.4;
+          float sharpness = 420. / (1. + 105. * (dot(dFdx(N),dFdx(N)) + dot(dFdy(N),dFdy(N))));
+          float specGlint = pow(clamp(dot(N,H),0.,1.),sharpness) * (3.4 * sharpness / 420.);
           col += uSunColor * (specBroad + specGlint) * smoothstep(0.0, 0.35, depth);
 
           // Delicate translucent pond shoreline meniscus (NOT thick ocean surf!) + subtle river current streaks
@@ -1169,7 +1167,7 @@ export class OpenWorldBuilder {
       `,
     });
 
-    const water = new THREE.Mesh(geo, mat);
+    const water = new Moon.Mesh(geo, mat);
     water.position.set(0, WATER_LEVEL, 0);
     this.staticGroup.add(water);
     this.waterMeshes.push(water);
@@ -1203,28 +1201,28 @@ export class OpenWorldBuilder {
       { x: -18, z: -135, rotY: 0.12, w: 13, h: 30 },
       { x: 34,  z: -145, rotY: -0.18, w: 10.5, h: 26 },
     ];
-    const poolMat = new THREE.MeshStandardMaterial({
+    const poolMat = new Moon.MeshStandardMaterial({
       color: 0x2ca8b8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.86,
     });
-    const foamRingMat = new THREE.MeshBasicMaterial({
+    const foamRingMat = new Moon.MeshBasicMaterial({
       color: 0xeef9ff, transparent: true, opacity: 0.65, depthWrite: false,
     });
 
     for (const s of spots) {
       const uniforms = { uTime: { value: 0 } };
       this.waterfallUniforms.push(uniforms);
-      const wfMat = new THREE.ShaderMaterial({
+      const wfMat = new Moon.ShaderMaterial({
         uniforms, vertexShader: wfVert, fragmentShader: wfFrag,
-        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        transparent: true, depthWrite: false, side: Moon.DoubleSide,
       });
 
       const yBase = Math.max(WATER_LEVEL, getTerrainHeight(s.x, s.z));
-      const grp = new THREE.Group();
+      const grp = new Moon.Group();
       grp.position.set(s.x, yBase, s.z);
       grp.rotation.y = s.rotY;
 
       // 1. Sculpted craggy mossy rock cliff face BEHIND the waterfall (anchored deep into terrain, ZERO clipping!)
-      const cliffBack = new THREE.Mesh(new THREE.DodecahedronGeometry(s.w * 1.45, 2), this.matBoulder);
+      const cliffBack = new Moon.Mesh(new Moon.DodecahedronGeometry(s.w * 1.45, 2), this.matBoulder);
       cliffBack.scale.set(1.45, (s.h + 14) / (s.w * 2.2), 0.95);
       cliffBack.position.set(0, s.h * 0.44 - 2.5, -s.w * 1.38);
       cliffBack.rotation.y = 0.35;
@@ -1234,7 +1232,7 @@ export class OpenWorldBuilder {
 
       // Flanking jagged rock cliff shoulders framing both sides of the cascade
       for (const side of [-1, 1]) {
-        const shoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(s.w * 0.82, 2), this.matBoulder);
+        const shoulder = new Moon.Mesh(new Moon.DodecahedronGeometry(s.w * 0.82, 2), this.matBoulder);
         shoulder.scale.set(0.92, (s.h * 1.05) / (s.w * 1.35), 0.85);
         shoulder.position.set(side * (s.w * 0.92), s.h * 0.42, -s.w * 0.55);
         shoulder.rotation.set(side * 0.12, side * 0.7, side * 0.08);
@@ -1243,40 +1241,40 @@ export class OpenWorldBuilder {
         grp.add(shoulder);
 
         // Lower mossy boulders around the plunge pool
-        const bld = new THREE.Mesh(new THREE.DodecahedronGeometry(3.4, 1), this.matBoulder);
+        const bld = new Moon.Mesh(new Moon.DodecahedronGeometry(3.4, 1), this.matBoulder);
         bld.scale.set(1.3, 0.72, 1.1);
         bld.position.set(side * (s.w * 0.68), 1.2, 4.4);
         grp.add(bld);
       }
 
       // Upper mossy rock crag lip at top of cliff where the river pours over
-      const topLip = new THREE.Mesh(new THREE.DodecahedronGeometry(s.w * 0.72, 1), this.matBoulder);
+      const topLip = new Moon.Mesh(new Moon.DodecahedronGeometry(s.w * 0.72, 1), this.matBoulder);
       topLip.scale.set(1.6, 0.45, 0.9);
       topLip.position.set(0, s.h + 0.6, -3.4);
       grp.add(topLip);
 
       // 2. Full unobstructed cascading GLSL water curtain pouring down the front face of the cliff
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(s.w * 0.96, s.h + 2.0, 8, 12), wfMat);
+      const mesh = new Moon.Mesh(new Moon.PlaneGeometry(s.w * 0.96, s.h + 2.0, 8, 12), wfMat);
       mesh.position.set(0, s.h * 0.5, 2.35);
       mesh.rotation.x = 0.10;
       grp.add(mesh);
 
       // 3. Foaming turquoise plunge pool & mist clouds at the base
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(s.w * 0.95, 24), poolMat);
+      const pool = new Moon.Mesh(new Moon.CircleGeometry(s.w * 0.95, 24), poolMat);
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(0, 0.28, 4.8);
       grp.add(pool);
 
-      const foam = new THREE.Mesh(new THREE.RingGeometry(s.w * 0.25, s.w * 0.72, 24), foamRingMat);
+      const foam = new Moon.Mesh(new Moon.RingGeometry(s.w * 0.25, s.w * 0.72, 24), foamRingMat);
       foam.rotation.x = -Math.PI / 2;
       foam.position.set(0, 0.34, 4.2);
       grp.add(foam);
 
-      const sprayMat = new THREE.SpriteMaterial({
+      const sprayMat = new Moon.SpriteMaterial({
         map: this.realCloudTex, color: 0xeef9ff, transparent: true, opacity: 0.48, depthWrite: false,
       });
       for (let m = 0; m < 4; m++) {
-        const sp = new THREE.Sprite(sprayMat);
+        const sp = new Moon.Sprite(sprayMat);
         sp.position.set((m - 1.5) * (s.w * 0.28), 2.8 + (m % 2) * 1.8, 4.2 + (m % 2));
         sp.scale.set(12 + m * 2, 7 + m, 1);
         grp.add(sp);
@@ -1288,25 +1286,25 @@ export class OpenWorldBuilder {
 
   _buildClouds() {
     // v11.1 REAL PHOTOREALISTIC VOLUMETRIC FLY-THROUGH CUMULUS CLOUDS
-    const cloudMatSun = new THREE.SpriteMaterial({
+    const cloudMatSun = new Moon.SpriteMaterial({
       map: this.realCloudTex, color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, fog: true,
     });
-    const cloudMatShade = new THREE.SpriteMaterial({
+    const cloudMatShade = new Moon.SpriteMaterial({
       map: this.realCloudTex, color: 0xdbe6f2, transparent: true, opacity: 0.78, depthWrite: false, fog: true,
     });
-    const cloudMatWispy = new THREE.SpriteMaterial({
+    const cloudMatWispy = new Moon.SpriteMaterial({
       map: this.realCloudTex, color: 0xf4f8fc, transparent: true, opacity: 0.54, depthWrite: false, fog: true,
     });
     this.cloudMats.push(cloudMatSun, cloudMatShade, cloudMatWispy);
 
     // 78 Multi-Altitude Real Cumulus Formations (low fly-through banks 68-130m, mid decks 145-235m, high skyscapes 255-350m)
     for (let i = 0; i < 78; i++) {
-      const grp = new THREE.Group();
+      const grp = new Moon.Group();
       const layer = i % 3;
       const puffs = layer === 1 ? 5 : 4;
       for (let p = 0; p < puffs; p++) {
         const mat = p === 0 ? cloudMatSun : (p % 2 === 0 ? cloudMatShade : cloudMatWispy);
-        const sp = new THREE.Sprite(mat);
+        const sp = new Moon.Sprite(mat);
         const angle = (p / puffs) * Math.PI * 2 + i * 0.7;
         const rad = p === 0 ? 0 : (layer === 2 ? 48 : 34) + (p % 3) * 20;
         sp.position.set(
@@ -1355,20 +1353,20 @@ export class OpenWorldBuilder {
       { x: 10, z: -16, rotY: 0.25, span: 118, height: 28 },
     ];
     for (const b of bridges) {
-      const grp = new THREE.Group();
+      const grp = new Moon.Group();
       const deckY = WATER_LEVEL + b.height;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(b.span, 2.4, 12.0), this.matCobble);
+      const deck = new Moon.Mesh(new Moon.BoxGeometry(b.span, 2.4, 12.0), this.matCobble);
       deck.position.y = deckY; deck.castShadow = true; deck.receiveShadow = true;
       grp.add(deck);
       for (const pz of [-5.5, 5.5]) {
-        const parapet = new THREE.Mesh(new THREE.BoxGeometry(b.span, 1.8, 1.0), this.matStone);
+        const parapet = new Moon.Mesh(new Moon.BoxGeometry(b.span, 1.8, 1.0), this.matStone);
         parapet.position.set(0, deckY + 1.8, pz); parapet.castShadow = true;
         grp.add(parapet);
       }
       for (let i = 0; i < 4; i++) {
         const px = -b.span * 0.38 + (i / 3) * (b.span * 0.76);
         const pierH = b.height + 10;
-        const pier = new THREE.Mesh(new THREE.BoxGeometry(5.2, pierH, 13.0), this.matStone);
+        const pier = new Moon.Mesh(new Moon.BoxGeometry(5.2, pierH, 13.0), this.matStone);
         pier.position.set(px, deckY - pierH * 0.5, 0);
         pier.castShadow = true; pier.receiveShadow = true;
         grp.add(pier);
@@ -1381,7 +1379,7 @@ export class OpenWorldBuilder {
 
   _landmarkWalls(root) {
     root.updateWorldMatrix(true,true);
-    const walls=[], v=new THREE.Vector3();
+    const walls=[], v=new Moon.Vector3();
     root.traverse(o=>{
       if(!o.isMesh||!o.visible)return;
       const g=o.geometry,position=g.getAttribute('position'),index=g.index;
@@ -1445,18 +1443,18 @@ export class OpenWorldBuilder {
     const stoneTex = this._loadTex('./assets/textures/tex_castle_ashlar_albedo.jpg', 2, 2, true);
     const woodTex  = this._loadTex('./assets/textures/tex_norse_stave_albedo.jpg', 2, 2, true);
     this._vMats = {
-      stone: new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd6cfc2, roughness: 0.88, metalness: 0.04 }),
-      plaster: new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.92, metalness: 0.02 }),
-      timber: new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5c3a21, roughness: 0.84, metalness: 0.04 }),
-      slateRoof: new THREE.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.78, metalness: 0.08 }),
-      thatchRoof: new THREE.MeshStandardMaterial({ color: 0x9c7a44, roughness: 0.94, metalness: 0.0 }),
-      redRoof: new THREE.MeshStandardMaterial({ color: 0x7c3426, roughness: 0.82, metalness: 0.04 }),
-      windowGlow: new THREE.MeshStandardMaterial({ color: 0xffe09a, emissive: 0xff9d24, emissiveIntensity: 2.35, roughness: 0.20 }),
-      doorWood: new THREE.MeshStandardMaterial({ color: 0x452815, roughness: 0.85 }),
-      clothRed: new THREE.MeshStandardMaterial({ color: 0x9e2a2b, roughness: 0.88, side: THREE.DoubleSide }),
-      clothBlue: new THREE.MeshStandardMaterial({ color: 0x26547c, roughness: 0.88, side: THREE.DoubleSide }),
-      clothGold: new THREE.MeshStandardMaterial({ color: 0xc98a2c, roughness: 0.88, side: THREE.DoubleSide }),
-      waterBlue: new THREE.MeshStandardMaterial({ color: 0x2d8fb8, emissive: 0x0b354a, roughness: 0.15, metalness: 0.35 }),
+      stone: new Moon.MeshStandardMaterial({ map: stoneTex, color: 0xd6cfc2, roughness: 0.88, metalness: 0.04 }),
+      plaster: new Moon.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.92, metalness: 0.02 }),
+      timber: new Moon.MeshStandardMaterial({ map: woodTex, color: 0x5c3a21, roughness: 0.84, metalness: 0.04 }),
+      slateRoof: new Moon.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.78, metalness: 0.08 }),
+      thatchRoof: new Moon.MeshStandardMaterial({ color: 0x9c7a44, roughness: 0.94, metalness: 0.0 }),
+      redRoof: new Moon.MeshStandardMaterial({ color: 0x7c3426, roughness: 0.82, metalness: 0.04 }),
+      windowGlow: new Moon.MeshStandardMaterial({ color: 0xffe09a, emissive: 0xff9d24, emissiveIntensity: 2.35, roughness: 0.20 }),
+      doorWood: new Moon.MeshStandardMaterial({ color: 0x452815, roughness: 0.85 }),
+      clothRed: new Moon.MeshStandardMaterial({ color: 0x9e2a2b, roughness: 0.88, side: Moon.DoubleSide }),
+      clothBlue: new Moon.MeshStandardMaterial({ color: 0x26547c, roughness: 0.88, side: Moon.DoubleSide }),
+      clothGold: new Moon.MeshStandardMaterial({ color: 0xc98a2c, roughness: 0.88, side: Moon.DoubleSide }),
+      waterBlue: new Moon.MeshStandardMaterial({ color: 0x2d8fb8, emissive: 0x0b354a, roughness: 0.15, metalness: 0.35 }),
     };
     return this._vMats;
   }
@@ -1475,17 +1473,17 @@ export class OpenWorldBuilder {
       getTerrainHeight(x - hw, z - hd)
     ) - 0.35;
 
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
 
     // Deep stone foundation plinth so building NEVER floats on slopes
-    const found = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 5.2, d + 1.0), M.stone);
+    const found = new Moon.Mesh(new Moon.BoxGeometry(w + 1.0, 5.2, d + 1.0), M.stone);
     found.position.y = -2.2;
     found.receiveShadow = true; found.castShadow = true;
     grp.add(found);
 
     // Lower stone story
     const lowerH = twoStory ? h * 0.52 : h;
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(w, lowerH, d), M.stone);
+    const lower = new Moon.Mesh(new Moon.BoxGeometry(w, lowerH, d), M.stone);
     lower.position.y = lowerH * 0.5;
     lower.castShadow = true; lower.receiveShadow = true;
     grp.add(lower);
@@ -1497,21 +1495,21 @@ export class OpenWorldBuilder {
     if (twoStory) {
       const upperH = h * 0.48;
       upperW = w + 1.1; upperD = d + 1.1;
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(upperW, upperH, upperD), M.plaster);
+      const upper = new Moon.Mesh(new Moon.BoxGeometry(upperW, upperH, upperD), M.plaster);
       upper.position.y = lowerH + upperH * 0.5;
       upper.castShadow = true; upper.receiveShadow = true;
       grp.add(upper);
 
       // Timber corner & horizontal beams
-      const beamH = new THREE.Mesh(new THREE.BoxGeometry(upperW + 0.16, 0.35, upperD + 0.16), M.timber);
+      const beamH = new Moon.Mesh(new Moon.BoxGeometry(upperW + 0.16, 0.35, upperD + 0.16), M.timber);
       beamH.position.y = lowerH + 0.15;
       grp.add(beamH);
-      const beamTop = new THREE.Mesh(new THREE.BoxGeometry(upperW + 0.16, 0.35, upperD + 0.16), M.timber);
+      const beamTop = new Moon.Mesh(new Moon.BoxGeometry(upperW + 0.16, 0.35, upperD + 0.16), M.timber);
       beamTop.position.y = lowerH + upperH - 0.1;
       grp.add(beamTop);
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, upperH, 0.42), M.timber);
+          const post = new Moon.Mesh(new Moon.BoxGeometry(0.42, upperH, 0.42), M.timber);
           post.position.set(sx * (upperW * 0.5 - 0.1), lowerH + upperH * 0.5, sz * (upperD * 0.5 - 0.1));
           grp.add(post);
         }
@@ -1525,33 +1523,33 @@ export class OpenWorldBuilder {
     const slopeLen = Math.hypot(upperD * 0.5 + 1.1, roofH);
     const slopeAng = Math.atan2(roofH, upperD * 0.5 + 1.1);
     for (const side of [-1, 1]) {
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(upperW + 1.6, 0.48, slopeLen), roofMat);
+      const panel = new Moon.Mesh(new Moon.BoxGeometry(upperW + 1.6, 0.48, slopeLen), roofMat);
       panel.position.set(0, roofBaseY + roofH * 0.48, side * (upperD * 0.25 + 0.32));
       panel.rotation.x = side * slopeAng;
       panel.castShadow = true; panel.receiveShadow = true;
       grp.add(panel);
     }
     // Gable end triangles (solid stone/plaster fill under the roof)
-    const gableShape = new THREE.Shape();
+    const gableShape = new Moon.Shape();
     gableShape.moveTo(-upperD * 0.5, 0);
     gableShape.lineTo(upperD * 0.5, 0);
     gableShape.lineTo(0, roofH);
     gableShape.closePath();
-    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.35, bevelEnabled: false });
+    const gableGeo = new Moon.ExtrudeGeometry(gableShape, { depth: 0.35, bevelEnabled: false });
     gableGeo.rotateY(Math.PI / 2);
     const gMat = twoStory ? M.plaster : M.stone;
     for (const sx of [-1, 1]) {
-      const gMesh = new THREE.Mesh(gableGeo, gMat);
+      const gMesh = new Moon.Mesh(gableGeo, gMat);
       gMesh.position.set(sx * (upperW * 0.5 - 0.18), roofBaseY, 0);
       grp.add(gMesh);
     }
     // Ridge beam
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(upperW + 1.8, 0.45, 0.45), M.timber);
+    const ridge = new Moon.Mesh(new Moon.BoxGeometry(upperW + 1.8, 0.45, 0.45), M.timber);
     ridge.position.set(0, roofBaseY + roofH, 0);
     grp.add(ridge);
 
     // Arched oak front door
-    const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.2, 0.32), M.doorWood);
+    const door = new Moon.Mesh(new Moon.BoxGeometry(2.1, 3.2, 0.32), M.doorWood);
     door.position.set(0, 1.6, d * 0.5 + 0.08);
     grp.add(door);
 
@@ -1559,11 +1557,11 @@ export class OpenWorldBuilder {
     const winOffsets = w >= 15 ? [-w * 0.32, w * 0.32] : [-w * 0.28, w * 0.28];
     for (const wx of winOffsets) {
       for (const sz of [-1, 1]) {
-        const win1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 0.22), M.windowGlow);
+        const win1 = new Moon.Mesh(new Moon.BoxGeometry(1.7, 1.8, 0.22), M.windowGlow);
         win1.position.set(wx, Math.min(3.0, lowerH * 0.56), sz * (d * 0.5 + 0.04));
         grp.add(win1);
         if (twoStory) {
-          const win2 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 0.22), M.windowGlow);
+          const win2 = new Moon.Mesh(new Moon.BoxGeometry(1.7, 1.8, 0.22), M.windowGlow);
           win2.position.set(wx, lowerH + (roofBaseY - lowerH) * 0.52, sz * (upperD * 0.5 + 0.05));
           grp.add(win2);
         }
@@ -1572,7 +1570,7 @@ export class OpenWorldBuilder {
 
     // Optional stone chimney
     if (chimney) {
-      const chim = new THREE.Mesh(new THREE.BoxGeometry(1.5, roofH + 3.2, 1.5), M.stone);
+      const chim = new Moon.Mesh(new Moon.BoxGeometry(1.5, roofH + 3.2, 1.5), M.stone);
       chim.position.set(upperW * 0.32, roofBaseY + roofH * 0.55, -upperD * 0.18);
       chim.castShadow = true;
       grp.add(chim);
@@ -1580,28 +1578,28 @@ export class OpenWorldBuilder {
 
     // Optional chapel belltower steeple
     if (steeple) {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(5.6, h + 9.5, 5.6), M.stone);
+      const tower = new Moon.Mesh(new Moon.BoxGeometry(5.6, h + 9.5, 5.6), M.stone);
       tower.position.set(0, (h + 9.5) * 0.5, -d * 0.38);
       tower.castShadow = true; tower.receiveShadow = true;
       grp.add(tower);
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(4.2, 11.5, 4), M.slateRoof);
+      const spire = new Moon.Mesh(new Moon.ConeGeometry(4.2, 11.5, 4), M.slateRoof);
       spire.rotation.y = Math.PI * 0.25;
       spire.position.set(0, h + 9.5 + 5.6, -d * 0.38);
       spire.castShadow = true;
       grp.add(spire);
-      const belfryWin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.8, 5.9), M.windowGlow);
+      const belfryWin = new Moon.Mesh(new Moon.BoxGeometry(1.8, 2.8, 5.9), M.windowGlow);
       belfryWin.position.set(0, h + 6.5, -d * 0.38);
       grp.add(belfryWin);
     }
 
     // Optional front wooden tavern porch
     if (porch) {
-      const pRoof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.32, 3.0), M.timber);
+      const pRoof = new Moon.Mesh(new Moon.BoxGeometry(6.4, 0.32, 3.0), M.timber);
       pRoof.position.set(0, 3.6, d * 0.5 + 1.5);
       pRoof.rotation.x = 0.22;
       grp.add(pRoof);
       for (const sx of [-2.8, 2.8]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.6, 0.32), M.timber);
+        const post = new Moon.Mesh(new Moon.BoxGeometry(0.32, 3.6, 0.32), M.timber);
         post.position.set(sx, 1.8, d * 0.5 + 2.7);
         grp.add(post);
       }
@@ -1617,7 +1615,7 @@ export class OpenWorldBuilder {
     const totalH = roofBaseY + roofH + (steeple ? 12 : 0);
     this.destructibles.push({
       mesh: grp, architecture: true,
-      pos: new THREE.Vector3(x, y + roofBaseY * 0.65, z),
+      pos: new Moon.Vector3(x, y + roofBaseY * 0.65, z),
       groundY: y,
       roofY: y + roofBaseY + roofH * 0.55,
       rotY,
@@ -1640,21 +1638,21 @@ export class OpenWorldBuilder {
   _build3DWindmill(x, z, rotY = -0.4) {
     const M = this._getVillageMaterials();
     const y = getTerrainHeight(x, z) - 0.5;
-    const grp = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 5.4, 16.5, 12), M.stone);
+    const grp = new Moon.Group();
+    const body = new Moon.Mesh(new Moon.CylinderGeometry(3.6, 5.4, 16.5, 12), M.stone);
     body.position.y = 7.2; body.castShadow = true; body.receiveShadow = true;
     grp.add(body);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(4.2, 5.2, 12), M.slateRoof);
+    const cap = new Moon.Mesh(new Moon.ConeGeometry(4.2, 5.2, 12), M.slateRoof);
     cap.position.y = 17.8; cap.castShadow = true;
     grp.add(cap);
-    const hub = new THREE.Group();
+    const hub = new Moon.Group();
     hub.position.set(0, 14.5, 4.1);
     for (let i = 0; i < 4; i++) {
-      const arm = new THREE.Group();
+      const arm = new Moon.Group();
       arm.rotation.z = (i * Math.PI) / 2;
-      const spar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 9.8, 0.25), M.timber);
+      const spar = new Moon.Mesh(new Moon.BoxGeometry(0.35, 9.8, 0.25), M.timber);
       spar.position.y = 4.9;
-      const sail = new THREE.Mesh(new THREE.BoxGeometry(1.85, 7.6, 0.08), M.plaster);
+      const sail = new Moon.Mesh(new Moon.BoxGeometry(1.85, 7.6, 0.08), M.plaster);
       sail.position.set(0.85, 5.4, 0.06);
       arm.add(spar, sail);
       hub.add(arm);
@@ -1670,19 +1668,19 @@ export class OpenWorldBuilder {
   _build3DMarketStall(x, z, rotY = 0, colorIdx = 0) {
     const M = this._getVillageMaterials();
     const y = getTerrainHeight(x, z) - 0.15;
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
     const cloth = colorIdx % 3 === 0 ? M.clothRed : colorIdx % 3 === 1 ? M.clothBlue : M.clothGold;
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.35, 2.2), M.timber);
+    const counter = new Moon.Mesh(new Moon.BoxGeometry(5.2, 1.35, 2.2), M.timber);
     counter.position.y = 0.7; counter.castShadow = true;
     grp.add(counter);
     for (const sx of [-2.4, 2.4]) {
       for (const sz of [-0.95, 0.95]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), M.timber);
+        const post = new Moon.Mesh(new Moon.BoxGeometry(0.22, 3.6, 0.22), M.timber);
         post.position.set(sx, 1.8, sz);
         grp.add(post);
       }
     }
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.18, 3.0), cloth);
+    const awning = new Moon.Mesh(new Moon.BoxGeometry(5.8, 0.18, 3.0), cloth);
     awning.position.set(0, 3.7, 0);
     awning.rotation.x = 0.18;
     awning.castShadow = true;
@@ -1697,17 +1695,17 @@ export class OpenWorldBuilder {
   _build3DFountain(x, z) {
     const M = this._getVillageMaterials();
     const y = getTerrainHeight(x, z) - 0.1;
-    const grp = new THREE.Group();
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 1.4, 16), M.stone);
+    const grp = new Moon.Group();
+    const basin = new Moon.Mesh(new Moon.CylinderGeometry(4.4, 4.8, 1.4, 16), M.stone);
     basin.position.y = 0.7; basin.receiveShadow = true; basin.castShadow = true;
     grp.add(basin);
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.25, 16), M.waterBlue);
+    const water = new Moon.Mesh(new Moon.CylinderGeometry(3.8, 3.8, 0.25, 16), M.waterBlue);
     water.position.y = 1.25;
     grp.add(water);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.15, 4.6, 10), M.stone);
+    const spire = new Moon.Mesh(new Moon.CylinderGeometry(0.65, 1.15, 4.6, 10), M.stone);
     spire.position.y = 2.6; spire.castShadow = true;
     grp.add(spire);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.1, 0.75, 12), M.stone);
+    const bowl = new Moon.Mesh(new Moon.CylinderGeometry(1.9, 1.1, 0.75, 12), M.stone);
     bowl.position.y = 4.6;
     grp.add(bowl);
     grp.position.set(x, y, z);
@@ -1727,17 +1725,17 @@ export class OpenWorldBuilder {
       getTerrainHeight(x, z - half)
     ) - 0.55;
     const mat = this._makePaintedPlateMat(texPath, 0.22);
-    const grp = new THREE.Group();
-    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+    const grp = new Moon.Group();
+    const p1 = new Moon.Mesh(new Moon.PlaneGeometry(width, height), mat);
     p1.position.y = height * 0.44;
     grp.add(p1);
     if (crossed) {
-      const p2 = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+      const p2 = new Moon.Mesh(new Moon.PlaneGeometry(width, height), mat);
       p2.position.y = height * 0.44;
       p2.rotation.y = Math.PI / 2;
       grp.add(p2);
     }
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(width * 0.38, width * 0.46, 4.6, 14), this.matStone);
+    const plinth = new Moon.Mesh(new Moon.CylinderGeometry(width * 0.38, width * 0.46, 4.6, 14), this.matStone);
     plinth.position.y = -1.95;
     plinth.receiveShadow = true;
     grp.add(plinth);
@@ -1760,7 +1758,7 @@ export class OpenWorldBuilder {
         : 'Village Rooftop';
       this.destructibles.push({
         mesh: grp,
-        pos: new THREE.Vector3(x, y + height * 0.48, z),
+        pos: new Moon.Vector3(x, y + height * 0.48, z),
         groundY: y,
         roofY: y + height * 0.72,
         rotY,
@@ -1822,27 +1820,27 @@ export class OpenWorldBuilder {
     ctx.fill();
     ctx.restore();
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    const tex = new Moon.CanvasTexture(c);
+    tex.colorSpace = Moon.SRGBColorSpace;
     this._burnHoleTex = tex;
     return tex;
   }
 
   _stampBurnHole(hitPos, size = 5.5, rotY = 0) {
     const tex = this._getBurnHoleTexture();
-    const mat = new THREE.MeshBasicMaterial({
+    const mat = new Moon.MeshBasicMaterial({
       map: tex,
       transparent: true,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     });
-    const grp = new THREE.Group();
-    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
-    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+    const grp = new Moon.Group();
+    const p1 = new Moon.Mesh(new Moon.PlaneGeometry(size, size), mat);
+    const p2 = new Moon.Mesh(new Moon.PlaneGeometry(size, size), mat);
     p2.rotation.y = Math.PI / 2;
-    const p3 = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.9, size * 0.9), mat);
+    const p3 = new Moon.Mesh(new Moon.PlaneGeometry(size * 0.9, size * 0.9), mat);
     p3.rotation.x = Math.PI / 2;
     grp.add(p1, p2, p3);
     grp.position.copy(hitPos);
@@ -1853,16 +1851,16 @@ export class OpenWorldBuilder {
 
   _addBanner(x, z, texPath) {
     const y = getTerrainHeight(x, z);
-    const grp = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 12.5, 8), this.matTimber);
+    const grp = new Moon.Group();
+    const pole = new Moon.Mesh(new Moon.CylinderGeometry(0.12, 0.14, 12.5, 8), this.matTimber);
     pole.position.y = 5.8;
-    const cross = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.4, 8), this.matGold);
+    const cross = new Moon.Mesh(new Moon.CylinderGeometry(0.08, 0.08, 3.4, 8), this.matGold);
     cross.rotation.z = Math.PI / 2;
     cross.position.set(0, 11.4, 0);
     const tex = this._loadSpriteTex(texPath);
-    const cloth = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.8, 5.2, 2, 4),
-      new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.7 })
+    const cloth = new Moon.Mesh(
+      new Moon.PlaneGeometry(2.8, 5.2, 2, 4),
+      new Moon.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.25, side: Moon.DoubleSide, roughness: 0.7 })
     );
     cloth.position.set(0, 8.6, 0.16);
     grp.add(pole, cross, cloth);
@@ -1873,23 +1871,23 @@ export class OpenWorldBuilder {
 
   _addDragonMarketShrine(x, z, labelName, bannerTex) {
     const y = getTerrainHeight(x, z);
-    const grp = new THREE.Group();
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.4, 1.4, 24), this.matStone);
+    const grp = new Moon.Group();
+    const dais = new Moon.Mesh(new Moon.CylinderGeometry(5.6, 6.4, 1.4, 24), this.matStone);
     dais.position.y = 0.2; dais.receiveShadow = true;
     grp.add(dais);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.16, 10, 32), this.matGold);
+    const ring = new Moon.Mesh(new Moon.TorusGeometry(4.8, 0.16, 10, 32), this.matGold);
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.95;
     grp.add(ring);
-    const beacon = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.12, 12, 28), this.matGold);
+    const beacon = new Moon.Mesh(new Moon.TorusGeometry(1.4, 0.12, 12, 28), this.matGold);
     beacon.position.y = 6.2;
     grp.add(beacon);
-    const emblem = new THREE.Sprite(new THREE.SpriteMaterial({
+    const emblem = new Moon.Sprite(new Moon.SpriteMaterial({
       map: this.relicTextures[0], transparent: true, depthWrite: false,
     }));
     emblem.position.set(0, 6.2, 0);
     emblem.scale.set(3.4, 3.4, 1);
     grp.add(emblem);
-    const light = new THREE.PointLight(0xffb854, 10, 28, 1.5);
+    const light = new Moon.PointLight(0xffb854, 10, 28, 1.5);
     light.position.set(0, 4.6, 0);
     grp.add(light);
     this.flickerLights.push({ light, base: 10, phase: x });
@@ -1916,34 +1914,34 @@ export class OpenWorldBuilder {
     const doorTex = this._loadTex('./assets/textures/arch_medieval_door.jpg', 1, 1, true);
 
     this._realArchMats = {
-      timber: new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.86, metalness: 0.04 }),
-      slate: new THREE.MeshStandardMaterial({ map: slateTex, roughness: 0.78, metalness: 0.08 }),
-      stone: new THREE.MeshStandardMaterial({ map: stoneTex, normalMap: stoneNorm, normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.88, metalness: 0.05 }),
-      darkWood: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.84, metalness: 0.05 }),
-      goldTrim: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.32, metalness: 0.82 }),
-      bannerRed: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('banner_damask'), roughness: 0.72, side: THREE.DoubleSide }),
-      pagoda: new THREE.MeshStandardMaterial({ map: pagodaTex, roughness: 0.70, metalness: 0.10 }),
-      pagodaRoof: new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('jade_roof_tile'), roughness: 0.42, metalness: 0.24 }),
-      stave: new THREE.MeshStandardMaterial({ map: staveTex, roughness: 0.88, metalness: 0.06 }),
-      aztec: new THREE.MeshStandardMaterial({ map: aztecTex, roughness: 0.86, metalness: 0.06 }),
-      win: new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new THREE.Color(0xffaa38), emissiveIntensity: 1.45, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-      door: new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.82, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-      water: new THREE.MeshStandardMaterial({ color: 0x166d7a, roughness: 0.12, metalness: 0.28 }),
-      forgeGlow: new THREE.MeshStandardMaterial({ color: 0xff6214, emissive: new THREE.Color(0xff4e08), emissiveIntensity: 2.2, roughness: 0.4 }),
+      timber: new Moon.MeshStandardMaterial({ map: timberTex, roughness: 0.86, metalness: 0.04 }),
+      slate: new Moon.MeshStandardMaterial({ map: slateTex, roughness: 0.78, metalness: 0.08 }),
+      stone: new Moon.MeshStandardMaterial({ map: stoneTex, normalMap: stoneNorm, normalScale: new Moon.Vector2(0.85, 0.85), roughness: 0.88, metalness: 0.05 }),
+      darkWood: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.84, metalness: 0.05 }),
+      goldTrim: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.32, metalness: 0.82 }),
+      bannerRed: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('banner_damask'), roughness: 0.72, side: Moon.DoubleSide }),
+      pagoda: new Moon.MeshStandardMaterial({ map: pagodaTex, roughness: 0.70, metalness: 0.10 }),
+      pagodaRoof: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('jade_roof_tile'), roughness: 0.42, metalness: 0.24 }),
+      stave: new Moon.MeshStandardMaterial({ map: staveTex, roughness: 0.88, metalness: 0.06 }),
+      aztec: new Moon.MeshStandardMaterial({ map: aztecTex, roughness: 0.86, metalness: 0.06 }),
+      win: new Moon.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new Moon.Color(0xffaa38), emissiveIntensity: 1.45, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      door: new Moon.MeshStandardMaterial({ map: doorTex, roughness: 0.82, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      water: new Moon.MeshStandardMaterial({ color: 0x166d7a, roughness: 0.12, metalness: 0.28 }),
+      forgeGlow: new Moon.MeshStandardMaterial({ color: 0xff6214, emissive: new Moon.Color(0xff4e08), emissiveIntensity: 2.2, roughness: 0.4 }),
     };
     return this._realArchMats;
   }
 
   // Helper: pitched 3D triangular prism gable roof
   _makeGableRoof(w, h, d, mat) {
-    const shape = new THREE.Shape();
+    const shape = new Moon.Shape();
     shape.moveTo(-w * 0.5, 0);
     shape.lineTo(w * 0.5, 0);
     shape.lineTo(0, h);
     shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+    const geo = new Moon.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
     geo.translate(0, 0, -d * 0.5);
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new Moon.Mesh(geo, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
@@ -1953,19 +1951,19 @@ export class OpenWorldBuilder {
   _buildReal3DBuilding(kind, x, z, rotY = 0, scale = 1.0, colRadius = 8.0) {
     const M = this._getArchMaterials();
     const y = Math.max(WATER_LEVEL + 0.4, getTerrainHeight(x, z));
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
     grp.position.set(x, y - 0.35, z);
     grp.rotation.y = rotY;
     grp.scale.setScalar(scale);
 
     const addWin = (px, py, pz, ry, w = 2.0, h = 2.6) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.win);
+      const m = new Moon.Mesh(new Moon.PlaneGeometry(w, h), M.win);
       m.position.set(px, py, pz);
       m.rotation.y = ry;
       grp.add(m);
     };
     const addDoor = (px, py, pz, ry, w = 2.6, h = 4.0) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.door);
+      const m = new Moon.Mesh(new Moon.PlaneGeometry(w, h), M.door);
       m.position.set(px, py, pz);
       m.rotation.y = ry;
       grp.add(m);
@@ -1973,20 +1971,20 @@ export class OpenWorldBuilder {
 
     if (kind === 'tavern') {
       // Stone lower story + overhanging half-timbered upper story + steep slate gable roof + chimney + porch
-      const base = new THREE.Mesh(new THREE.BoxGeometry(15.5, 5.2, 11.5), M.stone);
+      const base = new Moon.Mesh(new Moon.BoxGeometry(15.5, 5.2, 11.5), M.stone);
       base.position.y = 2.6; base.castShadow = true; base.receiveShadow = true;
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(16.6, 5.4, 12.6), M.timber);
+      const upper = new Moon.Mesh(new Moon.BoxGeometry(16.6, 5.4, 12.6), M.timber);
       upper.position.y = 7.9; upper.castShadow = true; upper.receiveShadow = true;
       const roof = this._makeGableRoof(14.2, 5.8, 17.8, M.slate);
       roof.rotation.y = Math.PI / 2;
       roof.position.y = 10.5;
-      const chimney = new THREE.Mesh(new THREE.BoxGeometry(2.1, 6.4, 2.1), M.stone);
+      const chimney = new Moon.Mesh(new Moon.BoxGeometry(2.1, 6.4, 2.1), M.stone);
       chimney.position.set(5.2, 13.8, -2.8); chimney.castShadow = true;
       // Front wooden awning porch
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 3.0), M.slate);
+      const awning = new Moon.Mesh(new Moon.BoxGeometry(5.6, 0.35, 3.0), M.slate);
       awning.position.set(0, 4.5, 7.0); awning.rotation.x = 0.25;
       for (const px of [-2.4, 2.4]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 4.4, 0.35), M.darkWood);
+        const post = new Moon.Mesh(new Moon.BoxGeometry(0.35, 4.4, 0.35), M.darkWood);
         post.position.set(px, 2.2, 8.2);
         grp.add(post);
       }
@@ -2003,21 +2001,21 @@ export class OpenWorldBuilder {
         addWin(-8.48, 8.0, wz, -Math.PI / 2, 2.1, 2.6);
       }
     } else if (kind === 'forge') {
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(13.5, 6.4, 10.5), M.stone);
+      const hall = new Moon.Mesh(new Moon.BoxGeometry(13.5, 6.4, 10.5), M.stone);
       hall.position.y = 3.2; hall.castShadow = true; hall.receiveShadow = true;
       const roof = this._makeGableRoof(12.2, 4.8, 15.0, M.slate);
       roof.rotation.y = Math.PI / 2;
       roof.position.y = 6.35;
-      const stack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 8.8, 2.6), M.stone);
+      const stack = new Moon.Mesh(new Moon.BoxGeometry(2.6, 8.8, 2.6), M.stone);
       stack.position.set(-4.5, 9.6, -2.5); stack.castShadow = true;
       // Glowing smithy hearth & open timber porch
-      const leanRoof = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.4, 5.2), M.slate);
+      const leanRoof = new Moon.Mesh(new Moon.BoxGeometry(8.5, 0.4, 5.2), M.slate);
       leanRoof.position.set(1.5, 4.8, 7.6); leanRoof.rotation.x = 0.22;
-      const hearth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.8, 2.2), M.stone);
+      const hearth = new Moon.Mesh(new Moon.BoxGeometry(3.2, 1.8, 2.2), M.stone);
       hearth.position.set(-1.2, 0.9, 6.4);
-      const fire = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 1.2), M.forgeGlow);
+      const fire = new Moon.Mesh(new Moon.BoxGeometry(2.2, 0.8, 1.2), M.forgeGlow);
       fire.position.set(-1.2, 1.9, 6.4);
-      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.8), M.darkWood);
+      const anvil = new Moon.Mesh(new Moon.BoxGeometry(1.4, 1.1, 0.8), M.darkWood);
       anvil.position.set(2.8, 0.55, 7.6);
       grp.add(hall, roof, stack, leanRoof, hearth, fire, anvil);
       addDoor(3.2, 2.0, 5.46, 0, 2.5, 3.8);
@@ -2026,19 +2024,19 @@ export class OpenWorldBuilder {
       addWin(-6.94, 3.6, 0, -Math.PI / 2, 2.1, 2.5);
     } else if (kind === 'chapel') {
       // Grand 3D stone cathedral nave + twin square bell towers with steep slate spires & gilded crosses
-      const nave = new THREE.Mesh(new THREE.BoxGeometry(14.5, 11.5, 22.0), M.stone);
+      const nave = new Moon.Mesh(new Moon.BoxGeometry(14.5, 11.5, 22.0), M.stone);
       nave.position.y = 5.75; nave.castShadow = true; nave.receiveShadow = true;
       const naveRoof = this._makeGableRoof(16.0, 7.2, 23.2, M.slate);
       naveRoof.position.y = 11.45;
       grp.add(nave, naveRoof);
       for (const tx of [-5.8, 5.8]) {
-        const tower = new THREE.Mesh(new THREE.BoxGeometry(5.6, 20.5, 5.6), M.stone);
+        const tower = new Moon.Mesh(new Moon.BoxGeometry(5.6, 20.5, 5.6), M.stone);
         tower.position.set(tx, 10.25, 9.2); tower.castShadow = true;
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(4.4, 10.5, 4), M.slate);
+        const spire = new Moon.Mesh(new Moon.ConeGeometry(4.4, 10.5, 4), M.slate);
         spire.position.set(tx, 25.6, 9.2); spire.rotation.y = Math.PI / 4; spire.castShadow = true;
-        const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.6, 0.24), M.goldTrim);
+        const crossV = new Moon.Mesh(new Moon.BoxGeometry(0.24, 2.6, 0.24), M.goldTrim);
         crossV.position.set(tx, 31.8, 9.2);
-        const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.24, 0.24), M.goldTrim);
+        const crossH = new Moon.Mesh(new Moon.BoxGeometry(1.4, 0.24, 0.24), M.goldTrim);
         crossH.position.set(tx, 32.3, 9.2);
         grp.add(tower, spire, crossV, crossH);
         addWin(tx, 16.0, 12.06, 0, 2.0, 3.2);
@@ -2051,14 +2049,14 @@ export class OpenWorldBuilder {
         addWin(-7.32, 6.2, wz, -Math.PI / 2, 2.2, 4.2);
       }
     } else if (kind === 'cottage') {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(11.0, 3.4, 8.8), M.stone);
+      const base = new Moon.Mesh(new Moon.BoxGeometry(11.0, 3.4, 8.8), M.stone);
       base.position.y = 1.7; base.castShadow = true; base.receiveShadow = true;
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.8, 9.4), M.timber);
+      const upper = new Moon.Mesh(new Moon.BoxGeometry(11.6, 3.8, 9.4), M.timber);
       upper.position.y = 5.3; upper.castShadow = true; upper.receiveShadow = true;
       const roof = this._makeGableRoof(10.8, 4.6, 12.8, M.slate);
       roof.rotation.y = Math.PI / 2;
       roof.position.y = 7.15;
-      const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4.8, 1.6), M.stone);
+      const chimney = new Moon.Mesh(new Moon.BoxGeometry(1.6, 4.8, 1.6), M.stone);
       chimney.position.set(3.4, 10.2, -1.8);
       grp.add(base, upper, roof, chimney);
       addDoor(0, 1.75, 4.46, 0, 2.2, 3.4);
@@ -2068,21 +2066,21 @@ export class OpenWorldBuilder {
       addWin(5.86, 5.2, 0, Math.PI / 2, 1.8, 2.2);
       addWin(-5.86, 5.2, 0, -Math.PI / 2, 1.8, 2.2);
     } else if (kind === 'windmill') {
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 5.8, 18.0, 12), M.stone);
+      const tower = new Moon.Mesh(new Moon.CylinderGeometry(3.8, 5.8, 18.0, 12), M.stone);
       tower.position.y = 9.0; tower.castShadow = true; tower.receiveShadow = true;
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(4.6, 5.2, 12), M.slate);
+      const cap = new Moon.Mesh(new Moon.ConeGeometry(4.6, 5.2, 12), M.slate);
       cap.position.y = 20.5; cap.castShadow = true;
-      const hub = new THREE.Group();
+      const hub = new Moon.Group();
       hub.position.set(0, 16.5, 4.5);
-      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.8, 8), M.darkWood);
+      const axle = new Moon.Mesh(new Moon.CylinderGeometry(0.55, 0.55, 1.8, 8), M.darkWood);
       axle.rotation.x = Math.PI / 2;
       hub.add(axle);
       for (let b = 0; b < 4; b++) {
-        const bladeGrp = new THREE.Group();
+        const bladeGrp = new Moon.Group();
         bladeGrp.rotation.z = (b * Math.PI) / 2;
-        const spar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 10.5, 0.25), M.darkWood);
+        const spar = new Moon.Mesh(new Moon.BoxGeometry(0.35, 10.5, 0.25), M.darkWood);
         spar.position.y = 5.4;
-        const sail = new THREE.Mesh(new THREE.BoxGeometry(2.1, 8.2, 0.08), M.timber);
+        const sail = new Moon.Mesh(new Moon.BoxGeometry(2.1, 8.2, 0.08), M.timber);
         sail.position.set(1.1, 6.0, 0.06);
         bladeGrp.add(spar, sail);
         hub.add(bladeGrp);
@@ -2093,65 +2091,65 @@ export class OpenWorldBuilder {
       if (!this.windmillHubs) this.windmillHubs = [];
       this.windmillHubs.push(hub);
     } else if (kind === 'fountain') {
-      const basin = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.2, 1.5, 8), M.stone);
+      const basin = new Moon.Mesh(new Moon.CylinderGeometry(5.6, 6.2, 1.5, 8), M.stone);
       basin.position.y = 0.75; basin.receiveShadow = true;
-      const water = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 0.2, 8), M.water);
+      const water = new Moon.Mesh(new Moon.CylinderGeometry(4.9, 4.9, 0.2, 8), M.water);
       water.position.y = 1.45;
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 4.6, 8), M.stone);
+      const ped = new Moon.Mesh(new Moon.CylinderGeometry(1.1, 1.6, 4.6, 8), M.stone);
       ped.position.y = 2.8;
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 1.2, 0.9, 8), M.stone);
+      const bowl = new Moon.Mesh(new Moon.CylinderGeometry(2.8, 1.2, 0.9, 8), M.stone);
       bowl.position.y = 4.9;
       grp.add(basin, water, ped, bowl);
     } else if (kind === 'gatehouse') {
       for (const tx of [-7.5, 7.5]) {
-        const tw = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.5, 19.5, 10), M.stone);
+        const tw = new Moon.Mesh(new Moon.CylinderGeometry(4.0, 4.5, 19.5, 10), M.stone);
         tw.position.set(tx, 9.75, 0); tw.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(4.8, 6.2, 10), M.slate);
+        const cap = new Moon.Mesh(new Moon.ConeGeometry(4.8, 6.2, 10), M.slate);
         cap.position.set(tx, 22.4, 0); cap.castShadow = true;
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.2, 6), M.darkWood);
+        const pole = new Moon.Mesh(new Moon.CylinderGeometry(0.1, 0.1, 4.2, 6), M.darkWood);
         pole.position.set(tx, 27.0, 0);
-        const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.2), M.bannerRed);
+        const flag = new Moon.Mesh(new Moon.PlaneGeometry(2.8, 1.2), M.bannerRed);
         flag.position.set(tx + 1.4, 28.4, 0);
         grp.add(tw, cap, pole, flag);
         addWin(tx, 12.5, 4.25, 0, 2.0, 2.8);
         addWin(tx, 12.5, -4.25, Math.PI, 2.0, 2.8);
       }
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(11.5, 7.0, 6.5), M.stone);
+      const bridge = new Moon.Mesh(new Moon.BoxGeometry(11.5, 7.0, 6.5), M.stone);
       bridge.position.y = 11.5; bridge.castShadow = true;
       grp.add(bridge);
       addWin(0, 12.0, 3.32, 0, 2.4, 3.0);
     } else if (kind === 'pagoda') {
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(15.2, 1.8, 15.2), M.stone);
+      const plinth = new Moon.Mesh(new Moon.BoxGeometry(15.2, 1.8, 15.2), M.stone);
       plinth.position.y = 0.7; plinth.receiveShadow = true; plinth.castShadow = true;
       grp.add(plinth);
       for (let t = 0; t < 4; t++) {
         const r = 8.5 - t * 1.4;
         const h = 5.4;
         const y0 = 1.2 + t * 5.2 + h * 0.5;
-        const tier = new THREE.Mesh(new THREE.BoxGeometry(r * 1.5, h, r * 1.5), M.pagoda);
+        const tier = new Moon.Mesh(new Moon.BoxGeometry(r * 1.5, h, r * 1.5), M.pagoda);
         tier.position.y = y0; tier.castShadow = true; tier.receiveShadow = true;
-        const eaves = new THREE.Mesh(new THREE.ConeGeometry(r * 1.48, 2.9, 4), M.pagodaRoof);
+        const eaves = new Moon.Mesh(new Moon.ConeGeometry(r * 1.48, 2.9, 4), M.pagodaRoof);
         eaves.position.y = y0 + h * 0.5 + 1.0; eaves.rotation.y = Math.PI / 4; eaves.castShadow = true;
-        const rimTrim = new THREE.Mesh(new THREE.BoxGeometry(r * 1.62, 0.32, r * 1.62), M.goldTrim);
+        const rimTrim = new Moon.Mesh(new Moon.BoxGeometry(r * 1.62, 0.32, r * 1.62), M.goldTrim);
         rimTrim.position.y = y0 + h * 0.5 - 0.15;
         grp.add(tier, eaves, rimTrim);
         for (const sx of [-1, 1]) {
           for (const sz of [-1, 1]) {
-            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, h, 10), M.darkWood);
+            const col = new Moon.Mesh(new Moon.CylinderGeometry(0.28, 0.32, h, 10), M.darkWood);
             col.position.set(sx * (r * 0.75 + 0.08), y0, sz * (r * 0.75 + 0.08));
             grp.add(col);
           }
         }
       }
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.38, 4.2, 12), M.goldTrim);
+      const spire = new Moon.Mesh(new Moon.CylinderGeometry(0.14, 0.38, 4.2, 12), M.goldTrim);
       spire.position.y = 25.8;
       grp.add(spire);
       addDoor(0, 3.0, 6.42, 0, 2.8, 4.0);
     } else if (kind === 'stave') {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(13.0, 7.0, 16.0), M.stave);
+      const base = new Moon.Mesh(new Moon.BoxGeometry(13.0, 7.0, 16.0), M.stave);
       base.position.y = 3.5; base.castShadow = true;
       const r1 = this._makeGableRoof(15.2, 6.5, 17.5, M.slate); r1.position.y = 6.9;
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(8.0, 5.5, 10.0), M.stave);
+      const upper = new Moon.Mesh(new Moon.BoxGeometry(8.0, 5.5, 10.0), M.stave);
       upper.position.y = 11.5;
       const r2 = this._makeGableRoof(9.6, 6.2, 11.4, M.slate); r2.position.y = 14.2;
       grp.add(base, r1, upper, r2);
@@ -2160,13 +2158,13 @@ export class OpenWorldBuilder {
     } else if (kind === 'pyramid') {
       for (let s = 0; s < 5; s++) {
         const w = 22.0 - s * 3.6;
-        const step = new THREE.Mesh(new THREE.BoxGeometry(w, 3.4, w), M.aztec);
+        const step = new Moon.Mesh(new Moon.BoxGeometry(w, 3.4, w), M.aztec);
         step.position.y = s * 3.4 + 1.7; step.castShadow = true; step.receiveShadow = true;
         grp.add(step);
       }
-      const temple = new THREE.Mesh(new THREE.BoxGeometry(5.2, 4.2, 5.2), M.aztec);
+      const temple = new Moon.Mesh(new Moon.BoxGeometry(5.2, 4.2, 5.2), M.aztec);
       temple.position.y = 19.1;
-      const goldCap = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.7, 5.6), M.goldTrim);
+      const goldCap = new Moon.Mesh(new Moon.BoxGeometry(5.6, 0.7, 5.6), M.goldTrim);
       goldCap.position.y = 21.5;
       grp.add(temple, goldCap);
     }
@@ -2183,9 +2181,9 @@ export class OpenWorldBuilder {
     }[kind];
     if (enterableMeta) {
       const ldz = enterableMeta.doorZ;
-      const lantern = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffd27a })
+      const lantern = new Moon.Mesh(
+        new Moon.SphereGeometry(0.42, 10, 8),
+        new Moon.MeshBasicMaterial({ color: 0xffd27a })
       );
       lantern.position.set(0, 4.35, ldz * 0.92);
       grp.add(lantern);
@@ -2214,268 +2212,6 @@ export class OpenWorldBuilder {
     this.climbableRoots.push({ obj: grp, x, z, r: Math.max(22, (colRadius || 12) * scale + 10) });
     if (colRadius > 0 && Array.isArray(this.colliders)) this.colliders.push({ x, z, architecture: grp });
     return grp;
-  }
-
-  updateInterior(dt) {
-    if (this._interiorMixer) this._interiorMixer.update(dt);
-  }
-
-  // v13.0: Build a real, warmly lit, furnished 3D Building Interior Chamber at Y = 1200!
-  buildInteriorChamber(bldg) {
-    this.clearInteriorChamber();
-    const M = this._getArchMaterials();
-    const grp = new THREE.Group();
-    grp.position.set(0, 1200, 0);
-
-    const W = 16.0, H = 5.6, D = 14.0;
-    const floorMat = new THREE.MeshStandardMaterial({
-      map: this.matCobble.map || M.stone.map,
-      color: 0x6b5c4d,
-      roughness: 0.84,
-      metalness: 0.06,
-    });
-    const wallMat = (bldg.style === 'pagoda')
-      ? new THREE.MeshStandardMaterial({ color: 0x6f221c, roughness: 0.72, metalness: 0.08 })
-      : (bldg.style === 'pyramid'
-        ? new THREE.MeshStandardMaterial({ map: M.stone.map, color: 0x9b8763, roughness: 0.85, metalness: 0.05 })
-        : M.timber);
-    const stoneWallMat = M.stone;
-    const beamMat = M.darkWood;
-
-    // Floor & Ceiling
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    grp.add(floor);
-
-    // Woven central hearth rug
-    const rugColor = bldg.style === 'pagoda' ? 0x9b1c1c : (bldg.style === 'stave' ? 0x264b73 : (bldg.style === 'pyramid' ? 0xb57c24 : 0x6e1f24));
-    const rug = new THREE.Mesh(
-      new THREE.PlaneGeometry(7.2, 5.2),
-      new THREE.MeshStandardMaterial({ color: rugColor, roughness: 0.94, metalness: 0.02 })
-    );
-    rug.rotation.x = -Math.PI / 2;
-    rug.position.set(0, 0.03, -0.4);
-    grp.add(rug);
-
-    const ceil = new THREE.Mesh(
-      new THREE.PlaneGeometry(W, D),
-      new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.92 })
-    );
-    ceil.rotation.x = Math.PI / 2;
-    ceil.position.y = H;
-    grp.add(ceil);
-
-    // 4 Solid Interior Walls (lower stone wainscot + upper timber/plaster)
-    const addWall = (w, h, x, y, z, ry, mat) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.45), mat);
-      m.position.set(x, y, z);
-      m.rotation.y = ry;
-      m.receiveShadow = true;
-      grp.add(m);
-    };
-    // Back (-Z), Front (+Z), Left (-X), Right (+X)
-    addWall(W, 2.0, 0, 1.0, -D / 2, 0, stoneWallMat);
-    addWall(W, H - 2.0, 0, 2.0 + (H - 2.0) / 2, -D / 2, 0, wallMat);
-    addWall(W, 2.0, 0, 1.0, D / 2, 0, stoneWallMat);
-    addWall(W, H - 2.0, 0, 2.0 + (H - 2.0) / 2, D / 2, 0, wallMat);
-    addWall(D, 2.0, -W / 2, 1.0, 0, Math.PI / 2, stoneWallMat);
-    addWall(D, H - 2.0, -W / 2, 2.0 + (H - 2.0) / 2, 0, Math.PI / 2, wallMat);
-    addWall(D, 2.0, W / 2, 1.0, 0, Math.PI / 2, stoneWallMat);
-    addWall(D, H - 2.0, W / 2, 2.0 + (H - 2.0) / 2, 0, Math.PI / 2, wallMat);
-
-    // Exposed Ceiling Timber Rafters & Corner Pillars
-    for (let bz = -5.2; bz <= 5.2; bz += 2.6) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.42, 0.42), beamMat);
-      beam.position.set(0, H - 0.24, bz);
-      grp.add(beam);
-    }
-    for (const px of [-W / 2 + 0.45, W / 2 - 0.45]) {
-      for (const pz of [-D / 2 + 0.45, 0, D / 2 - 0.45]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, H, 0.55), beamMat);
-        col.position.set(px, H / 2, pz);
-        grp.add(col);
-      }
-    }
-
-    // Glowing Sunlit Interior Windows on Left & Right Walls
-    for (const side of [-1, 1]) {
-      for (const wz of [-3.2, 2.6]) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.4), M.win);
-        win.position.set(side * (W / 2 - 0.26), 3.2, wz);
-        win.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-        grp.add(win);
-      }
-    }
-
-    // Crackling Stone Fireplace / Forge Hearth on Back Wall
-    const hearth = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 1.4), stoneWallMat);
-    hearth.position.set(0, 1.8, -D / 2 + 0.72);
-    grp.add(hearth);
-    const firebox = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 1.7, 0.8),
-      new THREE.MeshBasicMaterial({ color: 0x1a0804 })
-    );
-    firebox.position.set(0, 0.95, -D / 2 + 1.15);
-    grp.add(firebox);
-
-    const fireCore = new THREE.Mesh(
-      new THREE.ConeGeometry(0.68, 1.45, 7),
-      new THREE.MeshBasicMaterial({ color: 0xffaa2b })
-    );
-    fireCore.position.set(0, 1.05, -D / 2 + 1.52);
-    grp.add(fireCore);
-
-    const hearthLight = new THREE.PointLight(0xff9b3d, 6.2, 22, 1.4);
-    hearthLight.position.set(0, 2.2, -D / 2 + 2.2);
-    grp.add(hearthLight);
-
-    const ambientFill = new THREE.PointLight(0xffe7c2, 3.2, 24, 1.2);
-    ambientFill.position.set(0, 4.6, 1.5);
-    grp.add(ambientFill);
-
-    // Theme-specific 3D Furnishings
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78, metalness: 0.05 });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.42, metalness: 0.78 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.32, metalness: 0.82 });
-
-    // Supply Counter & Glowing Supply Chest (Interactive Restock Station!)
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.15, 1.25), woodMat);
-    counter.position.set(-4.6, 0.58, -3.4);
-    grp.add(counter);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.82, 0.9), woodMat);
-    chest.position.set(-4.6, 1.56, -3.4);
-    grp.add(chest);
-    const chestTrim = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.14, 0.96), goldMat);
-    chestTrim.position.set(-4.6, 1.62, -3.4);
-    grp.add(chestTrim);
-
-    // v14.0: Real 3D Rigged Village Blacksmith / Shopkeeper standing behind the Supply Counter!
-    const keeperAnchor = new THREE.Group();
-    keeperAnchor.position.set(-4.6, 0.0, -4.65);
-    keeperAnchor.rotation.y = 0.25;
-    grp.add(keeperAnchor);
-    const keeperUrl = bldg.style === 'pagoda'
-      ? './assets/npcs/npc_chinese_archer.glb'
-      : (bldg.style === 'stave'
-        ? './assets/npcs/npc_nordic_hunter.glb'
-        : (bldg.style === 'pyramid'
-          ? './assets/npcs/npc_aztec_jaguar.glb'
-          : './assets/npcs/npc_european_blacksmith.glb'));
-    if (!this._interiorLoader) this._interiorLoader = new GLTFLoader();
-    this._interiorLoader.load(keeperUrl, (gltf) => {
-      if (this.interiorGroup !== grp) return;
-      const npc = gltf.scene;
-      npc.scale.setScalar(1.16);
-      let kRightHand = null, kLeftHand = null;
-      npc.traverse((o) => {
-        if (o.isBone && o.name === 'RightHand') kRightHand = o;
-        if (o.isBone && o.name === 'LeftHand') kLeftHand = o;
-        if (o.isMesh || o.isSkinnedMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          o.frustumCulled = false;
-          if (o.material) {
-            o.material.envMapIntensity = 1.25;
-            if (o.material.normalScale) o.material.normalScale.set(1.35, 1.35);
-            if (o.material.map) o.material.map.colorSpace = THREE.SRGBColorSpace;
-            o.material.needsUpdate = true;
-          }
-        }
-      });
-      const kWpnUrl = bldg.style === 'pagoda' || bldg.style === 'stave'
-        ? './assets/weapons/wpn_elven_longbow.glb'
-        : (bldg.style === 'pyramid' ? './assets/weapons/wpn_flanged_mace.glb' : './assets/weapons/wpn_steel_warhammer.glb');
-      const kHand = (bldg.style === 'pagoda' || bldg.style === 'stave') ? kLeftHand : kRightHand;
-      if (kHand) {
-        this._interiorLoader.load(kWpnUrl, (wg) => {
-          if (this.interiorGroup !== grp) return;
-          const wm = wg.scene.clone(true);
-          wm.traverse((m) => {
-            if (m.isMesh && m.material) {
-              m.material.envMapIntensity = 1.4;
-              if (m.material.map) m.material.map.colorSpace = THREE.SRGBColorSpace;
-            }
-          });
-          wm.position.set(0, -0.02, 0.06);
-          wm.rotation.set(bldg.style === 'pagoda' || bldg.style === 'stave' ? 0.08 : -0.22, 0, 0);
-          kHand.add(wm);
-        }, undefined, () => {});
-      }
-      keeperAnchor.add(npc);
-      const mixer = new THREE.AnimationMixer(npc);
-      const idleClip = (gltf.animations || []).find((c) => c.name === 'Idle') || (gltf.animations || [])[0];
-      if (idleClip) mixer.clipAction(idleClip).play();
-      this._interiorMixer = mixer;
-    }, undefined, () => {});
-
-    if (bldg.style === 'forge') {
-      // Blacksmith Anvil + Quench Barrel + Weapon Rack
-      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.85, 10), woodMat);
-      stump.position.set(0.4, 0.42, -1.2);
-      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 0.62), ironMat);
-      anvil.position.set(0.4, 1.08, -1.2);
-      grp.add(stump, anvil);
-    } else if (bldg.style === 'chapel' || bldg.style === 'pyramid') {
-      // Sanctuary Altar + Twin Golden Braziers
-      const altar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 1.4), stoneWallMat);
-      altar.position.set(0, 0.6, -2.6);
-      grp.add(altar);
-      for (const bx of [-3.2, 3.2]) {
-        const braz = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 1.35, 10), goldMat);
-        braz.position.set(bx, 0.68, -2.4);
-        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 6), new THREE.MeshBasicMaterial({ color: 0xffb830 }));
-        flame.position.set(bx, 1.62, -2.4);
-        grp.add(braz, flame);
-      }
-    } else {
-      // Tavern / Hall Long Oak Table + Benches + Ale Kegs
-      const table = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.18, 1.7), woodMat);
-      table.position.set(3.2, 1.0, -0.4);
-      grp.add(table);
-      for (const lx of [1.2, 5.2]) {
-        for (const lz of [-1.0, 0.2]) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 0.18), beamMat);
-          leg.position.set(lx, 0.5, lz);
-          grp.add(leg);
-        }
-      }
-      for (const bz of [-1.8, 1.0]) {
-        const bench = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.14, 0.52), woodMat);
-        bench.position.set(3.2, 0.52, bz);
-        grp.add(bench);
-      }
-    }
-
-    // Wooden Barrels & Supply Crates in corners
-    for (const [bx, bz] of [[5.8, -5.0], [6.4, -3.9], [-6.2, 3.6], [5.8, 4.2]]) {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.46, 1.28, 12), woodMat);
-      barrel.position.set(bx, 0.64, bz);
-      grp.add(barrel);
-    }
-
-    // Heavy Oak Exit Door on Front Wall (+Z) with glowing brass handle & lintel light
-    const exitFrame = new THREE.Mesh(new THREE.BoxGeometry(3.1, 4.1, 0.35), beamMat);
-    exitFrame.position.set(0, 2.05, D / 2 - 0.26);
-    const exitDoor = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 3.7), M.door);
-    exitDoor.position.set(0, 1.88, D / 2 - 0.46);
-    exitDoor.rotation.y = Math.PI;
-    const exitBeacon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffe082 })
-    );
-    exitBeacon.position.set(0, 4.25, D / 2 - 0.55);
-    grp.add(exitFrame, exitDoor, exitBeacon);
-
-    this.scene.add(grp);
-    this._interiorGroup = grp;
-    this._interiorAnim = { fireCore, hearthLight };
-    return {
-      spawnPos: new THREE.Vector3(0, 1200, 4.6),
-      supplyPos: new THREE.Vector3(-4.6, 1200, -3.4),
-      exitPos: new THREE.Vector3(0, 1200, 6.2),
-      bounds: { minX: -6.9, maxX: 6.9, minZ: -5.5, maxZ: 6.1, floorY: 1200 },
-    };
   }
 
   _makeInteriorTex(kind) {
@@ -2617,9 +2353,9 @@ export class OpenWorldBuilder {
         g.fillRect(x, y, 6 + (i % 8), 4 + (i % 6));
       }
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
+    const tex = new Moon.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = Moon.RepeatWrapping;
+    tex.colorSpace = Moon.SRGBColorSpace;
     tex.anisotropy = 8;
     if (kind === 'oak_floor') tex.repeat.set(4, 3.5);
     if (kind === 'stone_wall') tex.repeat.set(4, 1.2);
@@ -2631,24 +2367,24 @@ export class OpenWorldBuilder {
 
   // v20.1 Real multi-plane animated volumetric fire (replaces ALL flat yellow triangle/cone flames!)
   _createRealisticFlameCluster(w = 1.25, h = 1.65, registerWorldAnim = false) {
-    const grp = new THREE.Group();
-    const mat = new THREE.MeshBasicMaterial({
+    const grp = new Moon.Group();
+    const mat = new Moon.MeshBasicMaterial({
       map: this.realisticFlameTex,
       transparent: true,
       opacity: 0.96,
-      blending: THREE.AdditiveBlending,
+      blending: Moon.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
     });
-    const planeGeo = new THREE.PlaneGeometry(w, h);
+    const planeGeo = new Moon.PlaneGeometry(w, h);
     for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(planeGeo, mat);
+      const m = new Moon.Mesh(planeGeo, mat);
       m.position.y = h * 0.44;
       m.rotation.y = (i * Math.PI) / 3;
       grp.add(m);
     }
     // Inner bright core tongue slightly offset for organic thickness
-    const inner = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.65, h * 0.78), mat);
+    const inner = new Moon.Mesh(new Moon.PlaneGeometry(w * 0.65, h * 0.78), mat);
     inner.position.set(0, h * 0.34, 0);
     inner.rotation.y = Math.PI / 6;
     grp.add(inner);
@@ -2686,44 +2422,44 @@ export class OpenWorldBuilder {
     if (this.staticGroup) this.staticGroup.visible = false;
     if (this.realmGroup) this.realmGroup.visible = false;
     const M = this._getArchMaterials();
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
     grp.position.set(0, 0, 0);
 
     const W = 16.0, H = 5.8, D = 14.0;
-    const floorMat = new THREE.MeshStandardMaterial({
+    const floorMat = new Moon.MeshStandardMaterial({
       map: this._makeInteriorTex('oak_floor'),
       roughness: 0.68,
       metalness: 0.06,
     });
-    const stoneWallMat = new THREE.MeshStandardMaterial({
+    const stoneWallMat = new Moon.MeshStandardMaterial({
       map: this._makeInteriorTex('stone_wall'),
       roughness: 0.88,
       metalness: 0.04,
     });
     const wallMat = (bldg.style === 'pagoda')
-      ? new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), color: 0xb85244, roughness: 0.72, metalness: 0.06 })
+      ? new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), color: 0xb85244, roughness: 0.72, metalness: 0.06 })
       : (bldg.style === 'pyramid'
-        ? new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('stone_wall'), color: 0xc2ab82, roughness: 0.85, metalness: 0.04 })
-        : new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), roughness: 0.82, metalness: 0.04 }));
-    const beamMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.82, metalness: 0.05 });
+        ? new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('stone_wall'), color: 0xc2ab82, roughness: 0.85, metalness: 0.04 })
+        : new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), roughness: 0.82, metalness: 0.04 }));
+    const beamMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.82, metalness: 0.05 });
 
     // Hand-Hewn Oak Plank Floor & Timber Ceiling
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
+    const floor = new Moon.Mesh(new Moon.PlaneGeometry(W, D), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     grp.add(floor);
 
-    const rug = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.8, 4.8),
-      new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('rug'), roughness: 0.92, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1 })
+    const rug = new Moon.Mesh(
+      new Moon.PlaneGeometry(6.8, 4.8),
+      new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('rug'), roughness: 0.92, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1 })
     );
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(0.4, 0.02, -0.4);
     grp.add(rug);
 
-    const ceil = new THREE.Mesh(
-      new THREE.PlaneGeometry(W, D),
-      new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('oak_floor'), color: 0x5c4230, roughness: 0.90 })
+    const ceil = new Moon.Mesh(
+      new Moon.PlaneGeometry(W, D),
+      new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('oak_floor'), color: 0x5c4230, roughness: 0.90 })
     );
     ceil.rotation.x = Math.PI / 2;
     ceil.position.y = H;
@@ -2731,7 +2467,7 @@ export class OpenWorldBuilder {
 
     // 4 Solid Photorealistic Walls (fieldstone wainscot + timber-framed upper plaster)
     const addWall = (w, h, x, y, z, ry, mat) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.48), mat);
+      const m = new Moon.Mesh(new Moon.BoxGeometry(w, h, 0.48), mat);
       m.position.set(x, y, z);
       m.rotation.y = ry;
       m.receiveShadow = true;
@@ -2748,28 +2484,28 @@ export class OpenWorldBuilder {
 
     // Exposed Ceiling Timber Rafters & Corner Pillars
     for (let bz = -5.2; bz <= 5.2; bz += 2.6) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.40, 0.38), beamMat);
+      const beam = new Moon.Mesh(new Moon.BoxGeometry(W - 0.5, 0.40, 0.38), beamMat);
       beam.position.set(0, H - 0.22, bz);
       grp.add(beam);
     }
     for (const px of [-W / 2 + 0.42, W / 2 - 0.42]) {
       for (const pz of [-D / 2 + 0.42, 0, D / 2 - 0.42]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.52, H, 0.52), beamMat);
+        const col = new Moon.Mesh(new Moon.BoxGeometry(0.52, H, 0.52), beamMat);
         col.position.set(px, H / 2, pz);
         grp.add(col);
       }
     }
 
     // Glowing Sunlit Windows + Diagonal Volumetric Sunbeam Shafts
-    const beamLightMat = new THREE.MeshBasicMaterial({ color: 0xffe8b0, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide });
+    const beamLightMat = new Moon.MeshBasicMaterial({ color: 0xffe8b0, transparent: true, opacity: 0.11, depthWrite: false, side: Moon.DoubleSide });
     for (const side of [-1, 1]) {
       for (const wz of [-3.2, 2.4]) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.4), M.win);
+        const win = new Moon.Mesh(new Moon.PlaneGeometry(2.0, 2.4), M.win);
         win.position.set(side * (W / 2 - 0.28), 3.3, wz);
         win.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
         grp.add(win);
         if (side === 1) {
-          const shaft = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 6.2), beamLightMat);
+          const shaft = new Moon.Mesh(new Moon.PlaneGeometry(2.1, 6.2), beamLightMat);
           shaft.position.set(W / 2 - 2.3, 2.0, wz);
           shaft.rotation.set(0, -Math.PI / 2, 0.55);
           grp.add(shaft);
@@ -2778,15 +2514,15 @@ export class OpenWorldBuilder {
     }
 
     // Wrought-Iron Hanging Medieval Chandelier with 6 Glowing Candles
-    const ironMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('wrought_iron'), roughness: 0.42, metalness: 0.78 });
-    const goldMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.30, metalness: 0.84 });
-    const woodMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('carved_oak'), roughness: 0.68, metalness: 0.06 });
-    const waxMat = new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.62 });
+    const ironMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('wrought_iron'), roughness: 0.42, metalness: 0.78 });
+    const goldMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.30, metalness: 0.84 });
+    const woodMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('carved_oak'), roughness: 0.68, metalness: 0.06 });
+    const waxMat = new Moon.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.62 });
     const intFlames = [];
 
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), ironMat);
+    const chain = new Moon.Mesh(new Moon.CylinderGeometry(0.04, 0.04, 1.6, 6), ironMat);
     chain.position.set(0.2, H - 0.85, -0.4);
-    const hoop = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.07, 8, 24), ironMat);
+    const hoop = new Moon.Mesh(new Moon.TorusGeometry(1.35, 0.07, 8, 24), ironMat);
     hoop.rotation.x = Math.PI / 2;
     hoop.position.set(0.2, H - 1.65, -0.4);
     grp.add(chain, hoop);
@@ -2794,7 +2530,7 @@ export class OpenWorldBuilder {
       const ca = (ci / 6) * Math.PI * 2;
       const cx = 0.2 + Math.cos(ca) * 1.35;
       const cz = -0.4 + Math.sin(ca) * 1.35;
-      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 6), waxMat);
+      const candle = new Moon.Mesh(new Moon.CylinderGeometry(0.05, 0.055, 0.28, 6), waxMat);
       candle.position.set(cx, H - 1.48, cz);
       const fl = this._createRealisticFlameCluster(0.11, 0.20, false);
       fl.position.set(cx, H - 1.34, cz);
@@ -2802,23 +2538,36 @@ export class OpenWorldBuilder {
       grp.add(candle, fl);
     }
 
-    // Crackling Stone Fireplace / Forge Hearth on Back Wall with Logs & Embers
-    const hearth = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.8, 1.5), stoneWallMat);
-    hearth.position.set(0.4, 1.9, -D / 2 + 0.75);
-    const mantle = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.28, 1.75), beamMat);
-    mantle.position.set(0.4, 3.85, -D / 2 + 0.82);
-    grp.add(hearth, mantle);
-    const firebox = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.75, 0.85), new THREE.MeshBasicMaterial({ color: 0x160703 }));
-    firebox.position.set(0.4, 0.95, -D / 2 + 1.18);
-    grp.add(firebox);
-    const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.38, 12), beamMat);
+    // Recessed firebox with a real opening and staggered stone jambs.
+    const masonry=(w,h,d,x,y,z,material=stoneWallMat)=>{
+      const block=new Moon.Mesh(new Moon.BoxGeometry(w,h,d),material);
+      block.position.set(.4+x,y,-D/2+z);
+      grp.add(block);
+    };
+    masonry(4.4,1.93,1.5,0,2.835,.75);
+    masonry(4.8,.28,1.75,0,3.85,.875,beamMat);
+    masonry(3.15,.105,1.98,0,.0525,.99);
+    masonry(2.32,1.77,.24,0,.99,.14,new Moon.MeshStandardMaterial({map:stoneWallMat.map,color:0x291710,roughness:1}));
+    for(const side of [-1,1])for(let row=0;row<5;row++){
+      const depth=1.5+.04*Math.sin(row*4+side);
+      masonry(1.05,.366,depth,side*1.675,.187+row*.374,depth/2);
+    }
+    const log1 = new Moon.Mesh(new Moon.CylinderGeometry(0.13, 0.15, 1.38, 12), beamMat);
     log1.rotation.z = Math.PI / 2; log1.rotation.y = 0.18; log1.position.set(0.4, 0.22, -D / 2 + 1.48);
-    const log2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.24, 12), beamMat);
+    const log2 = new Moon.Mesh(new Moon.CylinderGeometry(0.12, 0.14, 1.24, 12), beamMat);
     log2.rotation.z = Math.PI / 2; log2.rotation.y = -0.32; log2.position.set(0.42, 0.34, -D / 2 + 1.42);
-    const emberMat = new THREE.MeshStandardMaterial({ color: 0x3a0c04, emissive: 0xff4a0a, emissiveIntensity: 2.2, roughness: 0.85 });
-    const embers = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.16, 0.68), emberMat);
-    embers.position.set(0.4, 0.10, -D / 2 + 1.48);
-    grp.add(log1, log2, embers);
+    const emberMat = new Moon.MeshStandardMaterial({ color: 0x3a0c04, emissive: 0xff4a0a, emissiveIntensity: 2.2, roughness: 0.85 });
+    const coalGeo=new Moon.IcosahedronGeometry(1,1);
+    const embers=new Moon.InstancedMesh(coalGeo,emberMat,36);
+    const coal=new Moon.Object3D();
+    for(let i=0;i<36;i++){
+      coal.position.set(-.38+(i%12)*.14,.158+.023*Math.cos(i*6.8),1.18+Math.floor(i/12)*.19+.035*Math.sin(i*7));
+      coal.rotation.set(i*.7,i*.8,i*.27);
+      coal.scale.set(.095,.055,.11);
+      coal.updateMatrix();
+      embers.setMatrixAt(i,coal.matrix);
+    }
+    grp.add(log1,log2,embers);
 
     // v20.1 REAL animated multi-plane volumetric fireplace fire (matching dragon fire, zero yellow triangle!)
     const fireCore = this._createRealisticFlameCluster(1.55, 1.68, false);
@@ -2832,49 +2581,49 @@ export class OpenWorldBuilder {
     intFlames.push({ group: fireSideR, phase: 3.7, speed: 5.9 });
     grp.add(fireCore, fireSideL, fireSideR);
 
-    const hearthLight = new THREE.PointLight(0xff9b3d, 6.8, 24, 1.35);
+    const hearthLight = new Moon.PointLight(0xff9b3d, 6.8, 24, 1.35);
     hearthLight.position.set(0.4, 2.2, -D / 2 + 2.4);
     grp.add(hearthLight);
 
-    const ambientFill = new THREE.PointLight(0xffe7c2, 3.8, 26, 1.15);
+    const ambientFill = new Moon.PointLight(0xffe7c2, 3.8, 26, 1.15);
     ambientFill.position.set(0.2, H - 1.4, -0.4);
     grp.add(ambientFill);
-    grp.add(new THREE.HemisphereLight(0xfff1dc, 0x3b281a, 0.85));
+    grp.add(new Moon.HemisphereLight(0xfff1dc, 0x3b281a, 0.85));
 
     // Carved Oak Supply Counter, Ale Barrels, Tankards & Brass-Bound Supply Chest
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.15, 1.3), woodMat);
+    const counter = new Moon.Mesh(new Moon.BoxGeometry(5.2, 1.15, 1.3), woodMat);
     counter.position.set(-4.6, 0.58, -3.4);
-    const counterTop = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.12, 1.48), beamMat);
+    const counterTop = new Moon.Mesh(new Moon.BoxGeometry(5.4, 0.12, 1.48), beamMat);
     counterTop.position.set(-4.6, 1.20, -3.4);
     grp.add(counter, counterTop);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.82, 0.9), woodMat);
+    const chest = new Moon.Mesh(new Moon.BoxGeometry(1.4, 0.82, 0.9), woodMat);
     chest.position.set(-4.6, 1.66, -3.4);
-    const chestTrim = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.14, 0.96), goldMat);
+    const chestTrim = new Moon.Mesh(new Moon.BoxGeometry(1.46, 0.14, 0.96), goldMat);
     chestTrim.position.set(-4.6, 1.72, -3.4);
     grp.add(chest, chestTrim);
 
     // Ale Barrels & Pewter Tankards
     for (const [bx, bz] of [[-6.8, -5.6], [-6.8, -4.4], [6.6, -5.4]]) {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.15, 12), woodMat);
+      const barrel = new Moon.Mesh(new Moon.CylinderGeometry(0.46, 0.46, 1.15, 12), woodMat);
       barrel.position.set(bx, 0.58, bz);
-      const band1 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.08, 12), ironMat);
+      const band1 = new Moon.Mesh(new Moon.CylinderGeometry(0.48, 0.48, 0.08, 12), ironMat);
       band1.position.set(bx, 0.85, bz);
-      const band2 = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.08, 12), ironMat);
+      const band2 = new Moon.Mesh(new Moon.CylinderGeometry(0.48, 0.48, 0.08, 12), ironMat);
       band2.position.set(bx, 0.30, bz);
       grp.add(barrel, band1, band2);
     }
 
     // Wall-Mounted Crossed Steel Swords & Heraldic Shield above Fireplace
-    const shieldWall = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.42, 0.12, 16), new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('banner_damask'), roughness: 0.45, metalness: 0.35 }));
+    const shieldWall = new Moon.Mesh(new Moon.CylinderGeometry(0.58, 0.42, 0.12, 16), new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('banner_damask'), roughness: 0.45, metalness: 0.35 }));
     shieldWall.rotation.x = Math.PI / 2;
     shieldWall.position.set(0.4, 4.75, -D / 2 + 0.32);
-    const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.65, 0.04), new THREE.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.88 }));
+    const sw1 = new Moon.Mesh(new Moon.BoxGeometry(0.08, 1.65, 0.04), new Moon.MeshStandardMaterial({ color: 0xcfd6de, roughness: 0.22, metalness: 0.88 }));
     sw1.position.set(0.4, 4.75, -D / 2 + 0.26); sw1.rotation.z = 0.65;
     const sw2 = sw1.clone(); sw2.rotation.z = -0.65;
     grp.add(shieldWall, sw1, sw2);
 
     // v15.0: R09-Organic Real 3D Rigged Village Blacksmith / Shopkeeper standing behind Supply Counter!
-    const keeperAnchor = new THREE.Group();
+    const keeperAnchor = new Moon.Group();
     keeperAnchor.position.set(-4.6, 0.0, -4.75);
     keeperAnchor.rotation.y = 0.22;
     grp.add(keeperAnchor);
@@ -2896,13 +2645,13 @@ export class OpenWorldBuilder {
           o.receiveShadow = true;
           o.frustumCulled = false;
           if (o.material && o.material.map) {
-            o.material.map.colorSpace = THREE.SRGBColorSpace;
+            o.material.map.colorSpace = Moon.SRGBColorSpace;
             o.material.needsUpdate = true;
           }
         }
       });
       keeperAnchor.add(npc);
-      const mixer = new THREE.AnimationMixer(npc);
+      const mixer = new AnimationMixer(npc);
       const idleClip = (gltf.animations || []).find((c) => c.name === 'Idle') || (gltf.animations || [])[0];
       if (idleClip) mixer.clipAction(idleClip).play();
       this._interiorMixer = mixer;
@@ -2910,17 +2659,17 @@ export class OpenWorldBuilder {
 
     // Furnishings by Building Style
     if (bldg.style === 'forge') {
-      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.85, 10), woodMat);
+      const stump = new Moon.Mesh(new Moon.CylinderGeometry(0.55, 0.65, 0.85, 10), woodMat);
       stump.position.set(1.2, 0.42, -1.0);
-      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.52, 0.62), ironMat);
+      const anvil = new Moon.Mesh(new Moon.BoxGeometry(1.4, 0.52, 0.62), ironMat);
       anvil.position.set(1.2, 1.08, -1.0);
       grp.add(stump, anvil);
     } else if (bldg.style === 'chapel' || bldg.style === 'pyramid') {
-      const altar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 1.4), stoneWallMat);
+      const altar = new Moon.Mesh(new Moon.BoxGeometry(3.4, 1.2, 1.4), stoneWallMat);
       altar.position.set(0.4, 0.6, -2.6);
       grp.add(altar);
       for (const bx of [-2.8, 3.6]) {
-        const braz = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 1.35, 10), goldMat);
+        const braz = new Moon.Mesh(new Moon.CylinderGeometry(0.48, 0.34, 1.35, 10), goldMat);
         braz.position.set(bx, 0.68, -2.4);
         const fl = this._createRealisticFlameCluster(0.75, 0.98, false);
         fl.position.set(bx, 1.32, -2.4);
@@ -2929,38 +2678,47 @@ export class OpenWorldBuilder {
       }
     } else {
       // v16.0: Crafted Oak Banquet Table with Stretcher Beams, High-Backed Chairs, Pewter Tankards & Carved Bench!
-      const tblTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.85), woodMat);
-      tblTop.position.set(3.8, 0.94, -0.6); tblTop.castShadow = true; tblTop.receiveShadow = true;
-      const tblApron = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.16, 1.48), beamMat);
+      for(let board=0;board<5;board++){
+        const plank=new Moon.Mesh(new Moon.BoxGeometry(4.4,.16,.364),woodMat);
+        plank.position.set(3.8,.94,-.6+(board-2)*.37);
+        plank.rotation.y=board%2*Math.PI;
+        grp.add(plank);
+        for(const x of [1.95,5.65]){
+          const pin=new Moon.Mesh(new Moon.CylinderGeometry(.019,.019,.009,8),ironMat);
+          pin.position.set(x,1.02,plank.position.z);
+          grp.add(pin);
+        }
+      }
+      const tblApron = new Moon.Mesh(new Moon.BoxGeometry(4.0, 0.16, 1.48), beamMat);
       tblApron.position.set(3.8, 0.80, -0.6);
-      const stretcher = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.14), beamMat);
+      const stretcher = new Moon.Mesh(new Moon.BoxGeometry(3.8, 0.12, 0.14), beamMat);
       stretcher.position.set(3.8, 0.26, -0.6);
-      grp.add(tblTop, tblApron, stretcher);
+      grp.add(tblApron, stretcher);
       for (const lx of [1.95, 5.65]) {
-        const tFoot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 1.60), beamMat);
+        const tFoot = new Moon.Mesh(new Moon.BoxGeometry(0.24, 0.12, 1.60), beamMat);
         tFoot.position.set(lx, 0.06, -0.6);
         grp.add(tFoot);
         for (const lz of [-1.22, 0.02]) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.88, 0.18), beamMat);
+          const leg = new Moon.Mesh(new Moon.BoxGeometry(0.18, 0.88, 0.18), beamMat);
           leg.position.set(lx, 0.46, lz);
-          const brk = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.10, 0.21), ironMat);
+          const brk = new Moon.Mesh(new Moon.BoxGeometry(0.21, 0.10, 0.21), ironMat);
           brk.position.set(lx, 0.82, lz);
           grp.add(leg, brk);
         }
       }
       // 4 High-Backed Medieval Oak Chairs around the Banquet Table
       for (const [cx, cz, ry] of [[2.6, -1.95, 0], [4.8, -1.95, 0], [2.6, 0.78, Math.PI], [4.8, 0.78, Math.PI]]) {
-        const ch = new THREE.Group();
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.09, 0.64), woodMat);
+        const ch = new Moon.Group();
+        const seat = new Moon.Mesh(new Moon.BoxGeometry(0.68, 0.09, 0.64), woodMat);
         seat.position.y = 0.50;
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.72, 0.09), beamMat);
+        const back = new Moon.Mesh(new Moon.BoxGeometry(0.66, 0.72, 0.09), beamMat);
         back.position.set(0, 0.90, -0.28);
-        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.10, 0.11), ironMat);
+        const crest = new Moon.Mesh(new Moon.BoxGeometry(0.70, 0.10, 0.11), ironMat);
         crest.position.set(0, 1.26, -0.28);
         ch.add(seat, back, crest);
         for (const slx of [-0.28, 0.28]) {
           for (const slz of [-0.26, 0.26]) {
-            const cl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.50, 0.08), beamMat);
+            const cl = new Moon.Mesh(new Moon.BoxGeometry(0.08, 0.50, 0.08), beamMat);
             cl.position.set(slx, 0.25, slz);
             ch.add(cl);
           }
@@ -2971,21 +2729,26 @@ export class OpenWorldBuilder {
       }
       // Pewter Ale Tankards & Bread Trenchers on the Table
       for (const [mx, mz] of [[2.8, -0.8], [4.5, -0.35], [3.6, -0.9]]) {
-        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.22, 10), ironMat);
+        const mug = new Moon.Mesh(new Moon.CylinderGeometry(0.08, 0.10, 0.22, 10), ironMat);
         mug.position.set(mx, 1.13, mz);
-        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.03, 12), woodMat);
+        const plate = new Moon.Mesh(new Moon.CylinderGeometry(0.22, 0.18, 0.03, 12), woodMat);
         plate.position.set(mx + 0.28, 1.04, mz);
-        grp.add(mug, plate);
+        const handle=new Moon.Mesh(new Moon.TorusGeometry(.059,.012,8,20),ironMat);
+        handle.position.set(mx-.112,1.14,mz);
+        const rim=new Moon.Mesh(new Moon.TorusGeometry(.08,.006,8,24),ironMat);
+        rim.rotation.x=Math.PI/2;
+        rim.position.set(mx,1.24,mz);
+        grp.add(mug,plate,handle,rim);
       }
     }
 
     // v16.0: Mount Real Photorealistic Studio Fantasy Prop Assets (Weapon Rack, Potion Shelf, Candelabra, Treasure Chest, Spellbook)
     const addStudioProp = (path, x, y, z, w, h, ry = 0) => {
       const tex = this._loadTex(path, 1, 1, true);
-      const pm = new THREE.MeshStandardMaterial({
-        map: tex, transparent: true, alphaTest: 0.35, roughness: 0.72, metalness: 0.12, side: THREE.DoubleSide,
+      const pm = new Moon.MeshStandardMaterial({
+        map: tex, transparent: true, alphaTest: 0.35, roughness: 0.72, metalness: 0.12, side: Moon.DoubleSide,
       });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pm);
+      const mesh = new Moon.Mesh(new Moon.PlaneGeometry(w, h), pm);
       mesh.position.set(x, y, z);
       mesh.rotation.y = ry;
       grp.add(mesh);
@@ -2998,13 +2761,13 @@ export class OpenWorldBuilder {
     addStudioProp('./assets/fantasy/prop_spellbook.png', -3.0, 1.55, -3.3, 0.75, 0.65, 0.25);
 
     // Heavy Timber Exit Door on South Wall (+Z)
-    const exitFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.35), beamMat);
+    const exitFrame = new Moon.Mesh(new Moon.BoxGeometry(2.6, 3.6, 0.35), beamMat);
     exitFrame.position.set(0, 1.8, D / 2 - 0.26);
-    const exitDoor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.25, 0.42), woodMat);
+    const exitDoor = new Moon.Mesh(new Moon.BoxGeometry(2.1, 3.25, 0.42), woodMat);
     exitDoor.position.set(0, 1.62, D / 2 - 0.24);
-    const exitGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, 0.36),
-      new THREE.MeshBasicMaterial({ color: 0xffd27d, side: THREE.DoubleSide })
+    const exitGlow = new Moon.Mesh(
+      new Moon.PlaneGeometry(2.2, 0.36),
+      new Moon.MeshBasicMaterial({ color: 0xffd27d, side: Moon.DoubleSide })
     );
     exitGlow.position.set(0, 3.55, D / 2 - 0.48);
     grp.add(exitFrame, exitDoor, exitGlow);
@@ -3015,9 +2778,9 @@ export class OpenWorldBuilder {
       bldg,
       originY: 0,
       bounds: { minX: -W / 2 + 1.1, maxX: W / 2 - 1.1, minZ: -D / 2 + 1.2, maxZ: D / 2 - 1.2, floorY: 0.0 },
-      spawnPos: new THREE.Vector3(0, 0.0, D / 2 - 2.3),
-      exitPos: new THREE.Vector3(0, 0.0, D / 2 - 1.1),
-      supplyPos: new THREE.Vector3(-4.6, 0.0, -2.0),
+      spawnPos: new Moon.Vector3(0, 0.0, D / 2 - 2.3),
+      exitPos: new Moon.Vector3(0, 0.0, D / 2 - 1.1),
+      supplyPos: new Moon.Vector3(-4.6, 0.0, -2.0),
       fireCore,
       hearthLight,
     };
@@ -3044,11 +2807,11 @@ export class OpenWorldBuilder {
     const vx = 185, vz = 195, vy = getTerrainHeight(vx, vz);
     const cx = 0, cz = -310, cy = getTerrainHeight(cx, cz);
 
-    const vPlaza = new THREE.Mesh(new THREE.CylinderGeometry(42, 46, 0.5, 36), this.matCobble);
+    const vPlaza = new Moon.Mesh(new Moon.CylinderGeometry(42, 46, 0.5, 36), this.matCobble);
     vPlaza.position.set(vx, vy + 0.06, vz); vPlaza.receiveShadow = true;
     this.realmGroup.add(vPlaza);
 
-    const cPlaza = new THREE.Mesh(new THREE.CylinderGeometry(64, 68, 0.6, 36), this.matCobble);
+    const cPlaza = new Moon.Mesh(new Moon.CylinderGeometry(64, 68, 0.6, 36), this.matCobble);
     cPlaza.position.set(cx, cy + 0.08, cz); cPlaza.receiveShadow = true;
     this.realmGroup.add(cPlaza);
 
@@ -3112,27 +2875,27 @@ export class OpenWorldBuilder {
   // v17.0 Monumental Stone Dragon Colosseum with Arched Tiers, Banners & Glowing Molten Impact Ring
   _buildGrandColosseum(cx, cz, realmId = 'european') {
     const cy = Math.max(WATER_LEVEL + 3.0, getTerrainHeight(cx, cz));
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
     grp.position.set(cx, cy, cz);
 
     const R = 44;
     const stoneWallMat = this.matStone;
-    const sandMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('arena_sand'), roughness: 0.90, metalness: 0.02 });
+    const sandMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('arena_sand'), roughness: 0.90, metalness: 0.02 });
     const tierMat = this.matStone;
 
     // Solid circular stone plinth & sandy combat floor
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(R + 4, R + 8, 8.0, 36), stoneWallMat);
+    const plinth = new Moon.Mesh(new Moon.CylinderGeometry(R + 4, R + 8, 8.0, 36), stoneWallMat);
     plinth.position.y = -3.8;
     plinth.receiveShadow = true;
     grp.add(plinth);
 
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(R - 4.5, R - 4.5, 0.5, 36), sandMat);
+    const floor = new Moon.Mesh(new Moon.CylinderGeometry(R - 4.5, R - 4.5, 0.5, 36), sandMat);
     floor.position.y = 0.25;
     floor.receiveShadow = true;
     grp.add(floor);
 
     // Glowing procedural molten magma fissure ring in center of arena
-    const magmaMat = new THREE.ShaderMaterial({
+    const magmaMat = new Moon.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: { uTime: { value: 0 } },
@@ -3154,7 +2917,7 @@ export class OpenWorldBuilder {
         }
       `,
     });
-    const magmaDisc = new THREE.Mesh(new THREE.CircleGeometry(15.5, 36), magmaMat);
+    const magmaDisc = new Moon.Mesh(new Moon.CircleGeometry(15.5, 36), magmaMat);
     magmaDisc.rotation.x = -Math.PI / 2;
     magmaDisc.position.y = 0.56;
     grp.add(magmaDisc);
@@ -3162,7 +2925,7 @@ export class OpenWorldBuilder {
 
     // Stepped amphitheater seating rings
     for (let t = 0; t < 4; t++) {
-      const seatRing = new THREE.Mesh(new THREE.TorusGeometry(R - 8.2 + t * 1.55, 0.95, 6, 36), tierMat);
+      const seatRing = new Moon.Mesh(new Moon.TorusGeometry(R - 8.2 + t * 1.55, 0.95, 6, 36), tierMat);
       seatRing.rotation.x = Math.PI / 2;
       seatRing.position.y = 1.6 + t * 2.1;
       grp.add(seatRing);
@@ -3170,14 +2933,14 @@ export class OpenWorldBuilder {
 
     // 24 Monumental Stone Bays, Upper Arched Ring & Colorful Tournament Banners
     const bannerCols = [0xc82428, 0x1d4ea8, 0xd89e22, 0x247a44];
-    const pillarGeo = new THREE.BoxGeometry(2.6, 15.5, 3.8);
-    const bannerGeo = new THREE.PlaneGeometry(2.4, 5.8);
+    const pillarGeo = new Moon.BoxGeometry(2.6, 15.5, 3.8);
+    const bannerGeo = new Moon.PlaneGeometry(2.4, 5.8);
     for (let i = 0; i < 24; i++) {
       const ang = (i / 24) * Math.PI * 2;
       const isGate = (i === 0 || i === 12);
       const px = Math.cos(ang) * R;
       const pz = Math.sin(ang) * R;
-      const pillar = new THREE.Mesh(pillarGeo, stoneWallMat);
+      const pillar = new Moon.Mesh(pillarGeo, stoneWallMat);
       pillar.position.set(px, 7.6, pz);
       pillar.rotation.y = -ang;
       pillar.castShadow = true;
@@ -3189,22 +2952,22 @@ export class OpenWorldBuilder {
         const wx = Math.cos(midAng) * R;
         const wz = Math.sin(midAng) * R;
         // Lower & upper spandrel wall segments leaving arched openings
-        const wallBot = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.2, 2.4), stoneWallMat);
+        const wallBot = new Moon.Mesh(new Moon.BoxGeometry(9.6, 4.2, 2.4), stoneWallMat);
         wallBot.position.set(wx, 2.1, wz);
         wallBot.rotation.y = -midAng + Math.PI / 2;
-        const wallTop = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.6, 2.4), stoneWallMat);
+        const wallTop = new Moon.Mesh(new Moon.BoxGeometry(9.6, 3.6, 2.4), stoneWallMat);
         wallTop.position.set(wx, 13.4, wz);
         wallTop.rotation.y = -midAng + Math.PI / 2;
         grp.add(wallBot, wallTop);
 
         // Tournament banner hanging from outer cornice
-        const bMat = new THREE.MeshStandardMaterial({
+        const bMat = new Moon.MeshStandardMaterial({
           map: this._makeInteriorTex('banner_damask'),
           color: bannerCols[i % bannerCols.length],
           roughness: 0.72,
-          side: THREE.DoubleSide,
+          side: Moon.DoubleSide,
         });
-        const bMesh = new THREE.Mesh(bannerGeo, bMat);
+        const bMesh = new Moon.Mesh(bannerGeo, bMat);
         bMesh.position.set(Math.cos(midAng) * (R + 1.45), 9.6, Math.sin(midAng) * (R + 1.45));
         bMesh.rotation.y = -midAng + Math.PI / 2;
         grp.add(bMesh);
@@ -3212,7 +2975,7 @@ export class OpenWorldBuilder {
     }
 
     // Top cornice parapet ring + 8 flaming arena braziers
-    const cornice = new THREE.Mesh(new THREE.TorusGeometry(R, 1.5, 8, 48), stoneWallMat);
+    const cornice = new Moon.Mesh(new Moon.TorusGeometry(R, 1.5, 8, 48), stoneWallMat);
     cornice.rotation.x = Math.PI / 2;
     cornice.position.y = 15.6;
     grp.add(cornice);
@@ -3220,7 +2983,7 @@ export class OpenWorldBuilder {
     for (let b = 0; b < 8; b++) {
       const ang = (b / 8) * Math.PI * 2;
       const bx = Math.cos(ang) * (R - 2.2), bz = Math.sin(ang) * (R - 2.2);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.65, 1.2, 12), this.matGold);
+      const bowl = new Moon.Mesh(new Moon.CylinderGeometry(1.1, 0.65, 1.2, 12), this.matGold);
       bowl.position.set(bx, 16.4, bz);
       const fl = this._createRealisticFlameCluster(2.2, 3.2, true);
       fl.position.set(bx, 16.9, bz);
@@ -3249,22 +3012,22 @@ export class OpenWorldBuilder {
         ctx.fillStyle = i % 2 === 0 ? st.c1 : st.c2;
         ctx.fillRect(i * 16, 0, 16, 128);
       }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const canopyMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, side: THREE.DoubleSide });
+      const tex = new Moon.CanvasTexture(c);
+      tex.colorSpace = Moon.SRGBColorSpace;
+      const canopyMat = new Moon.MeshStandardMaterial({ map: tex, roughness: 0.78, side: Moon.DoubleSide });
 
-      const g = new THREE.Group();
-      const counter = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.35, 2.2), this.matTimber);
+      const g = new Moon.Group();
+      const counter = new Moon.Mesh(new Moon.BoxGeometry(5.4, 1.35, 2.2), this.matTimber);
       counter.position.y = 0.68;
       g.add(counter);
       for (const px of [-2.4, 2.4]) {
         for (const pz of [-0.95, 0.95]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 0.18), this.matTimber);
+          const post = new Moon.Mesh(new Moon.BoxGeometry(0.18, 3.2, 0.18), this.matTimber);
           post.position.set(px, 1.6, pz);
           g.add(post);
         }
       }
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, 3.0), canopyMat);
+      const awning = new Moon.Mesh(new Moon.BoxGeometry(5.8, 0.14, 3.0), canopyMat);
       awning.position.set(0, 3.25, 0.15);
       awning.rotation.x = 0.22;
       g.add(awning);
@@ -3272,7 +3035,7 @@ export class OpenWorldBuilder {
       // Colorful fruit/spice crates on counter
       const goodsCols = [0xd63628, 0xe8a824, 0x3a8c3a, 0x8e38a8];
       for (let k = 0; k < 4; k++) {
-        const crate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.85), new THREE.MeshStandardMaterial({ color: goodsCols[k], roughness: 0.7 }));
+        const crate = new Moon.Mesh(new Moon.BoxGeometry(0.95, 0.42, 0.85), new Moon.MeshStandardMaterial({ color: goodsCols[k], roughness: 0.7 }));
         crate.position.set(-1.6 + k * 1.08, 1.56, 0);
         g.add(crate);
       }
@@ -3283,15 +3046,15 @@ export class OpenWorldBuilder {
     }
 
     // Golden Winged Dragon Statue crowning Emberhearth's central fountain
-    const statG = new THREE.Group();
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 2.2, 12), this.matGold);
+    const statG = new Moon.Group();
+    const ped = new Moon.Mesh(new Moon.CylinderGeometry(1.1, 1.4, 2.2, 12), this.matGold);
     ped.position.y = 3.2;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.65, 1.6, 6, 10), this.matGold);
+    const torso = new Moon.Mesh(new Moon.CapsuleGeometry(0.65, 1.6, 6, 10), this.matGold);
     torso.position.set(0, 4.9, 0);
     torso.rotation.x = -0.35;
-    const wingGeo = new THREE.BoxGeometry(3.2, 0.12, 1.35);
-    const wL = new THREE.Mesh(wingGeo, this.matGold); wL.position.set(-1.45, 5.4, -0.2); wL.rotation.set(0.25, 0.2, 0.48);
-    const wR = new THREE.Mesh(wingGeo, this.matGold); wR.position.set(1.45, 5.4, -0.2); wR.rotation.set(0.25, -0.2, -0.48);
+    const wingGeo = new Moon.BoxGeometry(3.2, 0.12, 1.35);
+    const wL = new Moon.Mesh(wingGeo, this.matGold); wL.position.set(-1.45, 5.4, -0.2); wL.rotation.set(0.25, 0.2, 0.48);
+    const wR = new Moon.Mesh(wingGeo, this.matGold); wR.position.set(1.45, 5.4, -0.2); wR.rotation.set(0.25, -0.2, -0.48);
     statG.add(ped, torso, wL, wR);
     statG.position.set(vx, vy, vz);
     this.realmGroup.add(statG);
@@ -3301,18 +3064,18 @@ export class OpenWorldBuilder {
   _buildRealmBorderPortals(portalDefs) {
     for (const p of portalDefs) {
       const y = Math.max(WATER_LEVEL + 1.0, getTerrainHeight(p.x, p.z));
-      const grp = new THREE.Group();
+      const grp = new Moon.Group();
 
-      const outerRing = new THREE.Mesh(
-        new THREE.TorusGeometry(14.5, 0.9, 14, 42),
-        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 1.4, roughness: 0.25, metalness: 0.6 })
+      const outerRing = new Moon.Mesh(
+        new Moon.TorusGeometry(14.5, 0.9, 14, 42),
+        new Moon.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 1.4, roughness: 0.25, metalness: 0.6 })
       );
       outerRing.position.y = 15.5;
       grp.add(outerRing);
 
-      const vortex = new THREE.Mesh(
-        new THREE.CircleGeometry(13.6, 32),
-        new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+      const vortex = new Moon.Mesh(
+        new Moon.CircleGeometry(13.6, 32),
+        new Moon.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.24, side: Moon.DoubleSide, depthWrite: false })
       );
       vortex.position.y = 15.5;
       grp.add(vortex);
@@ -3323,7 +3086,7 @@ export class OpenWorldBuilder {
 
       this.portals.push({
         ...p,
-        pos: new THREE.Vector3(p.x, y + 14, p.z),
+        pos: new Moon.Vector3(p.x, y + 14, p.z),
         outerRing,
         vortex,
       });
@@ -3331,8 +3094,8 @@ export class OpenWorldBuilder {
   }
 
   _buildForestsAndBoulders(treeTexPath, landmarks, realmId = 'european') {
-    const planeGeo = new THREE.PlaneGeometry(1, 1);
-    const shadowGeo = new THREE.PlaneGeometry(1, 1);
+    const planeGeo = new Moon.PlaneGeometry(1, 1);
+    const shadowGeo = new Moon.PlaneGeometry(1, 1);
     shadowGeo.rotateX(-Math.PI / 2);
     const primaryTreeMat = this._makeFoliageMat(treeTexPath);
     const realSnowSpruceMat = this._makeFoliageMat('./assets/fantasy/tree_real_snow_spruce.png');
@@ -3353,24 +3116,18 @@ export class OpenWorldBuilder {
       return (seed - 1) / 2147483646;
     };
 
-    const addCrossTree = (x, y, z, w, h, mat, ySink = 1.75, withUnderstory = false, snowyUnderstory = false) => {
-      // v19.5: 4-card crossed star canopy (45 deg) + subtle organic trunk lean + photographic forest floor understory!
+    const makeCrown=canopyFactory(Moon);
+    const addPhotoTree = (x, y, z, w, h, mat, ySink = 1.75, withUnderstory = false, snowyUnderstory = false) => {
       const rFoot = Math.min(2.8, w * 0.22);
       const minY = Math.min(
         y,
         getTerrainHeight(x + rFoot, z), getTerrainHeight(x - rFoot, z),
         getTerrainHeight(x, z + rFoot), getTerrainHeight(x, z - rFoot)
       );
-      const grp = new THREE.Group();
-      for (let k = 0; k < 4; k++) {
-        const m = new THREE.Mesh(planeGeo, mat);
-        m.scale.set(w, h, 1);
-        m.rotation.y = (k * Math.PI) / 4;
-        m.position.y = h * 0.46;
-        grp.add(m);
-      }
+      const grp = new Moon.Group();
+      grp.add(makeCrown(mat,w,h));
       // Deeper shaded woodland canopy footprint shadow
-      const sh = new THREE.Mesh(shadowGeo, this.matTreeShadow);
+      const sh = new Moon.Mesh(shadowGeo, this.matTreeShadow);
       sh.scale.set(w * 0.96, 1, w * 0.96);
       sh.position.y = ySink + 0.08;
       grp.add(sh);
@@ -3384,7 +3141,7 @@ export class OpenWorldBuilder {
           const uw = 3.2 + rand() * 2.8;
           const uh = 2.1 + rand() * 1.9;
           for (let p = 0; p < 2; p++) {
-            const um = new THREE.Mesh(planeGeo, uMat);
+            const um = new Moon.Mesh(planeGeo, uMat);
             um.scale.set(uw, uh, 1);
             um.rotation.y = uAng + p * (Math.PI * 0.5);
             um.position.set(Math.cos(uAng) * uRad, ySink + uh * 0.34, Math.sin(uAng) * uRad);
@@ -3495,7 +3252,7 @@ export class OpenWorldBuilder {
         const { mat, aspect, h, isSnow } = pickTreeStyle(ty, rand());
         const edgeScale = 0.80 + 0.36 * (1.0 - rad / groveRadius);
         const fh = h * edgeScale;
-        addCrossTree(tx, ty, tz, fh * aspect, fh, mat, 1.75, t % 2 === 0, isSnow);
+        addPhotoTree(tx, ty, tz, fh * aspect, fh, mat, 1.75, t % 2 === 0, isSnow);
         placed++;
       }
     }
@@ -3507,41 +3264,41 @@ export class OpenWorldBuilder {
       const y = isValidTreeSpot(x, z);
       if (y === null) continue;
       const { mat, aspect, h, isSnow } = pickTreeStyle(y, rand());
-      addCrossTree(x, y, z, h * aspect, h, mat, 1.75, rand() < 0.48, isSnow);
+      addPhotoTree(x, y, z, h * aspect, h, mat, 1.75, rand() < 0.48, isSnow);
       placed++;
     }
 
     // 1C. v20.1 Discoverable Forest Treasures, Woodland Shrines & Ranger Campfires tucked inside the thick groves!
-    const chestWoodMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('carved_oak'), roughness: 0.72, metalness: 0.06 });
-    const chestGoldMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.30, metalness: 0.84 });
+    const chestWoodMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('carved_oak'), roughness: 0.72, metalness: 0.06 });
+    const chestGoldMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.30, metalness: 0.84 });
     const campStoneMat = this.matStone;
-    const campLogMat = new THREE.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.86, metalness: 0.04 });
+    const campLogMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.86, metalness: 0.04 });
     const cacheCount = Math.min(12, this.forestGroves.length);
     for (let ci = 0; ci < cacheCount; ci++) {
       const gr = this.forestGroves[ci * Math.max(1, Math.floor(this.forestGroves.length / cacheCount))] || this.forestGroves[ci];
       if (!gr) continue;
       const cx = gr.x, cz = gr.z;
       const cy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(cx, cz));
-      const cacheGrp = new THREE.Group();
+      const cacheGrp = new Moon.Group();
       cacheGrp.position.set(cx, cy, cz);
 
       // Mossy stone shrine plinth + carved gold-bound treasure chest
-      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.2, 0.55, 12), campStoneMat);
+      const plinth = new Moon.Mesh(new Moon.CylinderGeometry(1.85, 2.2, 0.55, 12), campStoneMat);
       plinth.position.y = 0.25; plinth.receiveShadow = true; plinth.castShadow = true;
-      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.85, 0.95), chestWoodMat);
+      const chest = new Moon.Mesh(new Moon.BoxGeometry(1.45, 0.85, 0.95), chestWoodMat);
       chest.position.set(0, 0.94, 0); chest.castShadow = true;
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 1.02), chestGoldMat);
+      const trim = new Moon.Mesh(new Moon.BoxGeometry(1.52, 0.16, 1.02), chestGoldMat);
       trim.position.set(0, 1.02, 0);
       cacheGrp.add(plinth, chest, trim);
 
       // Warm woodland ranger campfire beside the treasure cache (real volumetric fire!)
       if (ci % 2 === 0) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.18, 8, 14), campStoneMat);
+        const ring = new Moon.Mesh(new Moon.TorusGeometry(0.82, 0.18, 8, 14), campStoneMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.set(2.6, 0.14, 1.4);
-        const logA = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 1.15, 8), campLogMat);
+        const logA = new Moon.Mesh(new Moon.CylinderGeometry(0.10, 0.12, 1.15, 8), campLogMat);
         logA.rotation.z = Math.PI / 2; logA.rotation.y = 0.5; logA.position.set(2.6, 0.18, 1.4);
-        const logB = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 1.15, 8), campLogMat);
+        const logB = new Moon.Mesh(new Moon.CylinderGeometry(0.10, 0.12, 1.15, 8), campLogMat);
         logB.rotation.z = Math.PI / 2; logB.rotation.y = -0.6; logB.position.set(2.6, 0.24, 1.4);
         const campFlame = this._createRealisticFlameCluster(1.15, 1.42, true);
         campFlame.position.set(2.6, 0.14, 1.4);
@@ -3550,7 +3307,7 @@ export class OpenWorldBuilder {
       this.realmGroup.add(cacheGrp);
 
       // Register collectible glowing Woodland Relic above the chest (+85 Gold!)
-      const relicMesh = new THREE.Sprite(new THREE.SpriteMaterial({
+      const relicMesh = new Moon.Sprite(new Moon.SpriteMaterial({
         map: this.relicTextures[ci % this.relicTextures.length],
         transparent: true,
         depthWrite: false,
@@ -3573,7 +3330,7 @@ export class OpenWorldBuilder {
     let shoreWillows = 0;
     let shoreReeds = 0;
     let shoreRocks = 0;
-    const shoreRockGeo = new THREE.DodecahedronGeometry(1, 1);
+    const shoreRockGeo = new Moon.DodecahedronGeometry(1, 1);
     for (let tries = 0; tries < 2400 && (shoreWillows < 55 || shoreReeds < 130 || shoreRocks < 85); tries++) {
       const x = (rand() - 0.5) * 1100;
       const z = (rand() - 0.5) * 1100;
@@ -3581,14 +3338,14 @@ export class OpenWorldBuilder {
       // Right on the shore bank (WATER_LEVEL - 0.25 to WATER_LEVEL + 3.8)
       if (y >= WATER_LEVEL + 1.0 && y <= WATER_LEVEL + 4.2 && shoreWillows < 55) {
         const h = 11 + rand() * 8;
-        addCrossTree(x, y, z, h * 1.04, h, willowMat, 0.9);
+        addPhotoTree(x, y, z, h * 1.04, h, willowMat, 0.9);
         shoreWillows++;
       } else if (y >= WATER_LEVEL - 0.35 && y <= WATER_LEVEL + 1.45 && shoreReeds < 130) {
         const h = 2.6 + rand() * 2.2;
         const w = h * 0.95;
-        const rGrp = new THREE.Group();
+        const rGrp = new Moon.Group();
         for (let k = 0; k < 2; k++) {
-          const rm = new THREE.Mesh(planeGeo, reedMat);
+          const rm = new Moon.Mesh(planeGeo, reedMat);
           rm.scale.set(w, h, 1);
           rm.rotation.y = (k * Math.PI) / 2 + rand() * 0.5;
           rm.position.y = h * 0.45;
@@ -3598,7 +3355,7 @@ export class OpenWorldBuilder {
         this.realmGroup.add(rGrp);
         shoreReeds++;
       } else if (y >= WATER_LEVEL - 0.4 && y <= WATER_LEVEL + 2.2 && shoreRocks < 85) {
-        const rk = new THREE.Mesh(shoreRockGeo, this.matBoulder);
+        const rk = new Moon.Mesh(shoreRockGeo, this.matBoulder);
         const s = 1.1 + rand() * 2.4;
         rk.scale.set(s * 1.35, s * 0.62, s * 1.1);
         rk.position.set(x, y + s * 0.15, z);
@@ -3608,7 +3365,7 @@ export class OpenWorldBuilder {
       }
     }
 
-    const rockGeo = new THREE.DodecahedronGeometry(1, 1);
+    const rockGeo = new Moon.DodecahedronGeometry(1, 1);
     let rocksPlaced = 0;
     for (let tries = 0; tries < 220 && rocksPlaced < 60; tries++) {
       const x = (rand() - 0.5) * 1260;
@@ -3621,7 +3378,7 @@ export class OpenWorldBuilder {
       }
       if (tooClose) continue;
       const s = 2.0 + rand() * 4.2;
-      const rock = new THREE.Mesh(rockGeo, this.matBoulder);
+      const rock = new Moon.Mesh(rockGeo, this.matBoulder);
       rock.scale.set(s * (0.9 + rand() * 0.5), s * (0.55 + rand() * 0.4), s * (0.9 + rand() * 0.5));
       rock.position.set(x, y - s * 0.22, z);
       rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
@@ -3636,13 +3393,13 @@ export class OpenWorldBuilder {
   _buildVolumetricGodRays(realmId, landmarks) {
     this.godRays = [];
     const rayCol = realmId === 'nordic' ? 0xcce8ff : realmId === 'chinese' ? 0xffe6b0 : 0xffd28a;
-    const rayMat = new THREE.ShaderMaterial({
+    const rayMat = new Moon.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
+      blending: Moon.AdditiveBlending,
+      side: Moon.DoubleSide,
       uniforms: {
-        uColor: { value: new THREE.Color(rayCol) },
+        uColor: { value: new Moon.Color(rayCol) },
         uTime: { value: 0 },
       },
       vertexShader: `
@@ -3665,7 +3422,7 @@ export class OpenWorldBuilder {
         }
       `,
     });
-    const rayGeo = new THREE.PlaneGeometry(36, 155);
+    const rayGeo = new Moon.PlaneGeometry(36, 155);
     const spots = [
       [0, -310], [-28, -295], [26, -320], // Citadel castle towers
       [175, 185], [205, 205],             // Highland village
@@ -3674,12 +3431,12 @@ export class OpenWorldBuilder {
     for (let i = 0; i < spots.length; i++) {
       const [rx, rz] = spots[i];
       const ry = Math.max(WATER_LEVEL + 6, getTerrainHeight(rx, rz));
-      const grp = new THREE.Group();
+      const grp = new Moon.Group();
       grp.position.set(rx, ry + 58, rz);
       grp.rotation.z = -0.34;
       grp.rotation.x = 0.16;
-      const m1 = new THREE.Mesh(rayGeo, rayMat);
-      const m2 = new THREE.Mesh(rayGeo, rayMat);
+      const m1 = new Moon.Mesh(rayGeo, rayMat);
+      const m2 = new Moon.Mesh(rayGeo, rayMat);
       m2.rotation.y = Math.PI * 0.5;
       grp.add(m1, m2);
       this.realmGroup.add(grp);
@@ -3689,11 +3446,11 @@ export class OpenWorldBuilder {
 
   // v19.0 Drifting Low-Altitude Valley Height Fog Blankets
   _buildValleyHeightFog(realmId, def) {
-    const fogTint = new THREE.Color(def.fogColor || 0xc2def4).lerp(new THREE.Color(0xffdfc0), 0.28);
-    const mistMat = new THREE.ShaderMaterial({
+    const fogTint = new Moon.Color(def.fogColor || 0xc2def4).lerp(new Moon.Color(0xffdfc0), 0.28);
+    const mistMat = new Moon.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
       uniforms: { uColor: { value: fogTint } },
       vertexShader: `
         varying vec2 vUv;
@@ -3712,7 +3469,7 @@ export class OpenWorldBuilder {
         }
       `,
     });
-    const mistGeo = new THREE.PlaneGeometry(340, 340);
+    const mistGeo = new Moon.PlaneGeometry(340, 340);
     mistGeo.rotateX(-Math.PI / 2);
     const basins = [
       [0, -110, WATER_LEVEL + 4.5],
@@ -3722,7 +3479,7 @@ export class OpenWorldBuilder {
       [-120, 120, WATER_LEVEL + 5.5],
     ];
     for (const [bx, bz, by] of basins) {
-      const m = new THREE.Mesh(mistGeo, mistMat);
+      const m = new Moon.Mesh(mistGeo, mistMat);
       m.position.set(bx, by, bz);
       this.realmGroup.add(m);
     }
@@ -3733,37 +3490,37 @@ export class OpenWorldBuilder {
   _buildMoonskaiHeraldry(realmId, def) {
     const crestMap = this._loadTex('./assets/textures/crest_moonskai_labs.jpg', 1, 1, true);
     const crestNrm = this._loadTex('./assets/textures/crest_moonskai_labs_nrm.jpg', 1, 1, false);
-    const crestMat = new THREE.MeshStandardMaterial({
+    const crestMat = new Moon.MeshStandardMaterial({
       map: crestMap,
-      normalScale: new THREE.Vector2(1.4, 1.4),
+      normalScale: new Moon.Vector2(1.4, 1.4),
       roughness: 0.48,
       metalness: 0.36,
-      emissive: new THREE.Color(0x3a2410),
+      emissive: new Moon.Color(0x3a2410),
       emissiveMap: crestMap,
       emissiveIntensity: 0.24,
     });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x262422, roughness: 0.42, metalness: 0.88 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a43e, roughness: 0.26, metalness: 0.90 });
+    const ironMat = new Moon.MeshStandardMaterial({ color: 0x262422, roughness: 0.42, metalness: 0.88 });
+    const brassMat = new Moon.MeshStandardMaterial({ color: 0xd4a43e, roughness: 0.26, metalness: 0.90 });
 
     const mountCrest = (x, y, z, w, h, rotY, onPost = false) => {
-      const grp = new THREE.Group();
+      const grp = new Moon.Group();
       grp.position.set(x, y, z);
       grp.rotation.y = rotY;
       // Forged iron shield frame + brass corner rivets
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, h + 0.26, 0.14), ironMat);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), crestMat);
+      const frame = new Moon.Mesh(new Moon.BoxGeometry(w + 0.26, h + 0.26, 0.14), ironMat);
+      const face = new Moon.Mesh(new Moon.PlaneGeometry(w, h), crestMat);
       face.position.z = 0.085;
       grp.add(frame, face);
       for (const [rx, ry] of [[-w*0.48, h*0.48], [w*0.48, h*0.48], [-w*0.48, -h*0.48], [w*0.48, -h*0.48]]) {
-        const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), brassMat);
+        const rivet = new Moon.Mesh(new Moon.SphereGeometry(0.09, 6, 6), brassMat);
         rivet.position.set(rx, ry, 0.09);
         grp.add(rivet);
       }
       if (onPost) {
         const postH = 6.2;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, postH, 8), ironMat);
+        const post = new Moon.Mesh(new Moon.CylinderGeometry(0.14, 0.18, postH, 8), ironMat);
         post.position.set(0, -postH * 0.5, -0.10);
-        const cross = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.14, 0.14), ironMat);
+        const cross = new Moon.Mesh(new Moon.BoxGeometry(w + 0.7, 0.14, 0.14), ironMat);
         cross.position.set(0, h * 0.5 + 0.18, -0.04);
         grp.add(post, cross);
       }
@@ -3788,16 +3545,16 @@ export class OpenWorldBuilder {
       [10, 80, 38, 120], [85, -80, 55, 130], [-95, -140, 62, 130],
       [260, 30, 58, 140], [-220, 150, 52, 140], [0, -170, 68, 160],
     ];
-    const ringGeo = new THREE.TorusGeometry(6.8, 0.46, 12, 32);
+    const ringGeo = new Moon.TorusGeometry(6.8, 0.46, 12, 32);
     relicSpots.forEach(([x, z, airOffset, gold], idx) => {
       const groundY = Math.max(WATER_LEVEL + 1, getTerrainHeight(x, z));
       const isRing = airOffset > 10;
       let mesh;
       if (isRing) {
-        mesh = new THREE.Mesh(ringGeo, this.matGold);
+        mesh = new Moon.Mesh(ringGeo, this.matGold);
       } else {
         const tex = this.relicTextures[idx % this.relicTextures.length];
-        mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+        mesh = new Moon.Sprite(new Moon.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
         mesh.scale.set(3.8, 3.8, 1);
       }
       const y = isRing ? groundY + airOffset : groundY + 2.4;
@@ -3811,9 +3568,9 @@ export class OpenWorldBuilder {
   getWalkableSurfaceHeight(x, z, curY = 999, maxStepUp = 14.0) {
     let bestY = getTerrainHeight(x, z);
     if (!this._surfRay) {
-      this._surfRay = new THREE.Raycaster();
-      this._surfOrigin = new THREE.Vector3();
-      this._surfDown = new THREE.Vector3(0, -1, 0);
+      this._surfRay = new Moon.Raycaster();
+      this._surfOrigin = new Moon.Vector3();
+      this._surfDown = new Moon.Vector3(0, -1, 0);
     }
     const roots = this.climbableRoots;
     if (roots && roots.length > 0) {
@@ -3951,9 +3708,9 @@ export class OpenWorldBuilder {
     }[realmId] || { stone: 0x6c6e72, trim: 0x4b4640, wood: 0x5d3d22, name: 'Castle Wall' };
 
     const wallMat = this.matStone.clone();
-    wallMat.color = new THREE.Color(wallPalette.stone).lerp(new THREE.Color(0xffffff), 0.55);
+    wallMat.color = new Moon.Color(wallPalette.stone).lerp(new Moon.Color(0xffffff), 0.55);
     const trimMat = this.matStone.clone();
-    trimMat.color = new THREE.Color(wallPalette.trim).lerp(new THREE.Color(0xcccccc), 0.35);
+    trimMat.color = new Moon.Color(wallPalette.trim).lerp(new Moon.Color(0xcccccc), 0.35);
     const woodMat = this.matTimber.clone();
 
     const targets = def.landmarks.slice(0, 3);
@@ -3967,12 +3724,12 @@ export class OpenWorldBuilder {
         const wz = lm.z + Math.sin(ang) * ringR;
         const gy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(wx, wz));
 
-        const segGrp = new THREE.Group();
+        const segGrp = new Moon.Group();
         segGrp.position.set(wx, gy, wz);
         segGrp.rotation.y = -ang + Math.PI / 2;
 
         const wallPiece=(x,y,width,height)=>{
-          const piece=new THREE.Mesh(new THREE.BoxGeometry(width,height,3.4),wallMat.clone());
+          const piece=new Moon.Mesh(new Moon.BoxGeometry(width,height,3.4),wallMat.clone());
           piece.position.set(x,y,0);piece.castShadow=true;piece.receiveShadow=true;
           segGrp.add(piece);
         };
@@ -3985,14 +3742,14 @@ export class OpenWorldBuilder {
         // v11.6: Real photorealistic carved-stone arched doors & candlelit leaded-glass windows on fortress walls & towers!
         if (!this._archWinMat) {
           const wTex = this._loadTex('./assets/textures/arch_medieval_window.jpg', 1, 1, true);
-          this._archWinMat = new THREE.MeshStandardMaterial({ map: wTex, emissiveMap: wTex, emissive: new THREE.Color(0xffa834), emissiveIntensity: 1.35, roughness: 0.50 });
+          this._archWinMat = new Moon.MeshStandardMaterial({ map: wTex, emissiveMap: wTex, emissive: new Moon.Color(0xffa834), emissiveIntensity: 1.35, roughness: 0.50 });
           const dTex = this._loadTex('./assets/textures/arch_medieval_door.jpg', 1, 1, true);
-          this._archDoorMat = new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.82, metalness: 0.12 });
+          this._archDoorMat = new Moon.MeshStandardMaterial({ map: dTex, roughness: 0.82, metalness: 0.12 });
         }
         // Add real glowing leaded-glass windows on both sides of each wall segment
         for (const wxOff of [-4.6, 4.6]) {
           for (const side of [-1, 1]) {
-            const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.2), this._archWinMat);
+            const win = new Moon.Mesh(new Moon.PlaneGeometry(2.6, 3.2), this._archWinMat);
             win.position.set(wxOff, 5.4, side * 1.74);
             if (side < 0) win.rotation.y = Math.PI;
             segGrp.add(win);
@@ -4000,32 +3757,32 @@ export class OpenWorldBuilder {
         }
         // Open timber gate leaves sit against the wall outside the clear passage.
         if (i%2===0) for (const side of [-1,1]) {
-          const door=new THREE.Mesh(new THREE.PlaneGeometry(1.8,4.8),this._archDoorMat);
+          const door=new Moon.Mesh(new Moon.PlaneGeometry(1.8,4.8),this._archDoorMat);
           door.position.set(side*2.94,2.4,1.76);
           segGrp.add(door);
         }
 
         for (let m = -6; m <= 6; m += 3) {
-          const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 3.6), trimMat);
+          const merlon = new Moon.Mesh(new Moon.BoxGeometry(1.8, 2.2, 3.6), trimMat);
           merlon.position.set(m, 10.6, 0);
           segGrp.add(merlon);
         }
 
         if (i % 2 === 1) {
-          const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.9, 14.5, 8), wallMat.clone());
+          const tower = new Moon.Mesh(new Moon.CylinderGeometry(3.4, 3.9, 14.5, 8), wallMat.clone());
           tower.position.set(8.2, 7.25, 0);
-          const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 4.8, 8), trimMat);
+          const roof = new Moon.Mesh(new Moon.ConeGeometry(4.4, 4.8, 8), trimMat);
           roof.position.set(8.2, 16.8, 0);
           for (let wi = 0; wi < 4; wi++) {
             const wa = (wi / 4) * Math.PI * 2;
-            const tw = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.8), this._archWinMat);
+            const tw = new Moon.Mesh(new Moon.PlaneGeometry(2.2, 2.8), this._archWinMat);
             tw.position.set(8.2 + Math.cos(wa) * 3.68, 10.2, Math.sin(wa) * 3.68);
             tw.rotation.y = -wa + Math.PI / 2;
             segGrp.add(tw);
           }
           segGrp.add(tower, roof);
         } else {
-          const beam = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.7, 1.2), woodMat);
+          const beam = new Moon.Mesh(new Moon.BoxGeometry(15.5, 0.7, 1.2), woodMat);
           beam.position.set(0, 7.2, 2.1);
           segGrp.add(beam);
         }
@@ -4033,7 +3790,7 @@ export class OpenWorldBuilder {
         this.realmGroup.add(segGrp);
         this.destructibles.push({
           mesh: segGrp, architecture: true,
-          pos: new THREE.Vector3(wx, gy + 5.0, wz),
+          pos: new Moon.Vector3(wx, gy + 5.0, wz),
           groundY: gy,
           radius: 9.2,
           hp: 75,
@@ -4053,29 +3810,29 @@ export class OpenWorldBuilder {
         const hz = lm.z + Math.sin(hang) * (ringR + 24);
         const gy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(hx, hz));
 
-        const hut = new THREE.Group();
+        const hut = new Moon.Group();
         hut.position.set(hx, gy, hz);
         hut.rotation.y = hang;
-        const body = new THREE.Mesh(new THREE.BoxGeometry(7.2, 5.2, 6.0), woodMat.clone());
+        const body = new Moon.Mesh(new Moon.BoxGeometry(7.2, 5.2, 6.0), woodMat.clone());
         body.position.y = 2.6;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 3.8, 4), trimMat);
+        const roof = new Moon.Mesh(new Moon.ConeGeometry(5.6, 3.8, 4), trimMat);
         roof.position.y = 7.1;
         roof.rotation.y = Math.PI / 4;
         // Photorealistic oak arched door & glowing candlelit stone windows on every cottage
-        const hDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.8), this._archDoorMat);
+        const hDoor = new Moon.Mesh(new Moon.PlaneGeometry(1.9, 2.8), this._archDoorMat);
         hDoor.position.set(0, 1.45, 3.04);
-        const hWinL = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), this._archWinMat);
+        const hWinL = new Moon.Mesh(new Moon.PlaneGeometry(1.45, 1.85), this._archWinMat);
         hWinL.position.set(-2.15, 3.1, 3.04);
-        const hWinR = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), this._archWinMat);
+        const hWinR = new Moon.Mesh(new Moon.PlaneGeometry(1.45, 1.85), this._archWinMat);
         hWinR.position.set(2.15, 3.1, 3.04);
-        const hWinSide = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.85), this._archWinMat);
+        const hWinSide = new Moon.Mesh(new Moon.PlaneGeometry(1.45, 1.85), this._archWinMat);
         hWinSide.position.set(3.64, 3.1, 0);
         hWinSide.rotation.y = Math.PI / 2;
-        const hBannerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6), trimMat);
+        const hBannerPole = new Moon.Mesh(new Moon.CylinderGeometry(0.08, 0.08, 3.2, 6), trimMat);
         hBannerPole.position.set(0, 9.6, 0);
-        const hPennant = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.8, 0.85),
-          new THREE.MeshStandardMaterial({ color: realmId === 'chinese' ? 0xd9a74a : 0xa81c22, roughness: 0.65, side: THREE.DoubleSide })
+        const hPennant = new Moon.Mesh(
+          new Moon.PlaneGeometry(1.8, 0.85),
+          new Moon.MeshStandardMaterial({ color: realmId === 'chinese' ? 0xd9a74a : 0xa81c22, roughness: 0.65, side: Moon.DoubleSide })
         );
         hPennant.position.set(0.9, 10.6, 0);
         hut.add(body, roof, hDoor, hWinL, hWinR, hWinSide, hBannerPole, hPennant);
@@ -4083,7 +3840,7 @@ export class OpenWorldBuilder {
 
         this.destructibles.push({
           mesh: hut, architecture: true,
-          pos: new THREE.Vector3(hx, gy + 3.2, hz),
+          pos: new Moon.Vector3(hx, gy + 3.2, hz),
           groundY: gy,
           radius: 5.5,
           hp: 40,
@@ -4100,20 +3857,20 @@ export class OpenWorldBuilder {
   }
 
   _spawnShockwaveFlash(pos, radius = 12, colorHex = 0xff6a18) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.6, 2.2, 32),
-      new THREE.MeshBasicMaterial({
-        color: colorHex, transparent: true, opacity: 0.92, side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending, depthWrite: false,
+    const ring = new Moon.Mesh(
+      new Moon.RingGeometry(0.6, 2.2, 32),
+      new Moon.MeshBasicMaterial({
+        color: colorHex, transparent: true, opacity: 0.92, side: Moon.DoubleSide,
+        blending: Moon.AdditiveBlending, depthWrite: false,
       })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(pos.x, Math.max(WATER_LEVEL + 0.35, pos.y + 0.5), pos.z);
 
-    const flashLight = new THREE.PointLight(colorHex, 18, radius * 4.5, 1.5);
+    const flashLight = new Moon.PointLight(colorHex, 18, radius * 4.5, 1.5);
     flashLight.position.set(pos.x, pos.y + 3.2, pos.z);
 
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
     grp.add(ring, flashLight);
     this.realmGroup.add(grp);
     this.shockwaves.push({ grp, ring, light: flashLight, age: 0, maxAge: 0.65, maxScale: radius * 0.95 });
@@ -4121,7 +3878,7 @@ export class OpenWorldBuilder {
 
   _buildBreachedCastleWall(d) {
     // v11.0 BREACHED CASTLE WALL / WATCHTOWER: Real jagged smoking hole blown right through the masonry!
-    const ruin = new THREE.Group();
+    const ruin = new Moon.Group();
     ruin.position.set(d.mesh.position.x, d.groundY, d.mesh.position.z);
     ruin.rotation.y = d.mesh.rotation.y;
 
@@ -4130,21 +3887,21 @@ export class OpenWorldBuilder {
 
     if (d.kind === 'tower') {
       // Shattered watchtower stump with blown-out jagged side hole & blackened core
-      const lowerStump = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.1, 4.8, 8, 1, false, 0, Math.PI * 1.35), rawStoneMat);
+      const lowerStump = new Moon.Mesh(new Moon.CylinderGeometry(3.8, 4.1, 4.8, 8, 1, false, 0, Math.PI * 1.35), rawStoneMat);
       lowerStump.position.set(8.2, 2.4, 0);
       lowerStump.rotation.y = 0.6;
       lowerStump.castShadow = true;
       lowerStump.receiveShadow = true;
       ruin.add(lowerStump);
 
-      const charredInside = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.6, 3.2, 8), stoneMat);
+      const charredInside = new Moon.Mesh(new Moon.CylinderGeometry(3.3, 3.6, 3.2, 8), stoneMat);
       charredInside.position.set(8.2, 1.6, 0);
       ruin.add(charredInside);
     }
 
     // Left & Right jagged broken wall piers leaving a dramatic 7.5m gaping breach hole in the center!
     for (const side of [-1, 1]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(4.4, 7.6, 3.4), rawStoneMat);
+      const pier = new Moon.Mesh(new Moon.BoxGeometry(4.4, 7.6, 3.4), rawStoneMat);
       pier.position.set(side * 6.1, 3.8, 0);
       pier.castShadow = true;
       pier.receiveShadow = true;
@@ -4152,7 +3909,7 @@ export class OpenWorldBuilder {
 
       // Charred jagged stone teeth jutting into the blown-open breach hole
       for (let t = 0; t < 4; t++) {
-        const tooth = new THREE.Mesh(new THREE.BoxGeometry(1.4 + (t % 2) * 0.7, 1.65, 3.1), stoneMat);
+        const tooth = new Moon.Mesh(new Moon.BoxGeometry(1.4 + (t % 2) * 0.7, 1.65, 3.1), stoneMat);
         tooth.position.set(side * (3.75 - (t % 2) * 0.55), 1.2 + t * 1.75, (t % 2 - 0.5) * 0.35);
         tooth.rotation.z = side * (0.18 + t * 0.08);
         ruin.add(tooth);
@@ -4160,13 +3917,13 @@ export class OpenWorldBuilder {
     }
 
     // Low blackened rubble sill at the base of the breach hole
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(7.8, 1.35, 3.8), stoneMat);
+    const sill = new Moon.Mesh(new Moon.BoxGeometry(7.8, 1.35, 3.8), stoneMat);
     sill.position.set(0, 0.65, 0);
     ruin.add(sill);
 
     // Tumbled boulders spilling out both sides of the castle breach
     for (let b = 0; b < 9; b++) {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85 + (b % 3) * 0.48, 0), b % 2 === 0 ? stoneMat : rawStoneMat);
+      const rock = new Moon.Mesh(new Moon.DodecahedronGeometry(0.85 + (b % 3) * 0.48, 0), b % 2 === 0 ? stoneMat : rawStoneMat);
       rock.position.set((b - 4) * 1.15, 0.55 + (b % 2) * 0.35, (b % 2 === 0 ? 1 : -1) * (2.2 + (b % 3) * 1.3));
       rock.scale.set(1.25, 0.75, 1.1);
       rock.rotation.set(b, b * 0.7, 0);
@@ -4178,7 +3935,7 @@ export class OpenWorldBuilder {
 
   _buildCharredBuildingRuin(d) {
     // v11.0 EXPLODED BUILDING: Charred hollowed-out smoking ruin shell with collapsed rafters
-    const ruin = new THREE.Group();
+    const ruin = new Moon.Group();
     ruin.position.set(d.mesh.position.x, d.groundY, d.mesh.position.z);
     ruin.rotation.y = d.mesh.rotation.y;
 
@@ -4193,7 +3950,7 @@ export class OpenWorldBuilder {
       { x: -1.4, z: 2.7, w: 3.2, h: 1.8, d: 0.7 },
     ];
     for (const wl of walls) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(wl.w, wl.h, wl.d), stone);
+      const m = new Moon.Mesh(new Moon.BoxGeometry(wl.w, wl.h, wl.d), stone);
       m.position.set(wl.x, wl.h * 0.5, wl.z);
       m.castShadow = true;
       m.receiveShadow = true;
@@ -4202,16 +3959,16 @@ export class OpenWorldBuilder {
 
     // Collapsed charred roof beams angled into the smoking interior
     for (let r = 0; r < 4; r++) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.35, 0.42), timber);
+      const beam = new Moon.Mesh(new Moon.BoxGeometry(5.8, 0.35, 0.42), timber);
       beam.position.set((r - 1.5) * 1.2, 1.65, (r % 2 === 0 ? -0.6 : 0.7));
       beam.rotation.set(0.32 * (r % 2 === 0 ? 1 : -1), 0.25 * r, 0.42 * (r % 2 === 0 ? -1 : 1));
       ruin.add(beam);
     }
 
     // Glowing molten ember bed inside the hollowed-out building
-    const embers = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(2.3, 0),
-      new THREE.MeshBasicMaterial({ color: 0xff3b06 })
+    const embers = new Moon.Mesh(
+      new Moon.DodecahedronGeometry(2.3, 0),
+      new Moon.MeshBasicMaterial({ color: 0xff3b06 })
     );
     embers.scale.set(1.3, 0.28, 1.1);
     embers.position.set(0, 0.35, 0);
@@ -4226,21 +3983,21 @@ export class OpenWorldBuilder {
       this.realmGroup.remove(old.grp);
     }
     const gy = Math.max(WATER_LEVEL + 0.08, getTerrainHeight(pos.x, pos.z) + 0.08);
-    const grp = new THREE.Group();
+    const grp = new Moon.Group();
     grp.position.set(pos.x, gy, pos.z);
 
     // 1. Charred scorch crater & pulsing magma ember ring
-    const scorch = new THREE.Mesh(
+    const scorch = new Moon.Mesh(
       this._scorchGeo,
-      new THREE.MeshBasicMaterial({ color: 0x110a07, transparent: true, opacity: 0.88, depthWrite: false })
+      new Moon.MeshBasicMaterial({ color: 0x110a07, transparent: true, opacity: 0.88, depthWrite: false })
     );
     scorch.scale.setScalar(4.1 * scale);
     scorch.position.y = 0.06;
     grp.add(scorch);
 
-    const emberRing = new THREE.Mesh(
+    const emberRing = new Moon.Mesh(
       this._scorchGeo,
-      new THREE.MeshBasicMaterial({ color: 0xff4206, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending })
+      new Moon.MeshBasicMaterial({ color: 0xff4206, transparent: true, opacity: 0.78, depthWrite: false, blending: Moon.AdditiveBlending })
     );
     emberRing.scale.setScalar(2.4 * scale);
     emberRing.position.y = 0.12;
@@ -4249,16 +4006,16 @@ export class OpenWorldBuilder {
     // 2. Multi-layered photorealistic procedural flame-tongue cards (crossed & staggered)
     const flames = [];
     for (let i = 0; i < 6; i++) {
-      const fMat = new THREE.MeshBasicMaterial({
+      const fMat = new Moon.MeshBasicMaterial({
         map: this.realisticFlameTex,
         color: i < 2 ? 0xfff0c0 : (i < 4 ? 0xff9828 : 0xff4a0a),
         transparent: true,
         opacity: 0.94,
-        blending: THREE.AdditiveBlending,
+        blending: Moon.AdditiveBlending,
         depthWrite: false,
-        side: THREE.DoubleSide,
+        side: Moon.DoubleSide,
       });
-      const f = new THREE.Mesh(this._firePlaneGeo, fMat);
+      const f = new Moon.Mesh(this._firePlaneGeo, fMat);
       const offA = (i / 6) * Math.PI * 2;
       const dist = i === 0 ? 0 : (0.55 + (i % 2) * 0.65) * scale;
       f.position.set(Math.cos(offA) * dist, 0.05, Math.sin(offA) * dist);
@@ -4273,7 +4030,7 @@ export class OpenWorldBuilder {
     // 3. Billowing dark volumetric smoke plumes (3 rising staggered sprites)
     const smokes = [];
     for (let s = 0; s < 3; s++) {
-      const sm = new THREE.Sprite(new THREE.SpriteMaterial({
+      const sm = new Moon.Sprite(new Moon.SpriteMaterial({
         map: this.realisticSmokeTex,
         color: 0x241e1b,
         transparent: true,
@@ -4288,9 +4045,9 @@ export class OpenWorldBuilder {
 
     // 4. Rising glowing sparks/embers
     const embers = [];
-    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc844, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.92 });
+    const sparkMat = new Moon.MeshBasicMaterial({ color: 0xffc844, blending: Moon.AdditiveBlending, transparent: true, opacity: 0.92 });
     for (let e = 0; e < 5; e++) {
-      const sp = new THREE.Mesh(this._emberGeo, sparkMat);
+      const sp = new Moon.Mesh(this._emberGeo, sparkMat);
       sp.position.set((Math.random() - 0.5) * 2.4 * scale, Math.random() * 4 * scale, (Math.random() - 0.5) * 2.4 * scale);
       grp.add(sp);
       embers.push({ mesh: sp, seed: Math.random() * 10 });
@@ -4300,7 +4057,7 @@ export class OpenWorldBuilder {
     let fireLight = null;
     const activeLights = this.firePatches.filter((p) => p.fireLight).length;
     if (activeLights < 8) {
-      fireLight = new THREE.PointLight(0xff6418, 9.5 * scale, 28 * scale, 1.6);
+      fireLight = new Moon.PointLight(0xff6418, 9.5 * scale, 28 * scale, 1.6);
       fireLight.position.set(0, 2.8 * scale, 0);
       grp.add(fireLight);
     }
@@ -4308,7 +4065,7 @@ export class OpenWorldBuilder {
     this.realmGroup.add(grp);
     this.firePatches.push({
       grp,
-      pos: new THREE.Vector3(pos.x, gy, pos.z),
+      pos: new Moon.Vector3(pos.x, gy, pos.z),
       radius: 4.6 * scale,
       flames,
       smokes,
@@ -4322,16 +4079,16 @@ export class OpenWorldBuilder {
   }
 
   _spawnFlamingDebris(origin, blastDir, colorHex, count = 20) {
-    const stoneMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.88 });
-    const fireMat = new THREE.MeshBasicMaterial({ color: 0xff5a08 });
-    const emberMat = new THREE.MeshBasicMaterial({ color: 0xffc42e });
+    const stoneMat = new Moon.MeshStandardMaterial({ color: colorHex, roughness: 0.88 });
+    const fireMat = new Moon.MeshBasicMaterial({ color: 0xff5a08 });
+    const emberMat = new Moon.MeshBasicMaterial({ color: 0xffc42e });
     for (let i = 0; i < count; i++) {
       if (this.debris.length > 165) {
         const old = this.debris.shift();
         this.realmGroup.remove(old.mesh);
       }
       const mat = i % 3 === 0 ? fireMat : (i % 5 === 0 ? emberMat : stoneMat);
-      const chunk = new THREE.Mesh(this._debrisGeo, mat);
+      const chunk = new Moon.Mesh(this._debrisGeo, mat);
       const s = 0.55 + Math.random() * 1.45;
       chunk.scale.set(s * 1.25, s * 0.85, s);
       chunk.position.set(
@@ -4345,8 +4102,8 @@ export class OpenWorldBuilder {
       this.realmGroup.add(chunk);
       this.debris.push({
         mesh: chunk,
-        vel: new THREE.Vector3(vx, vy, vz),
-        rot: new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10),
+        vel: new Moon.Vector3(vx, vy, vz),
+        rot: new Moon.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10),
         life: 3.6 + Math.random() * 2.6,
       });
     }
@@ -4376,7 +4133,7 @@ export class OpenWorldBuilder {
       if (Math.hypot(tr.x - pos.x, tr.z - pos.z) < radius * 1.45) {
         tr.burning = true;
         treesLit++;
-        this._spawnFirePatch(new THREE.Vector3(tr.x, tr.y, tr.z), 1.65, 22.0);
+        this._spawnFirePatch(new Moon.Vector3(tr.x, tr.y, tr.z), 1.65, 22.0);
       }
     }
 
@@ -4394,7 +4151,7 @@ export class OpenWorldBuilder {
         const blastDir = d.pos.clone().sub(pos).normalize();
 
         // v11.2 Rooftop & Castle Tower Ignition + Charred Burn Holes!
-        const roofPt = new THREE.Vector3(
+        const roofPt = new Moon.Vector3(
           d.pos.x + (Math.random() - 0.5) * Math.min(8, (d.width || 10) * 0.35),
           d.roofY || (d.pos.y + 4.5),
           d.pos.z + (Math.random() - 0.5) * Math.min(8, (d.width || 10) * 0.35)
@@ -4403,10 +4160,10 @@ export class OpenWorldBuilder {
         if (d.kind === 'painted_structure' || d.kind === 'tower' || d.kind === 'wall') {
           if ((d.burnHoles || 0) < 5) {
             d.burnHoles = (d.burnHoles || 0) + 1;
-            const holePos = new THREE.Vector3(
-              THREE.MathUtils.lerp(d.pos.x, pos.x, 0.42),
-              THREE.MathUtils.clamp(pos.y, (d.groundY || 0) + 3.0, d.roofY || (d.pos.y + 6.0)),
-              THREE.MathUtils.lerp(d.pos.z, pos.z, 0.42)
+            const holePos = new Moon.Vector3(
+              Moon.MathUtils.lerp(d.pos.x, pos.x, 0.42),
+              Moon.MathUtils.clamp(pos.y, (d.groundY || 0) + 3.0, d.roofY || (d.pos.y + 6.0)),
+              Moon.MathUtils.lerp(d.pos.z, pos.z, 0.42)
             );
             this._stampBurnHole(holePos, isNova ? 8.2 : 5.8, d.rotY || 0);
           }
@@ -4415,7 +4172,7 @@ export class OpenWorldBuilder {
         // Visibly scorch damaged structure materials
         d.mesh.traverse?.((o) => {
           if (o.isMesh && o.material && o.material.color) {
-            o.material.color.lerp(new THREE.Color(0x3a2318), d.kind === 'painted_structure' ? 0.18 : 0.35);
+            o.material.color.lerp(new Moon.Color(0x3a2318), d.kind === 'painted_structure' ? 0.18 : 0.35);
           }
         });
 
@@ -4423,8 +4180,8 @@ export class OpenWorldBuilder {
           d.destroyed = true;
           this._spawnShockwaveFlash(roofPt, d.kind === 'building' ? 14 : 18, 0xff5a12);
           this._spawnFlamingDebris(roofPt, blastDir, d.colorHex, isNova ? 30 : 24);
-          this._spawnFirePatch(new THREE.Vector3(d.pos.x + 2.8, d.roofY || d.groundY, d.pos.z - 2.2), 2.0, 28.0);
-          this._spawnFirePatch(new THREE.Vector3(d.pos.x - 2.6, (d.roofY || d.groundY) - 2.0, d.pos.z + 2.0), 1.8, 26.0);
+          this._spawnFirePatch(new Moon.Vector3(d.pos.x + 2.8, d.roofY || d.groundY, d.pos.z - 2.2), 2.0, 28.0);
+          this._spawnFirePatch(new Moon.Vector3(d.pos.x - 2.6, (d.roofY || d.groundY) - 2.0, d.pos.z + 2.0), 1.8, 26.0);
 
           if (d.kind === 'painted_structure') {
             // Keep the scorched silhouette standing with giant blazing roof breach holes!

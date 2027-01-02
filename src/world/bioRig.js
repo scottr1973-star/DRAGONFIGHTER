@@ -4,9 +4,9 @@
  * writhing tentacles, snapping jaws, and player-tracking rotary turrets.
  * Built for Space Bio-Leviathans now AND Fantasy Winged-Riders & Dragons next!
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
-const _tmpVec = new THREE.Vector3();
+const _tmpVec = new Moon.Vector3();
 
 /**
  * Animate articulated multi-segment wings (left/right arrays of joint pivots)
@@ -97,7 +97,7 @@ export function updateTurretAim(turrets, targetWorldPos) {
     const yaw = Math.atan2(dx, dz);
     const distXZ = Math.max(0.001, Math.hypot(dx, dz));
     const pitch = -Math.atan2(dy, distXZ);
-    turret.rotation.y = THREE.MathUtils.clamp(yaw, -1.2, 1.2);
-    turret.rotation.x = THREE.MathUtils.clamp(pitch, -0.7, 0.7);
+    turret.rotation.y = Moon.MathUtils.clamp(yaw, -1.2, 1.2);
+    turret.rotation.x = Moon.MathUtils.clamp(pitch, -0.7, 0.7);
   }
 }

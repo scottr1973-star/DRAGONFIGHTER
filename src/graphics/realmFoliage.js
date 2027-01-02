@@ -4,7 +4,7 @@
  * tree assets mounted on 3D crossed planes (AAA forest rendering technique) + cascading
  * animated GLSL cliffside waterfalls pouring into the flowing canyon river.
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
 const WATERFALL_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -63,14 +63,14 @@ export const REALM_LANDMARK_ASSETS = {
   aztec:    { tex: './assets/fantasy/landmark_aztec_pyramid.png',   w: 58, h: 43, y: 2.2,  xDist: 44 } // Base sits flush on valley floor (-19.3)!
 };
 
-const waterfallGeo = new THREE.PlaneGeometry(11.5, 54, 1, 1);
+const waterfallGeo = new Moon.PlaneGeometry(11.5, 54, 1, 1);
 
 function buildCrossedTreeCard(treeMat, w, h) {
-  const g = new THREE.Group();
-  const geo = new THREE.PlaneGeometry(w, h);
+  const g = new Moon.Group();
+  const geo = new Moon.PlaneGeometry(w, h);
   geo.translate(0, h * 0.48, 0); // Anchor roots cleanly at y = 0
-  const p1 = new THREE.Mesh(geo, treeMat);
-  const p2 = new THREE.Mesh(geo, treeMat);
+  const p1 = new Moon.Mesh(geo, treeMat);
+  const p2 = new Moon.Mesh(geo, treeMat);
   p2.rotation.y = Math.PI * 0.5;
   g.add(p1, p2);
   return g;
@@ -81,36 +81,36 @@ export function createRealmFoliageKit(realm, loadTexFn) {
   const lmSpec = REALM_LANDMARK_ASSETS[realm.id] || REALM_LANDMARK_ASSETS.european;
 
   const treeTex = loadTexFn(spec.tex);
-  const treeMat = new THREE.MeshBasicMaterial({
+  const treeMat = new Moon.MeshBasicMaterial({
     map: treeTex,
     transparent: true,
     alphaTest: 0.25,
-    side: THREE.DoubleSide
+    side: Moon.DoubleSide
   });
 
   const lmTex = loadTexFn(lmSpec.tex);
-  const lmMat = new THREE.MeshBasicMaterial({
+  const lmMat = new Moon.MeshBasicMaterial({
     map: lmTex,
     transparent: true,
     alphaTest: 0.22,
-    side: THREE.DoubleSide
+    side: Moon.DoubleSide
   });
-  const lmGeo = new THREE.PlaneGeometry(lmSpec.w, lmSpec.h);
+  const lmGeo = new Moon.PlaneGeometry(lmSpec.w, lmSpec.h);
 
   const treePrefab = buildCrossedTreeCard(treeMat, spec.w, spec.h);
 
   const waterfallUniforms = {
     uTime: { value: 0 },
-    uWaterColor: { value: new THREE.Color(spec.water) },
-    uFoamColor: { value: new THREE.Color(spec.foam) }
+    uWaterColor: { value: new Moon.Color(spec.water) },
+    uFoamColor: { value: new Moon.Color(spec.foam) }
   };
-  const waterfallMat = new THREE.ShaderMaterial({
+  const waterfallMat = new Moon.ShaderMaterial({
     uniforms: waterfallUniforms,
     vertexShader: WATERFALL_VERT,
     fragmentShader: WATERFALL_FRAG,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide
+    side: Moon.DoubleSide
   });
 
   const rand = (seed) => {
@@ -125,7 +125,7 @@ export function createRealmFoliageKit(realm, loadTexFn) {
       // 1. Crisp Feature-Film Cultural Landmarks (Castles / Pagodas / Viking Stave / Grounded Step-Pyramids)
       for (const sx of [-1, 1]) {
         if ((segIdx + (sx > 0 ? 1 : 0)) % 2 === 0) {
-          const lm = new THREE.Mesh(lmGeo, lmMat);
+          const lm = new Moon.Mesh(lmGeo, lmMat);
           lm.position.set(sx * lmSpec.xDist, lmSpec.y, -6);
           // Angled slightly toward the incoming dragon for dramatic cinematic 3/4 perspective!
           lm.rotation.y = sx > 0 ? -Math.PI * 0.16 : Math.PI * 0.16;
@@ -157,7 +157,7 @@ export function createRealmFoliageKit(realm, loadTexFn) {
       // 3. Cascading Animated Cliffside Waterfalls hugging the sculpted cliff face down into the river
       if (segIdx % 3 === 0) {
         const wfSide = segIdx % 6 === 0 ? 1 : -1;
-        const wf = new THREE.Mesh(waterfallGeo, waterfallMat);
+        const wf = new Moon.Mesh(waterfallGeo, waterfallMat);
         wf.position.set(wfSide * 58.0, 4.5, 14);
         wf.rotation.y = wfSide > 0 ? -Math.PI * 0.48 : Math.PI * 0.48;
         segGroup.add(wf);

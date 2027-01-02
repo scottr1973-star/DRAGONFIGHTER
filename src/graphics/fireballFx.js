@@ -9,7 +9,7 @@
  *     * Solar Quetzal: Radiant Sun-Flare Comet (blazing solar-gold & turquoise plasma comet)
  * - Enemy Fireballs ('enemy'): Churning turbulent fireballs with streaking flame tails.
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
 /* ===== Procedural Soft Flame & Smoke Textures ===== */
 function makeFlameSpriteTexture() {
@@ -39,8 +39,8 @@ function makeFlameSpriteTexture() {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -58,7 +58,7 @@ function makeSmokeSpriteTexture() {
   g.addColorStop(1.0, 'rgba(20,16,14,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  return new THREE.CanvasTexture(c);
+  return new Moon.CanvasTexture(c);
 }
 
 /* ===== GLSL Turbulent Fireball Core Shader ===== */
@@ -227,21 +227,21 @@ const REALM_PALETTES = {
 function getRealmPalette(kind, realmId, fallbackColorHex) {
   const base = REALM_PALETTES[realmId] || REALM_PALETTES.european;
   if (kind === 'enemy') {
-    const mid = new THREE.Color(fallbackColorHex || 0xff4018);
+    const mid = new Moon.Color(fallbackColorHex || 0xff4018);
     const outer = mid.clone().multiplyScalar(0.5);
     return {
-      core: new THREE.Color(0xfff4cc),
+      core: new Moon.Color(0xfff4cc),
       mid,
       outer,
-      accent: mid.clone().lerp(new THREE.Color(0xffb84d), 0.5),
+      accent: mid.clone().lerp(new Moon.Color(0xffb84d), 0.5),
       smokeColor: 0x322420
     };
   }
   return {
-    core: new THREE.Color(base.core),
-    mid: new THREE.Color(base.mid),
-    outer: new THREE.Color(base.outer),
-    accent: new THREE.Color(base.accent),
+    core: new Moon.Color(base.core),
+    mid: new Moon.Color(base.mid),
+    outer: new Moon.Color(base.outer),
+    accent: new Moon.Color(base.accent),
     smokeColor: base.smokeColor
   };
 }
@@ -255,10 +255,10 @@ function buildSpiralRibbonGeo(length = 11.5, radiusStart = 1.15, turns = 2.6, ph
     const z = t * length;
     const r = radiusStart * (1 - t * 0.82) * (0.55 + Math.sin(t * Math.PI) * 0.65);
     const ang = t * Math.PI * 2 * turns + phaseOffset;
-    pts.push(new THREE.Vector3(Math.cos(ang) * r, Math.sin(ang) * r, z));
+    pts.push(new Moon.Vector3(Math.cos(ang) * r, Math.sin(ang) * r, z));
   }
-  const curve = new THREE.CatmullRomCurve3(pts);
-  return new THREE.TubeGeometry(curve, 36, 0.16, 6, false);
+  const curve = new Moon.CatmullRomCurve3(pts);
+  return new Moon.TubeGeometry(curve, 36, 0.16, 6, false);
 }
 
 export class FireballVfxManager {
@@ -268,19 +268,19 @@ export class FireballVfxManager {
     this.smokeTex = makeSmokeSpriteTexture();
 
     // Shared geometries
-    this.coreGeo = new THREE.IcosahedronGeometry(0.76, 2);
+    this.coreGeo = new Moon.IcosahedronGeometry(0.76, 2);
 
     // Regular fireball flame wake (punchy 4.8m blazing tail — upgraded to Nova-tier richness!)
-    this.breathTailGeo = new THREE.ConeGeometry(0.95, 4.8, 12, 8, true);
+    this.breathTailGeo = new Moon.ConeGeometry(0.95, 4.8, 12, 8, true);
     this.breathTailGeo.rotateX(Math.PI / 2);
     this.breathTailGeo.translate(0, 0, 2.4);
 
     // Long Nova Elemental Comet wake (massive 12.5m roaring flame lance!)
-    this.novaTailInnerGeo = new THREE.ConeGeometry(1.15, 11.8, 14, 14, true);
+    this.novaTailInnerGeo = new Moon.ConeGeometry(1.15, 11.8, 14, 14, true);
     this.novaTailInnerGeo.rotateX(Math.PI / 2);
     this.novaTailInnerGeo.translate(0, 0, 5.9);
 
-    this.novaTailOuterGeo = new THREE.ConeGeometry(1.75, 13.6, 14, 14, true);
+    this.novaTailOuterGeo = new Moon.ConeGeometry(1.75, 13.6, 14, 14, true);
     this.novaTailOuterGeo.rotateX(Math.PI / 2);
     this.novaTailOuterGeo.translate(0, 0, 6.8);
 
@@ -289,14 +289,14 @@ export class FireballVfxManager {
     this.spiralGeoB = buildSpiralRibbonGeo(11.6, 1.35, 2.6, Math.PI);
 
     // Glacial ice-shard ring for Frostspire Nordic Nova
-    this.iceShardGeo = new THREE.OctahedronGeometry(0.45, 0);
+    this.iceShardGeo = new Moon.OctahedronGeometry(0.45, 0);
     this.iceShardGeo.scale(0.5, 0.5, 2.8);
 
     this.activeFireballs = new Set();
     this.trailParticles = [];
     this.maxTrailParticles = 280;
-    this._tmpDir = new THREE.Vector3();
-    this._tmpTarget = new THREE.Vector3();
+    this._tmpDir = new Moon.Vector3();
+    this._tmpTarget = new Moon.Vector3();
   }
 
   /**
@@ -311,7 +311,7 @@ export class FireballVfxManager {
     const isNova = kind === 'nova';
     const scale = isNova ? 1.38 : (kind === 'enemy' ? 1.15 : 1.08);
 
-    const group = new THREE.Group();
+    const group = new Moon.Group();
     group.scale.setScalar(scale);
 
     // 1. Churning Turbulent Core (stretched into a spearhead for Long Nova)
@@ -324,12 +324,12 @@ export class FireballVfxManager {
       uMidColor: { value: palette.mid },
       uOuterColor: { value: palette.outer }
     };
-    const coreMat = new THREE.ShaderMaterial({
+    const coreMat = new Moon.ShaderMaterial({
       uniforms: coreUniforms,
       vertexShader: FIRE_CORE_VERT,
       fragmentShader: FIRE_CORE_FRAG
     });
-    const coreMesh = new THREE.Mesh(this.coreGeo, coreMat);
+    const coreMesh = new Moon.Mesh(this.coreGeo, coreMat);
     group.add(coreMesh);
 
     // 2. Animated Eroded Flame Wake Cone(s)
@@ -341,48 +341,48 @@ export class FireballVfxManager {
       uMidColor: { value: palette.mid },
       uOuterColor: { value: palette.outer }
     };
-    const tailMat = new THREE.ShaderMaterial({
+    const tailMat = new Moon.ShaderMaterial({
       uniforms: tailUniforms,
       vertexShader: FIRE_TAIL_VERT,
       fragmentShader: FIRE_TAIL_FRAG,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
+      blending: Moon.AdditiveBlending,
+      side: Moon.DoubleSide
     });
 
     let spiralGroup = null;
     if (isNova) {
       // Massive LONG elemental flame comet!
-      const innerTail = new THREE.Mesh(this.novaTailInnerGeo, tailMat);
+      const innerTail = new Moon.Mesh(this.novaTailInnerGeo, tailMat);
       group.add(innerTail);
 
-      const outerTail = new THREE.Mesh(this.novaTailOuterGeo, tailMat);
+      const outerTail = new Moon.Mesh(this.novaTailOuterGeo, tailMat);
       outerTail.rotation.z = Math.PI * 0.5;
       group.add(outerTail);
 
       // Realm-specific spinning elemental spiral wrap around the long comet tail
-      spiralGroup = new THREE.Group();
-      const ribbonMat = new THREE.MeshBasicMaterial({
+      spiralGroup = new Moon.Group();
+      const ribbonMat = new Moon.MeshBasicMaterial({
         color: palette.accent,
         transparent: true,
         opacity: 0.85,
-        blending: THREE.AdditiveBlending,
+        blending: Moon.AdditiveBlending,
         depthWrite: false
       });
-      spiralGroup.add(new THREE.Mesh(this.spiralGeoA, ribbonMat));
-      spiralGroup.add(new THREE.Mesh(this.spiralGeoB, ribbonMat));
+      spiralGroup.add(new Moon.Mesh(this.spiralGeoA, ribbonMat));
+      spiralGroup.add(new Moon.Mesh(this.spiralGeoB, ribbonMat));
 
       // Frostspire Fjord: add orbiting glacial crystal spears along the cryo-comet!
       if (realmId === 'nordic') {
-        const iceMat = new THREE.MeshBasicMaterial({
+        const iceMat = new Moon.MeshBasicMaterial({
           color: 0xd8f8ff,
           transparent: true,
           opacity: 0.9,
-          blending: THREE.AdditiveBlending
+          blending: Moon.AdditiveBlending
         });
         for (let k = 0; k < 5; k++) {
-          const shard = new THREE.Mesh(this.iceShardGeo, iceMat);
+          const shard = new Moon.Mesh(this.iceShardGeo, iceMat);
           const ang = (k / 5) * Math.PI * 2;
           shard.position.set(Math.cos(ang) * 1.15, Math.sin(ang) * 1.15, 1.8 + k * 1.1);
           spiralGroup.add(shard);
@@ -391,21 +391,21 @@ export class FireballVfxManager {
       group.add(spiralGroup);
     } else {
       // Regular Dragonfire & Enemy Fireballs: rich dual-sheath flaming fireball
-      const tailMesh = new THREE.Mesh(this.breathTailGeo, tailMat);
+      const tailMesh = new Moon.Mesh(this.breathTailGeo, tailMat);
       group.add(tailMesh);
-      const crossTail = new THREE.Mesh(this.breathTailGeo, tailMat);
+      const crossTail = new Moon.Mesh(this.breathTailGeo, tailMat);
       crossTail.rotation.z = Math.PI * 0.5;
       crossTail.scale.set(1.18, 1.18, 1.08);
       group.add(crossTail);
     }
 
     // 3. Irregular Flame-Wisp Corona at the head
-    const corona = new THREE.Sprite(new THREE.SpriteMaterial({
+    const corona = new Moon.Sprite(new Moon.SpriteMaterial({
       map: this.flameTex,
       color: isNova ? palette.accent : palette.mid,
       transparent: true,
       opacity: isNova ? 0.92 : 0.82,
-      blending: THREE.AdditiveBlending,
+      blending: Moon.AdditiveBlending,
       depthWrite: false
     }));
     const baseCorona = isNova ? 3.5 : 2.55;
@@ -446,7 +446,7 @@ export class FireballVfxManager {
       this._spawnParticle(
         origin,
         vel.clone().multiplyScalar(0.16 + Math.random() * 0.14).add(
-          new THREE.Vector3((Math.random() - 0.5) * 6.5, (Math.random() - 0.5) * 6.5, (Math.random() - 0.5) * 4)
+          new Moon.Vector3((Math.random() - 0.5) * 6.5, (Math.random() - 0.5) * 6.5, (Math.random() - 0.5) * 4)
         ),
         i === 0 ? palette.core : palette.mid,
         1.25 + Math.random() * 1.0,
@@ -463,15 +463,15 @@ export class FireballVfxManager {
       this.scene.remove(oldest.sprite);
       oldest.sprite.material.dispose();
     }
-    const mat = new THREE.SpriteMaterial({
+    const mat = new Moon.SpriteMaterial({
       map: isSmoke ? this.smokeTex : this.flameTex,
       color: isSmoke ? smokeColorHex : color.clone(),
       transparent: true,
       opacity: isSmoke ? 0.44 : 0.88,
-      blending: isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending,
+      blending: isSmoke ? Moon.NormalBlending : Moon.AdditiveBlending,
       depthWrite: false
     });
-    const sprite = new THREE.Sprite(mat);
+    const sprite = new Moon.Sprite(mat);
     sprite.position.copy(pos);
     sprite.scale.set(size, size, 1);
     mat.rotation = Math.random() * Math.PI * 2;
@@ -524,12 +524,12 @@ export class FireballVfxManager {
         fx.trailAccum = 0;
         const p = fx.group.position;
         const spread = (fx.kind === 'nova' ? 0.95 : 0.55) * fx.scale;
-        const jitter = new THREE.Vector3(
+        const jitter = new Moon.Vector3(
           (Math.random() - 0.5) * spread,
           (Math.random() - 0.5) * spread,
           (Math.random() - 0.5) * spread
         );
-        const drift = new THREE.Vector3(
+        const drift = new Moon.Vector3(
           (Math.random() - 0.5) * 4.5,
           2.2 + Math.random() * 3.5,
           (Math.random() - 0.5) * 4.5

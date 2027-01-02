@@ -7,7 +7,7 @@
  * - Blazing animated sun-glitter specular highlights across moving wave crests
  * - Deep-to-shallow shoreline color transition + animated whitewater riverbank foam
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
 const WATER_VERT = /* glsl */ `
   uniform float uTime;
@@ -147,16 +147,16 @@ export function createFlowingRiver(realm, skyTex, sunPos) {
     uSkyMap:       { value: skyTex },
     uTime:         { value: 0 },
     uScroll:       { value: 0 },
-    uDeepColor:    { value: new THREE.Color(style.deep) },
-    uShallowColor: { value: new THREE.Color(style.shallow) },
-    uSunColor:     { value: new THREE.Color(realm.sunColor) },
+    uDeepColor:    { value: new Moon.Color(style.deep) },
+    uShallowColor: { value: new Moon.Color(style.shallow) },
+    uSunColor:     { value: new Moon.Color(realm.sunColor) },
     uSunDir:       { value: sunPos.clone().normalize() },
-    uFogColor:     { value: new THREE.Color(realm.fogColor) },
+    uFogColor:     { value: new Moon.Color(realm.fogColor) },
     uFogNear:      { value: realm.fogNear },
     uFogFar:       { value: realm.fogFar }
   };
 
-  const mat = new THREE.ShaderMaterial({
+  const mat = new Moon.ShaderMaterial({
     uniforms,
     vertexShader: WATER_VERT,
     fragmentShader: WATER_FRAG,
@@ -164,9 +164,9 @@ export function createFlowingRiver(realm, skyTex, sunPos) {
     depthWrite: false
   });
 
-  const geo = new THREE.PlaneGeometry(54, 780, 28, 64);
+  const geo = new Moon.PlaneGeometry(54, 780, 28, 64);
   geo.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new Moon.Mesh(geo, mat);
   mesh.position.set(0, -19.2, -325);
   mesh.userData.waterUniforms = uniforms;
   return mesh;

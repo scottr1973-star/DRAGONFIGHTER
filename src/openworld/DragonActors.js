@@ -1,5 +1,5 @@
 // Dragon Fighter v8.4 — Photorealistic PBR Dragon GLB Loader, Scale Normal/ORM Maps, 3D Accessories, Flight/Crawl Rigging, Rider Avatar & Wild Dragons
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 import { DRAGON_SPECIES, getSpeciesById } from './DragonCatalog.js';
 import { getTerrainHeight, WATER_LEVEL } from './OpenWorldBuilder.js?v=20.1';
 
@@ -15,14 +15,14 @@ const SPECIES_SCALE_PBR = {
 export class DragonActorFactory {
   constructor(gltfLoader, texLoader = null) {
     this.gltfLoader = gltfLoader;
-    this.texLoader = texLoader || new THREE.TextureLoader();
+    this.texLoader = texLoader || new Moon.TextureLoader();
     this.cache = new Map();
     this.pbrCache = new Map();
 
-    this.matGold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.22, metalness: 0.90 });
-    this.matSteel = new THREE.MeshStandardMaterial({ color: 0xa6b2c0, roughness: 0.26, metalness: 0.88 });
-    this.matCrimson = new THREE.MeshStandardMaterial({ color: 0xb81e14, roughness: 0.52, metalness: 0.16, side: THREE.DoubleSide });
-    this.matEmberGem = new THREE.MeshStandardMaterial({
+    this.matGold = new Moon.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.22, metalness: 0.90 });
+    this.matSteel = new Moon.MeshStandardMaterial({ color: 0xa6b2c0, roughness: 0.26, metalness: 0.88 });
+    this.matCrimson = new Moon.MeshStandardMaterial({ color: 0xb81e14, roughness: 0.52, metalness: 0.16, side: Moon.DoubleSide });
+    this.matEmberGem = new Moon.MeshStandardMaterial({
       color: 0xff9a2e, emissive: 0xff5a12, emissiveIntensity: 1.5, roughness: 0.14, metalness: 0.2,
     });
   }
@@ -32,9 +32,9 @@ export class DragonActorFactory {
     if (this.pbrCache.has(base)) return this.pbrCache.get(base);
     const load = (suf, isColor) => {
       const t = this.texLoader.load(`./assets/textures/${base}${suf}`);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.wrapS = t.wrapT = Moon.RepeatWrapping;
       t.repeat.set(2.2, 2.2);
-      t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.colorSpace = isColor ? Moon.SRGBColorSpace : Moon.NoColorSpace;
       t.anisotropy = 8;
       return t;
     };
@@ -73,16 +73,16 @@ export class DragonActorFactory {
         const m = o.material.clone();
         m.flatShading = false;
         if (m.map) {
-          m.map.colorSpace = THREE.SRGBColorSpace;
+          m.map.colorSpace = Moon.SRGBColorSpace;
           m.map.anisotropy = 8;
         } else {
           m.map = pbr.albedo;
         }
         if (!m.normalMap) {
           m.normalMap = pbr.normal;
-          m.normalScale = new THREE.Vector2(1.65, 1.65);
+          m.normalScale = new Moon.Vector2(1.65, 1.65);
         } else {
-          m.normalScale = new THREE.Vector2(1.75, 1.75);
+          m.normalScale = new Moon.Vector2(1.75, 1.75);
         }
         if (!m.roughnessMap) {
           m.roughnessMap = pbr.orm;
@@ -90,26 +90,26 @@ export class DragonActorFactory {
           m.roughness = Math.min(m.roughness ?? 0.48, 0.52);
           m.metalness = Math.max(m.metalness ?? 0.22, 0.26);
         }
-        m.color.multiply(new THREE.Color(spec.tint));
+        m.color.multiply(new Moon.Color(spec.tint));
         if (spec.emissive) {
-          m.emissive = new THREE.Color(spec.emissive);
+          m.emissive = new Moon.Color(spec.emissive);
           m.emissiveIntensity = (spec.emissiveIntensity || 0.2) * 0.85;
         }
         m.envMapIntensity = 2.05;
         m.roughness = Math.min(m.roughness ?? 0.42, 0.40);
         // v11.0 FIX: Eliminate 3rd-person belly/chest see-through backface culling from every angle
-        m.side = THREE.DoubleSide;
+        m.side = Moon.DoubleSide;
         m.depthWrite = true;
         m.transparent = false;
         m.alphaTest = 0;
 
         // v17.0 GPU Procedural Dragon Scales, Iridescent Striping & Sunlit Wing Subsurface Glow
         const seedVal = ((speciesId.charCodeAt(0) * 13 + speciesId.length * 37) % 97) * 0.13 + 1.0;
-        const emberCol = new THREE.Color(spec.breathColor || 0xff6a1a);
+        const emberCol = new Moon.Color(spec.breathColor || 0xff6a1a);
         m.onBeforeCompile = (shader) => {
           shader.uniforms.uScaleSeed = { value: seedVal };
           shader.uniforms.uEmberColor = { value: emberCol };
-          shader.uniforms.uSunDir = { value: new THREE.Vector3(0.56, 0.54, 0.62).normalize() };
+          shader.uniforms.uSunDir = { value: new Moon.Vector3(0.56, 0.54, 0.62).normalize() };
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', `#include <common>
               varying vec3 vDragObjPos;
@@ -165,39 +165,39 @@ export class DragonActorFactory {
       }
     });
 
-    const root = new THREE.Group();
-    const modelWrap = new THREE.Group();
+    const root = new Moon.Group();
+    const modelWrap = new Moon.Group();
     modelWrap.add(clone);
 
     // v11.0 SOLID ARMORED VENTRAL BELLY & STERNUM CORE
     // Prevents any gap or hollow see-through view when looking at the dragon's front/underbelly in 3rd-person
-    const ventralMat = new THREE.MeshStandardMaterial({
+    const ventralMat = new Moon.MeshStandardMaterial({
       map: pbr.albedo,
       normalMap: pbr.normal,
-      normalScale: new THREE.Vector2(1.75, 1.75),
+      normalScale: new Moon.Vector2(1.75, 1.75),
       roughnessMap: pbr.orm,
       aoMap: pbr.orm,
-      color: new THREE.Color(spec.tint).multiplyScalar(0.84),
+      color: new Moon.Color(spec.tint).multiplyScalar(0.84),
       roughness: 0.46,
       metalness: 0.28,
       envMapIntensity: 1.55,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
       depthWrite: true,
     });
-    const ventralPlateMat = new THREE.MeshStandardMaterial({
+    const ventralPlateMat = new Moon.MeshStandardMaterial({
       map: pbr.albedo,
       normalMap: pbr.normal,
-      normalScale: new THREE.Vector2(1.35, 1.35),
-      color: new THREE.Color(spec.tint).lerp(new THREE.Color(0xd8c3a5), 0.34),
+      normalScale: new Moon.Vector2(1.35, 1.35),
+      color: new Moon.Color(spec.tint).lerp(new Moon.Color(0xd8c3a5), 0.34),
       roughness: 0.42,
       metalness: 0.32,
       envMapIntensity: 1.6,
-      side: THREE.DoubleSide,
+      side: Moon.DoubleSide,
       depthWrite: true,
     });
-    const ventralCore = new THREE.Group();
+    const ventralCore = new Moon.Group();
     // v20.1 Ultra-smooth organically curved torso, neck & dorsal crest (high-subdivision curves, zero blocky polygons!)
-    const chestHull = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 24), ventralMat);
+    const chestHull = new Moon.Mesh(new Moon.SphereGeometry(0.62, 32, 24), ventralMat);
     chestHull.scale.set(0.94, 0.74, 1.88);
     chestHull.position.set(0, -0.08, -0.35);
     chestHull.castShadow = true;
@@ -205,13 +205,13 @@ export class DragonActorFactory {
     ventralCore.add(chestHull);
 
     // Smooth S-curved muscular dragon neck bridging saddle shoulders to skull (looks sleek & seamless in 1st-person POV!)
-    const neckCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.16, -0.32),
-      new THREE.Vector3(0, 0.28, -0.92),
-      new THREE.Vector3(0, 0.42, -1.52),
-      new THREE.Vector3(0, 0.48, -2.02),
+    const neckCurve = new Moon.CatmullRomCurve3([
+      new Moon.Vector3(0, 0.16, -0.32),
+      new Moon.Vector3(0, 0.28, -0.92),
+      new Moon.Vector3(0, 0.42, -1.52),
+      new Moon.Vector3(0, 0.48, -2.02),
     ]);
-    const neckMuscle = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 32, 0.33, 24, false), ventralMat);
+    const neckMuscle = new Moon.Mesh(new Moon.TubeGeometry(neckCurve, 32, 0.33, 24, false), ventralMat);
     neckMuscle.scale.set(0.96, 1.04, 1.0);
     neckMuscle.castShadow = true;
     neckMuscle.receiveShadow = true;
@@ -219,7 +219,7 @@ export class DragonActorFactory {
 
     // Sleek overlapping curved ventral belly scutes (smooth ellipsoids instead of flat boxes!)
     for (let s = 0; s < 7; s++) {
-      const scute = new THREE.Mesh(new THREE.SphereGeometry(0.38 - s * 0.025, 22, 16), ventralPlateMat);
+      const scute = new Moon.Mesh(new Moon.SphereGeometry(0.38 - s * 0.025, 22, 16), ventralPlateMat);
       scute.scale.set(1.12, 0.26, 0.68);
       scute.position.set(0, -0.36 + s * 0.032, -1.25 + s * 0.34);
       scute.rotation.x = -0.14;
@@ -227,11 +227,11 @@ export class DragonActorFactory {
     }
 
     // Smooth swept organic curved dorsal horns & neck crest (visible right in front of rider in 1st-person!)
-    const spineMat = new THREE.MeshStandardMaterial({
+    const spineMat = new Moon.MeshStandardMaterial({
       map: pbr.albedo,
       normalMap: pbr.normal,
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      color: new THREE.Color(spec.tint).lerp(new THREE.Color(0x2a1f1a), 0.38),
+      normalScale: new Moon.Vector2(1.15, 1.15),
+      color: new Moon.Color(spec.tint).lerp(new Moon.Color(0x2a1f1a), 0.38),
       roughness: 0.30,
       metalness: 0.45,
       envMapIntensity: 1.9,
@@ -242,28 +242,28 @@ export class DragonActorFactory {
       const baseZ = sp < 5 ? pt.z : (-0.30 + (sp - 4) * 0.34);
       const baseY = sp < 5 ? (pt.y + 0.28) : (0.44 - (sp - 4) * 0.035);
       const hLen = 0.26 - sp * 0.008;
-      const hornCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, hLen * 0.58, hLen * 0.28),
-        new THREE.Vector3(0, hLen * 0.92, hLen * 0.72),
+      const hornCurve = new Moon.CatmullRomCurve3([
+        new Moon.Vector3(0, 0, 0),
+        new Moon.Vector3(0, hLen * 0.58, hLen * 0.28),
+        new Moon.Vector3(0, hLen * 0.92, hLen * 0.72),
       ]);
-      const crestSpike = new THREE.Mesh(new THREE.TubeGeometry(hornCurve, 12, 0.042 - sp * 0.002, 12, false), spineMat);
+      const crestSpike = new Moon.Mesh(new Moon.TubeGeometry(hornCurve, 12, 0.042 - sp * 0.002, 12, false), spineMat);
       crestSpike.position.set(0, baseY, baseZ);
       ventralCore.add(crestSpike);
     }
     // Sweeping curved crown horns framing the dragon's head in 1st-person view
     for (const hx of [-1, 1]) {
-      const hCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(hx * 0.16, 0.62, -1.96),
-        new THREE.Vector3(hx * 0.30, 0.78, -1.62),
-        new THREE.Vector3(hx * 0.42, 0.88, -1.24),
+      const hCurve = new Moon.CatmullRomCurve3([
+        new Moon.Vector3(hx * 0.16, 0.62, -1.96),
+        new Moon.Vector3(hx * 0.30, 0.78, -1.62),
+        new Moon.Vector3(hx * 0.42, 0.88, -1.24),
       ]);
-      const crownHorn = new THREE.Mesh(new THREE.TubeGeometry(hCurve, 16, 0.048, 14, false), spineMat);
+      const crownHorn = new Moon.Mesh(new Moon.TubeGeometry(hCurve, 16, 0.048, 14, false), spineMat);
       ventralCore.add(crownHorn);
     }
-    const eyeMat = new THREE.MeshBasicMaterial({ color: spec.breathColor || 0xffaa22 });
+    const eyeMat = new Moon.MeshBasicMaterial({ color: spec.breathColor || 0xffaa22 });
     for (const ex of [-0.17, 0.17]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), eyeMat);
+      const eye = new Moon.Mesh(new Moon.SphereGeometry(0.055, 16, 12), eyeMat);
       eye.position.set(ex, 0.56, -2.08);
       ventralCore.add(eye);
     }
@@ -272,7 +272,7 @@ export class DragonActorFactory {
     root.add(modelWrap);
 
     // Dynamic firebreath mouth glow light (illuminates snout & ground when breathing fire!)
-    const breathLight = new THREE.PointLight(spec.breathColor || 0xff6a1a, 0, 26, 1.6);
+    const breathLight = new Moon.PointLight(spec.breathColor || 0xff6a1a, 0, 26, 1.6);
     breathLight.position.set(0, 0.65, -2.8);
     modelWrap.add(breathLight);
 
@@ -291,7 +291,7 @@ export class DragonActorFactory {
         clone.getObjectByName('Tail_2'),
         clone.getObjectByName('Tail_3'),
       ].filter(Boolean),
-      accessoryGroup: new THREE.Group(),
+      accessoryGroup: new Moon.Group(),
       riderSeatMesh: null,
     };
 
@@ -304,27 +304,27 @@ export class DragonActorFactory {
         }
       });
       if (!shoulderMat) {
-        shoulderMat = new THREE.MeshStandardMaterial({ color: (species && species.primaryHex) || 0x5c1816, roughness: 0.55, metalness: 0.18 });
+        shoulderMat = new Moon.MeshStandardMaterial({ color: (species && species.primaryHex) || 0x5c1816, roughness: 0.55, metalness: 0.18 });
       }
       for (const side of [-1, 1]) {
         const wingNode = side < 0 ? rig.wingL : rig.wingR;
         if (wingNode) {
           wingNode.position.x *= 0.74;
-          const wingBicep = new THREE.Mesh(new THREE.SphereGeometry(0.46, 26, 20), shoulderMat);
+          const wingBicep = new Moon.Mesh(new Moon.SphereGeometry(0.46, 26, 20), shoulderMat);
           wingBicep.scale.set(1.38, 0.74, 1.18);
           wingBicep.position.set(side * 0.12, 0.04, 0.02);
           wingNode.add(wingBicep);
         }
-        const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.58, 28, 22), shoulderMat);
+        const deltoid = new Moon.Mesh(new Moon.SphereGeometry(0.58, 28, 22), shoulderMat);
         deltoid.scale.set(1.20, 0.80, 1.42);
         deltoid.position.set(side * 0.60, 0.24, -0.22);
         ventralCore.add(deltoid);
-        const scapCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.16, 0.46, -0.16),
-          new THREE.Vector3(side * 0.46, 0.44, -0.20),
-          new THREE.Vector3(side * 0.76, 0.28, -0.24),
+        const scapCurve = new Moon.CatmullRomCurve3([
+          new Moon.Vector3(side * 0.16, 0.46, -0.16),
+          new Moon.Vector3(side * 0.46, 0.44, -0.20),
+          new Moon.Vector3(side * 0.76, 0.28, -0.24),
         ]);
-        const scapularRidge = new THREE.Mesh(new THREE.TubeGeometry(scapCurve, 18, 0.22, 16, false), shoulderMat);
+        const scapularRidge = new Moon.Mesh(new Moon.TubeGeometry(scapCurve, 18, 0.22, 16, false), shoulderMat);
         ventralCore.add(scapularRidge);
       }
     } catch {}
@@ -341,27 +341,27 @@ export class DragonActorFactory {
 
   _buildMountedRiderSilhouette() {
     // v16.0 Photorealistic PBR-Textured Armored Dragon Rider (chainmail/plate, crested helm, pauldrons, war-lance & tapestry cloak)
-    const g = new THREE.Group();
+    const g = new Moon.Group();
     if (!this._riderArmorMat) {
-      const tl = new THREE.TextureLoader();
+      const tl = new Moon.TextureLoader();
       const aMap = tl.load('./assets/textures/tex_rider_armor_albedo.jpg');
-      aMap.colorSpace = THREE.SRGBColorSpace;
-      aMap.wrapS = aMap.wrapT = THREE.RepeatWrapping;
+      aMap.colorSpace = Moon.SRGBColorSpace;
+      aMap.wrapS = aMap.wrapT = Moon.RepeatWrapping;
       aMap.repeat.set(2, 2);
       const aNrm = tl.load('./assets/textures/tex_rider_armor_normal.jpg');
-      aNrm.wrapS = aNrm.wrapT = THREE.RepeatWrapping;
+      aNrm.wrapS = aNrm.wrapT = Moon.RepeatWrapping;
       aNrm.repeat.set(2, 2);
-      this._riderArmorMat = new THREE.MeshStandardMaterial({
-        map: aMap, normalMap: aNrm, normalScale: new THREE.Vector2(1.1, 1.1),
+      this._riderArmorMat = new Moon.MeshStandardMaterial({
+        map: aMap, normalMap: aNrm, normalScale: new Moon.Vector2(1.1, 1.1),
         color: 0xd0d8e4, roughness: 0.34, metalness: 0.84
       });
       const cMap = tl.load('./assets/textures/tex_rider_cloak_albedo.jpg');
-      cMap.colorSpace = THREE.SRGBColorSpace;
-      this._riderCloakMat = new THREE.MeshStandardMaterial({
-        map: cMap, color: 0xc22b22, roughness: 0.72, metalness: 0.08, side: THREE.DoubleSide
+      cMap.colorSpace = Moon.SRGBColorSpace;
+      this._riderCloakMat = new Moon.MeshStandardMaterial({
+        map: cMap, color: 0xc22b22, roughness: 0.72, metalness: 0.08, side: Moon.DoubleSide
       });
-      this._riderGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a845, roughness: 0.28, metalness: 0.90 });
-      this._riderLeatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.82, metalness: 0.1 });
+      this._riderGoldMat = new Moon.MeshStandardMaterial({ color: 0xd9a845, roughness: 0.28, metalness: 0.90 });
+      this._riderLeatherMat = new Moon.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.82, metalness: 0.1 });
     }
     const armorMat = this._riderArmorMat;
     const cloakMat = this._riderCloakMat.clone();
@@ -369,57 +369,57 @@ export class DragonActorFactory {
     const leatherMat = this._riderLeatherMat;
 
     // Armored Cuirass & Waist Belt
-    const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.56, 14), armorMat);
+    const cuirass = new Moon.Mesh(new Moon.CylinderGeometry(0.22, 0.17, 0.56, 14), armorMat);
     cuirass.scale.set(1.15, 1.0, 0.82);
     cuirass.position.y = 0.34;
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.10, 12), leatherMat);
+    const belt = new Moon.Mesh(new Moon.CylinderGeometry(0.185, 0.195, 0.10, 12), leatherMat);
     belt.position.y = 0.14;
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), goldMat);
+    const buckle = new Moon.Mesh(new Moon.BoxGeometry(0.09, 0.09, 0.06), goldMat);
     buckle.position.set(0, 0.14, -0.17);
 
     // Sculpted Pauldrons, Arms & Gauntlets gripping reins + War-Lance
     for (const sx of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), armorMat);
+      const pauldron = new Moon.Mesh(new Moon.SphereGeometry(0.14, 12, 10), armorMat);
       pauldron.scale.set(1.15, 0.85, 1.1);
       pauldron.position.set(sx * 0.27, 0.54, 0);
-      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 6, 12), goldMat);
+      const trim = new Moon.Mesh(new Moon.TorusGeometry(0.12, 0.018, 6, 12), goldMat);
       trim.rotation.y = Math.PI / 2;
       trim.position.set(sx * 0.28, 0.52, 0);
-      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.30, 10), armorMat);
+      const upperArm = new Moon.Mesh(new Moon.CylinderGeometry(0.068, 0.058, 0.30, 10), armorMat);
       upperArm.position.set(sx * 0.28, 0.38, -0.06);
       upperArm.rotation.x = 0.55;
-      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.050, 0.28, 10), leatherMat);
+      const forearm = new Moon.Mesh(new Moon.CylinderGeometry(0.056, 0.050, 0.28, 10), leatherMat);
       forearm.position.set(sx * 0.22, 0.28, -0.22);
       forearm.rotation.x = 1.25;
       // Armored Thighs straddling dragon saddle
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.38, 10), armorMat);
+      const thigh = new Moon.Mesh(new Moon.CylinderGeometry(0.095, 0.075, 0.38, 10), armorMat);
       thigh.position.set(sx * 0.24, 0.04, -0.06);
       thigh.rotation.z = sx * 0.58;
       thigh.rotation.x = 0.35;
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.18), leatherMat);
+      const boot = new Moon.Mesh(new Moon.BoxGeometry(0.11, 0.18, 0.18), leatherMat);
       boot.position.set(sx * 0.36, -0.14, -0.14);
       g.add(pauldron, trim, upperArm, forearm, thigh, boot);
     }
 
     // Visored Greathelm + Gilded Plume Crest
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), armorMat);
+    const helm = new Moon.Mesh(new Moon.SphereGeometry(0.155, 14, 12), armorMat);
     helm.scale.set(0.92, 1.12, 1.05);
     helm.position.set(0, 0.76, -0.02);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.05, 0.12), goldMat);
+    const visor = new Moon.Mesh(new Moon.BoxGeometry(0.20, 0.05, 0.12), goldMat);
     visor.position.set(0, 0.76, -0.13);
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.26), cloakMat);
+    const crest = new Moon.Mesh(new Moon.BoxGeometry(0.04, 0.16, 0.26), cloakMat);
     crest.position.set(0, 0.92, 0.02);
 
     // Tall War-Lance in Right Hand
-    const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 2.3, 8), leatherMat);
+    const lance = new Moon.Mesh(new Moon.CylinderGeometry(0.022, 0.032, 2.3, 8), leatherMat);
     lance.position.set(0.30, 0.65, -0.45);
     lance.rotation.x = -0.68;
-    const lanceTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.36, 6), armorMat);
+    const lanceTip = new Moon.Mesh(new Moon.ConeGeometry(0.055, 0.36, 6), armorMat);
     lanceTip.position.set(0.30, 1.54, -1.18);
     lanceTip.rotation.x = -0.68;
 
     // Flowing Textured Tapestry Cloak (curved 2-segment cape)
-    const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.92, 4, 6), cloakMat);
+    const cloak = new Moon.Mesh(new Moon.PlaneGeometry(0.54, 0.92, 4, 6), cloakMat);
     cloak.position.set(0, 0.30, 0.30);
     cloak.rotation.x = 0.46;
 
@@ -435,9 +435,9 @@ export class DragonActorFactory {
     const set = new Set(equippedIds);
 
     if (set.has('royal_saddle')) {
-      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.26, 0.96), this.matCrimson);
+      const saddle = new Moon.Mesh(new Moon.BoxGeometry(0.74, 0.26, 0.96), this.matCrimson);
       saddle.position.set(0, 0.52, -0.15);
-      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 8, 18), this.matGold);
+      const trim = new Moon.Mesh(new Moon.TorusGeometry(0.42, 0.055, 8, 18), this.matGold);
       trim.rotation.x = Math.PI / 2;
       trim.position.set(0, 0.62, -0.15);
       rig.accessoryGroup.add(saddle, trim);
@@ -445,10 +445,10 @@ export class DragonActorFactory {
 
     if (set.has('wing_guards')) {
       for (const sx of [-1, 1]) {
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.28), this.matSteel);
+        const plate = new Moon.Mesh(new Moon.BoxGeometry(1.1, 0.12, 0.28), this.matSteel);
         plate.position.set(sx * 0.95, 0.36, -0.2);
         plate.rotation.z = sx * 0.14;
-        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 8), this.matGold);
+        const crest = new Moon.Mesh(new Moon.ConeGeometry(0.12, 0.38, 8), this.matGold);
         crest.rotation.z = -sx * Math.PI / 2;
         crest.position.set(sx * 1.55, 0.42, -0.2);
         rig.accessoryGroup.add(plate, crest);
@@ -456,28 +456,28 @@ export class DragonActorFactory {
     }
 
     if (set.has('ember_crown')) {
-      const crown = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 8, 16), this.matGold);
+      const crown = new Moon.Mesh(new Moon.TorusGeometry(0.28, 0.045, 8, 16), this.matGold);
       crown.rotation.x = Math.PI / 2;
       crown.position.set(0, 0.98, -2.05);
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), this.matEmberGem);
+      const gem = new Moon.Mesh(new Moon.OctahedronGeometry(0.14, 0), this.matEmberGem);
       gem.position.set(0, 1.12, -2.28);
       rig.accessoryGroup.add(crown, gem);
     }
 
     if (set.has('tail_banner')) {
-      const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.65), this.matCrimson);
+      const banner = new Moon.Mesh(new Moon.PlaneGeometry(0.55, 1.65), this.matCrimson);
       banner.rotation.x = Math.PI / 2;
       banner.position.set(0, 0.22, 2.75);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 8, 14), this.matGold);
+      const ring = new Moon.Mesh(new Moon.TorusGeometry(0.22, 0.04, 8, 14), this.matGold);
       ring.position.set(0, 0.22, 1.92);
       rig.accessoryGroup.add(banner, ring);
     }
 
     if (set.has('phoenix_amulet')) {
-      const plate = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), this.matGold);
+      const plate = new Moon.Mesh(new Moon.SphereGeometry(0.32, 14, 10), this.matGold);
       plate.scale.set(1.0, 0.85, 0.55);
       plate.position.set(0, 0.08, -1.25);
-      const heart = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this.matEmberGem);
+      const heart = new Moon.Mesh(new Moon.OctahedronGeometry(0.22, 0), this.matEmberGem);
       heart.position.set(0, 0.08, -1.46);
       rig.accessoryGroup.add(plate, heart);
     }
@@ -485,60 +485,60 @@ export class DragonActorFactory {
 
   createWalkableRider() {
     // v11.2 Sculpted 3D Medieval Dragon-Knight (full plate cuirass, pauldrons, visor helm, flowing cloak, 3D Longsword & Heater Shield!)
-    const root = new THREE.Group();
-    const steelMat   = new THREE.MeshStandardMaterial({ color: 0x6f7b8a, roughness: 0.28, metalness: 0.86 });
-    const darkSteel  = new THREE.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.38, metalness: 0.78 });
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.80, metalness: 0.08 });
-    const cloakMat   = new THREE.MeshStandardMaterial({ color: 0x8c1814, roughness: 0.74, side: THREE.DoubleSide });
-    const oakMat     = new THREE.MeshStandardMaterial({ color: 0x5c3c22, roughness: 0.78, metalness: 0.05 });
-    const bladeMat   = new THREE.MeshStandardMaterial({ color: 0xdbe5f0, roughness: 0.18, metalness: 0.94 });
+    const root = new Moon.Group();
+    const steelMat   = new Moon.MeshStandardMaterial({ color: 0x6f7b8a, roughness: 0.28, metalness: 0.86 });
+    const darkSteel  = new Moon.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.38, metalness: 0.78 });
+    const leatherMat = new Moon.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.80, metalness: 0.08 });
+    const cloakMat   = new Moon.MeshStandardMaterial({ color: 0x8c1814, roughness: 0.74, side: Moon.DoubleSide });
+    const oakMat     = new Moon.MeshStandardMaterial({ color: 0x5c3c22, roughness: 0.78, metalness: 0.05 });
+    const bladeMat   = new Moon.MeshStandardMaterial({ color: 0xdbe5f0, roughness: 0.18, metalness: 0.94 });
 
     // Sculpted V-tapered plate cuirass + gorget + waist faulds
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.21, 0.56, 12), steelMat);
+    const chest = new Moon.Mesh(new Moon.CylinderGeometry(0.30, 0.21, 0.56, 12), steelMat);
     chest.scale.set(1.12, 1.0, 0.76);
     chest.position.y = 1.34; chest.castShadow = true;
-    const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.28, 12), darkSteel);
+    const abdomen = new Moon.Mesh(new Moon.CylinderGeometry(0.21, 0.24, 0.28, 12), darkSteel);
     abdomen.scale.set(1.05, 1.0, 0.78);
     abdomen.position.y = 0.98;
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.10, 12), leatherMat);
+    const belt = new Moon.Mesh(new Moon.CylinderGeometry(0.25, 0.25, 0.10, 12), leatherMat);
     belt.scale.set(1.06, 1.0, 0.82); belt.position.y = 0.90;
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.06), this.matGold);
+    const buckle = new Moon.Mesh(new Moon.BoxGeometry(0.11, 0.11, 0.06), this.matGold);
     buckle.position.set(0, 0.90, -0.21);
-    const gorget = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.14, 12), steelMat);
+    const gorget = new Moon.Mesh(new Moon.CylinderGeometry(0.16, 0.22, 0.14, 12), steelMat);
     gorget.position.y = 1.64;
 
     // Armored Shoulder Pauldrons
-    const pauldronGeo = new THREE.SphereGeometry(0.17, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65);
-    const pauldronL = new THREE.Mesh(pauldronGeo, steelMat);
+    const pauldronGeo = new Moon.SphereGeometry(0.17, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65);
+    const pauldronL = new Moon.Mesh(pauldronGeo, steelMat);
     pauldronL.position.set(-0.36, 1.56, 0); pauldronL.rotation.z = 0.42;
-    const pauldronR = new THREE.Mesh(pauldronGeo, steelMat);
+    const pauldronR = new Moon.Mesh(pauldronGeo, steelMat);
     pauldronR.position.set( 0.36, 1.56, 0); pauldronR.rotation.z = -0.42;
 
     // Sculpted Greathelm with Visor Slit & Crimson Crest Plume
-    const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.32, 14), steelMat);
+    const helm = new Moon.Mesh(new Moon.CylinderGeometry(0.16, 0.17, 0.32, 14), steelMat);
     helm.scale.set(0.95, 1.0, 1.08); helm.position.y = 1.84; helm.castShadow = true;
-    const helmCrown = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), steelMat);
+    const helmCrown = new Moon.Mesh(new Moon.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), steelMat);
     helmCrown.position.y = 1.98;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.05), darkSteel);
+    const visor = new Moon.Mesh(new Moon.BoxGeometry(0.22, 0.045, 0.05), darkSteel);
     visor.position.set(0, 1.85, -0.17);
-    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 8), cloakMat);
+    const plume = new Moon.Mesh(new Moon.ConeGeometry(0.06, 0.34, 8), cloakMat);
     plume.position.set(0, 2.08, 0.12); plume.rotation.x = 0.85;
 
     // Flowing Royal Crimson Mantle / Cloak
-    const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.24, 2, 3), cloakMat);
+    const cloak = new Moon.Mesh(new Moon.PlaneGeometry(0.76, 1.24, 2, 3), cloakMat);
     cloak.position.set(0, 1.04, 0.24);
     cloak.rotation.x = 0.16;
 
     // Armored Legs with Knee Cops & Leather Boots
     const makeLeg = (sx) => {
-      const g = new THREE.Group(); g.position.set(sx * 0.14, 0.88, 0);
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.42, 10), darkSteel);
+      const g = new Moon.Group(); g.position.set(sx * 0.14, 0.88, 0);
+      const thigh = new Moon.Mesh(new Moon.CylinderGeometry(0.11, 0.095, 0.42, 10), darkSteel);
       thigh.position.y = -0.21;
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), steelMat);
+      const knee = new Moon.Mesh(new Moon.SphereGeometry(0.095, 10, 8), steelMat);
       knee.position.set(0, -0.43, -0.02);
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.075, 0.38, 10), steelMat);
+      const shin = new Moon.Mesh(new Moon.CylinderGeometry(0.088, 0.075, 0.38, 10), steelMat);
       shin.position.y = -0.64;
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.24), leatherMat);
+      const boot = new Moon.Mesh(new Moon.BoxGeometry(0.14, 0.12, 0.24), leatherMat);
       boot.position.set(0, -0.82, -0.05);
       g.add(thigh, knee, shin, boot);
       return g;
@@ -547,39 +547,39 @@ export class DragonActorFactory {
     const legR = makeLeg(1);
 
     // Left Arm + 3D Riveted Steel & Oak Heater Shield
-    const armL = new THREE.Group(); armL.position.set(-0.36, 1.52, 0);
-    const upperL = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.34, 10), darkSteel);
+    const armL = new Moon.Group(); armL.position.set(-0.36, 1.52, 0);
+    const upperL = new Moon.Mesh(new Moon.CylinderGeometry(0.085, 0.075, 0.34, 10), darkSteel);
     upperL.position.y = -0.17;
-    const foreL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.34, 10), steelMat);
+    const foreL = new Moon.Mesh(new Moon.CylinderGeometry(0.075, 0.065, 0.34, 10), steelMat);
     foreL.position.set(0, -0.46, -0.08); foreL.rotation.x = 0.35;
-    const shieldGrp = new THREE.Group();
+    const shieldGrp = new Moon.Group();
     shieldGrp.position.set(-0.12, -0.46, -0.18);
     shieldGrp.rotation.y = 0.45;
-    const shieldFace = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.74, 0.06), oakMat);
-    const shieldRim  = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.78, 0.04), steelMat);
+    const shieldFace = new Moon.Mesh(new Moon.BoxGeometry(0.56, 0.74, 0.06), oakMat);
+    const shieldRim  = new Moon.Mesh(new Moon.BoxGeometry(0.60, 0.78, 0.04), steelMat);
     shieldRim.position.z = 0.005;
-    const shieldBoss = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 8), this.matGold);
+    const shieldBoss = new Moon.Mesh(new Moon.SphereGeometry(0.10, 12, 8), this.matGold);
     shieldBoss.scale.set(1, 1, 0.45); shieldBoss.position.z = -0.04;
     shieldGrp.add(shieldRim, shieldFace, shieldBoss);
     armL.add(upperL, foreL, shieldGrp);
 
     // Right Arm + 3D Forged Steel Royal Longsword!
-    const armR = new THREE.Group(); armR.position.set(0.36, 1.52, 0);
-    const upperR = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.34, 10), darkSteel);
+    const armR = new Moon.Group(); armR.position.set(0.36, 1.52, 0);
+    const upperR = new Moon.Mesh(new Moon.CylinderGeometry(0.085, 0.075, 0.34, 10), darkSteel);
     upperR.position.y = -0.17;
-    const foreR = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.34, 10), steelMat);
+    const foreR = new Moon.Mesh(new Moon.CylinderGeometry(0.075, 0.065, 0.34, 10), steelMat);
     foreR.position.set(0, -0.46, -0.08); foreR.rotation.x = 0.45;
-    const swordGrp = new THREE.Group();
+    const swordGrp = new Moon.Group();
     swordGrp.position.set(0.02, -0.56, -0.22);
     swordGrp.rotation.x = -1.15;
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), leatherMat);
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), this.matGold);
+    const hilt = new Moon.Mesh(new Moon.CylinderGeometry(0.025, 0.025, 0.24, 8), leatherMat);
+    const pommel = new Moon.Mesh(new Moon.SphereGeometry(0.045, 8, 8), this.matGold);
     pommel.position.y = -0.14;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.045, 0.05), this.matGold);
+    const guard = new Moon.Mesh(new Moon.BoxGeometry(0.30, 0.045, 0.05), this.matGold);
     guard.position.y = 0.12;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.18, 0.022), bladeMat);
+    const blade = new Moon.Mesh(new Moon.BoxGeometry(0.075, 1.18, 0.022), bladeMat);
     blade.position.y = 0.72;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.20, 4), bladeMat);
+    const tip = new Moon.Mesh(new Moon.ConeGeometry(0.045, 0.20, 4), bladeMat);
     tip.position.y = 1.40; tip.rotation.y = Math.PI / 4;
     swordGrp.add(hilt, pommel, guard, blade, tip);
     armR.add(upperR, foreR, swordGrp);
@@ -641,9 +641,9 @@ export class WildDragonManager {
     this.wilds = [];
     this.skyBolts = [];
     this.spawnSeq = 0;
-    this._boltGeo = new THREE.SphereGeometry(0.95, 10, 8);
-    this._foeBoltMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
-    this._allyBoltMat = new THREE.MeshBasicMaterial({ color: 0x38ff9c });
+    this._boltGeo = new Moon.SphereGeometry(0.95, 10, 8);
+    this._foeBoltMat = new Moon.MeshBasicMaterial({ color: 0xff2a1a });
+    this._allyBoltMat = new Moon.MeshBasicMaterial({ color: 0x38ff9c });
   }
 
   clearWilds() {
@@ -658,25 +658,25 @@ export class WildDragonManager {
   }
 
   _buildFactionCrest(faction) {
-    const g = new THREE.Group();
+    const g = new Moon.Group();
     const isAlly = faction === 'ally';
     const color = isAlly ? 0x2eff8a : 0xff263b;
-    const beacon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.62, 0),
-      new THREE.MeshBasicMaterial({ color })
+    const beacon = new Moon.Mesh(
+      new Moon.OctahedronGeometry(0.62, 0),
+      new Moon.MeshBasicMaterial({ color })
     );
     beacon.position.set(0, 2.35, -0.15);
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.85, 0.08, 8, 18),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.78 })
+    const ring = new Moon.Mesh(
+      new Moon.TorusGeometry(0.85, 0.08, 8, 18),
+      new Moon.MeshBasicMaterial({ color, transparent: true, opacity: 0.78 })
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.set(0, 2.35, -0.15);
 
     // Distinct rider cloak tint for Friend (Emerald/Gold) vs Foe (Crimson/Obsidian)
-    const banner = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.75, 1.85),
-      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    const banner = new Moon.Mesh(
+      new Moon.PlaneGeometry(0.75, 1.85),
+      new Moon.MeshBasicMaterial({ color, side: Moon.DoubleSide, transparent: true, opacity: 0.85 })
     );
     banner.position.set(0, 1.35, 1.05);
     banner.rotation.x = 0.55;
@@ -820,7 +820,7 @@ export class WildDragonManager {
   }
 
   _spawnSkyBolt(origin, targetPos, faction) {
-    const mesh = new THREE.Mesh(
+    const mesh = new Moon.Mesh(
       this._boltGeo,
       (faction === 'foe' || faction === 'foe_sky') ? this._foeBoltMat : this._allyBoltMat
     );
@@ -898,7 +898,7 @@ export class WildDragonManager {
           if (distP < 150 && w.fireCd <= 0) {
             w.fireCd = 2.8 + Math.random() * 1.6;
             w.jawOpen = 1.0;
-            this._spawnSkyBolt(w.rig.root.position.clone().add(new THREE.Vector3(0, 1, 0)), playerPos, 'foe');
+            this._spawnSkyBolt(w.rig.root.position.clone().add(new Moon.Vector3(0, 1, 0)), playerPos, 'foe');
           }
         } else if (playerOnFoot && w.footProvokeTimer > 0 && playerPos && distP < 130) {
           // Only if directly shot by player arrow on foot: one brief flyby pass, then back to sky duels
@@ -911,7 +911,7 @@ export class WildDragonManager {
           if (w.fireCd <= 0) {
             w.fireCd = 5.5 + Math.random() * 2.5;
             w.jawOpen = 1.0;
-            this._spawnSkyBolt(w.rig.root.position.clone().add(new THREE.Vector3(0, 1, 0)), playerPos, 'foe');
+            this._spawnSkyBolt(w.rig.root.position.clone().add(new Moon.Vector3(0, 1, 0)), playerPos, 'foe');
           }
         } else if (nearAlly) {
           // Dramatic dragon-vs-dragon aerial duel in the sky!
@@ -924,7 +924,7 @@ export class WildDragonManager {
           if (nearAllyD < 145 && w.fireCd <= 0) {
             w.fireCd = 2.6 + Math.random() * 1.6;
             w.jawOpen = 1.0;
-            this._spawnSkyBolt(w.rig.root.position.clone().add(new THREE.Vector3(0, 1, 0)), nearAlly.rig.root.position, 'foe_sky');
+            this._spawnSkyBolt(w.rig.root.position.clone().add(new Moon.Vector3(0, 1, 0)), nearAlly.rig.root.position, 'foe_sky');
           }
         } else {
           const ang = time * w.speed + w.phase;

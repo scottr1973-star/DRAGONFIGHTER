@@ -2,7 +2,7 @@
  * ASTERBATTLE v6 — Photorealistic Star Corona & Anamorphic Lens Flare (lensFlare.js)
  * Procedural blazing distant star, horizontal anamorphic cinema streak, and soft radial halo.
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
 function makeStarCoronaTex() {
   const c = document.createElement('canvas');
@@ -17,8 +17,8 @@ function makeStarCoronaTex() {
   g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -44,8 +44,8 @@ function makeAnamorphicStreakTex() {
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, 512, 64);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -53,31 +53,31 @@ const coronaTex = makeStarCoronaTex();
 const streakTex = makeAnamorphicStreakTex();
 
 export function createKeyStarFlare(skin) {
-  const group = new THREE.Group();
+  const group = new Moon.Group();
   group.position.set(115, 165, -620);
 
-  const core = new THREE.Sprite(
-    new THREE.SpriteMaterial({
+  const core = new Moon.Sprite(
+    new Moon.SpriteMaterial({
       map: coronaTex,
       color: skin.sunColor,
       transparent: true,
       opacity: 0.95,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: Moon.AdditiveBlending,
       fog: false
     })
   );
   core.scale.set(150, 150, 1);
   group.add(core);
 
-  const streak = new THREE.Sprite(
-    new THREE.SpriteMaterial({
+  const streak = new Moon.Sprite(
+    new Moon.SpriteMaterial({
       map: streakTex,
       color: skin.laserColor,
       transparent: true,
       opacity: 0.72,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: Moon.AdditiveBlending,
       fog: false
     })
   );

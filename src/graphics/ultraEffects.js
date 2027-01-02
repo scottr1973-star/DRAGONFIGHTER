@@ -6,59 +6,15 @@
  * - Subtle translucent air-current wind wisps (replaces bright space-warp laser lines).
  * - Pooled dynamic explosion & fireball flash point lights.
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
 /**
  * Generates a realistic sky-dome HDR reflection cubemap via PMREMGenerator
  * with zenith sky, sunlit horizon band, bright solar disc, and natural ground bounce.
  */
-export function buildProceduralEnvMap(renderer, skin) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(skin.fogColor);
-
-  // Overhead sky zenith dome
-  const topPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(52, 52),
-    new THREE.MeshBasicMaterial({ color: skin.hemiTop, side: THREE.DoubleSide })
-  );
-  topPanel.position.set(0, 20, 0);
-  topPanel.rotation.x = Math.PI / 2;
-  envScene.add(topPanel);
-
-  // Warm solar disc for crisp specular glints on dragon scales, horns & water
-  const sunDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(7.5, 24),
-    new THREE.MeshBasicMaterial({ color: skin.sunColor, side: THREE.DoubleSide })
-  );
-  sunDisc.position.set(18, 16, 14);
-  sunDisc.lookAt(0, 0, 0);
-  envScene.add(sunDisc);
-
-  // Soft sunlit atmospheric horizon bounce (natural sky-warmth, not neon strips)
-  const horizonCol = new THREE.Color(skin.hemiTop).lerp(new THREE.Color(skin.sunColor), 0.35);
-  const horizonMat = new THREE.MeshBasicMaterial({ color: horizonCol, side: THREE.DoubleSide });
-  for (const sx of [-1, 1]) {
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(44, 10), horizonMat);
-    strip.position.set(sx * 22, 3, 0);
-    strip.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-    envScene.add(strip);
-  }
-
-  // Natural terrain/valley under-bounce
-  const floorBounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(48, 48),
-    new THREE.MeshBasicMaterial({ color: skin.hemiBottom, side: THREE.DoubleSide })
-  );
-  floorBounce.position.set(0, -20, 0);
-  floorBounce.rotation.x = -Math.PI / 2;
-  envScene.add(floorBounce);
-
-  const rt = pmrem.fromScene(envScene, 0.04);
-  pmrem.dispose();
-  return rt;
+export function buildProceduralEnvMap(renderer,skin){
+  const texture={sky:new Moon.Color(skin.hemiTop),ground:new Moon.Color(skin.hemiBottom),sun:new Moon.Color(skin.sunColor)};
+  return {texture,dispose(){this.texture=null}};
 }
 
 /**
@@ -84,8 +40,8 @@ function makeMistTexture() {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 160, 160);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -95,21 +51,21 @@ const sharedMistTex = makeMistTexture();
  * Natural drifting valley mist & high-altitude sunlit cloud banks.
  */
 export function createVolumetricNebulaField(skin, count = 28) {
-  const group = new THREE.Group();
+  const group = new Moon.Group();
   const clouds = [];
-  const mistA = new THREE.Color(skin.fogColor).lerp(new THREE.Color(skin.hemiTop), 0.55);
-  const mistB = new THREE.Color(skin.sunColor).lerp(new THREE.Color(0xffffff), 0.45);
+  const mistA = new Moon.Color(skin.fogColor).lerp(new Moon.Color(skin.hemiTop), 0.55);
+  const mistB = new Moon.Color(skin.sunColor).lerp(new Moon.Color(0xffffff), 0.45);
 
   for (let i = 0; i < count; i++) {
     const isHighCloud = i % 3 === 0;
-    const mat = new THREE.SpriteMaterial({
+    const mat = new Moon.SpriteMaterial({
       map: sharedMistTex,
       color: isHighCloud ? mistB : mistA,
       transparent: true,
       opacity: isHighCloud ? (0.16 + Math.random() * 0.10) : (0.12 + Math.random() * 0.09),
       depthWrite: false
     });
-    const sp = new THREE.Sprite(mat);
+    const sp = new Moon.Sprite(mat);
     const side = i % 2 === 0 ? -1 : 1;
     sp.position.set(
       isHighCloud ? (Math.random() - 0.5) * 110 : side * (22 + Math.random() * 26),
@@ -166,15 +122,15 @@ export function createWarpStreaks(skin, count = 90) {
     positions[i * 6 + 4] = y;
     positions[i * 6 + 5] = z - len;
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const wispCol = new THREE.Color(skin.hemiTop).lerp(new THREE.Color(0xffffff), 0.5);
-  const mat = new THREE.LineBasicMaterial({
+  const geo = new Moon.BufferGeometry();
+  geo.setAttribute('position', new Moon.BufferAttribute(positions, 3));
+  const wispCol = new Moon.Color(skin.hemiTop).lerp(new Moon.Color(0xffffff), 0.5);
+  const mat = new Moon.LineBasicMaterial({
     color: wispCol,
     transparent: true,
     opacity: 0.22
   });
-  const lines = new THREE.LineSegments(geo, mat);
+  const lines = new Moon.LineSegments(geo, mat);
 
   return {
     lines,
@@ -212,7 +168,7 @@ export class ExplosionLightPool {
   constructor(scene, poolSize = 4) {
     this.lights = [];
     for (let i = 0; i < poolSize; i++) {
-      const light = new THREE.PointLight(0xffaa44, 0, 110, 1.5);
+      const light = new Moon.PointLight(0xffaa44, 0, 110, 1.5);
       light.visible = false;
       scene.add(light);
       this.lights.push({ light, life: 0, maxLife: 0.4, peak: 12 });

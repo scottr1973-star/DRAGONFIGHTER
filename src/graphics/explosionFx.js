@@ -4,7 +4,7 @@
  * directional molten spark streaks, and tumbling glowing hull debris.
  * Zero external textures required — generated once on offscreen canvases for 60fps.
  */
-import * as THREE from 'three';
+import * as Moon from '../../moonstone/index.mjs';
 
 function makeFireballTexture() {
   const c = document.createElement('canvas');
@@ -37,8 +37,8 @@ function makeFireballTexture() {
     ctx.arc(rx, ry, rad, 0, Math.PI * 2);
     ctx.fill();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -62,8 +62,8 @@ function makeSmokeTexture() {
     ctx.arc(rx, ry, rad, 0, Math.PI * 2);
     ctx.fill();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -79,8 +79,8 @@ function makeShockwaveTexture() {
   g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new Moon.CanvasTexture(c);
+  tex.colorSpace = Moon.SRGBColorSpace;
   return tex;
 }
 
@@ -88,10 +88,10 @@ const fireTex = makeFireballTexture();
 const smokeTex = makeSmokeTexture();
 const waveTex = makeShockwaveTexture();
 
-const debrisGeo = new THREE.BoxGeometry(0.48, 0.14, 0.34);
-const sparkGeo = new THREE.CylinderGeometry(0.035, 0.01, 1.45, 5);
+const debrisGeo = new Moon.BoxGeometry(0.48, 0.14, 0.34);
+const sparkGeo = new Moon.CylinderGeometry(0.035, 0.01, 1.45, 5);
 sparkGeo.rotateX(Math.PI / 2);
-const waveGeo = new THREE.PlaneGeometry(2.6, 2.6);
+const waveGeo = new Moon.PlaneGeometry(2.6, 2.6);
 
 export class VolumetricExplosionManager {
   constructor(scene, lightPool) {
@@ -101,26 +101,26 @@ export class VolumetricExplosionManager {
   }
 
   spawn(pos, colorHex = 0xff8822, scale = 1.0, ultra = true) {
-    const group = new THREE.Group();
+    const group = new Moon.Group();
     group.position.copy(pos);
 
     if (this.lightPool) {
       this.lightPool.trigger(pos, colorHex, scale * 1.25, ultra);
     }
 
-    const baseCol = new THREE.Color(colorHex);
-    const coolCol = new THREE.Color(0x881408);
+    const baseCol = new Moon.Color(colorHex);
+    const coolCol = new Moon.Color(0x881408);
 
     // 1. Blinding white-hot core flash
-    const flashMat = new THREE.SpriteMaterial({
+    const flashMat = new Moon.SpriteMaterial({
       map: fireTex,
       color: 0xffffff,
       transparent: true,
       opacity: 1.0,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      blending: Moon.AdditiveBlending
     });
-    const flash = new THREE.Sprite(flashMat);
+    const flash = new Moon.Sprite(flashMat);
     flash.scale.setScalar(3.2 * scale);
     group.add(flash);
 
@@ -128,16 +128,16 @@ export class VolumetricExplosionManager {
     const fireballs = [];
     const fbCount = ultra ? Math.round(7 + scale * 3.5) : 5;
     for (let i = 0; i < fbCount; i++) {
-      const mat = new THREE.SpriteMaterial({
+      const mat = new Moon.SpriteMaterial({
         map: fireTex,
         color: i % 3 === 0 ? 0xffeedd : colorHex,
         transparent: true,
         opacity: 0.92,
         depthWrite: false,
-        blending: THREE.AdditiveBlending
+        blending: Moon.AdditiveBlending
       });
-      const sp = new THREE.Sprite(mat);
-      const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+      const sp = new Moon.Sprite(mat);
+      const dir = new Moon.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
       sp.position.copy(dir).multiplyScalar(Math.random() * 0.65 * scale);
       const baseScale = (1.6 + Math.random() * 2.1) * scale;
       sp.scale.setScalar(baseScale * 0.45);
@@ -155,15 +155,15 @@ export class VolumetricExplosionManager {
     const smokes = [];
     const smCount = ultra ? Math.round(5 + scale * 2.5) : 3;
     for (let i = 0; i < smCount; i++) {
-      const mat = new THREE.SpriteMaterial({
+      const mat = new Moon.SpriteMaterial({
         map: smokeTex,
         color: 0x3a3238,
         transparent: true,
         opacity: 0.0,
         depthWrite: false
       });
-      const sp = new THREE.Sprite(mat);
-      const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+      const sp = new Moon.Sprite(mat);
+      const dir = new Moon.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
       sp.position.copy(dir).multiplyScalar(0.35 * scale);
       const baseScale = (2.4 + Math.random() * 2.6) * scale;
       sp.scale.setScalar(baseScale * 0.5);
@@ -178,16 +178,16 @@ export class VolumetricExplosionManager {
     // 4. Dual feathered shockwave blast rings
     const waves = [];
     for (let w = 0; w < 2; w++) {
-      const mat = new THREE.MeshBasicMaterial({
+      const mat = new Moon.MeshBasicMaterial({
         map: waveTex,
         color: w === 0 ? colorHex : 0xffe4b8,
         transparent: true,
         opacity: w === 0 ? 0.92 : 0.68,
-        side: THREE.DoubleSide,
+        side: Moon.DoubleSide,
         depthWrite: false,
-        blending: THREE.AdditiveBlending
+        blending: Moon.AdditiveBlending
       });
-      const mesh = new THREE.Mesh(waveGeo, mat);
+      const mesh = new Moon.Mesh(waveGeo, mat);
       if (w === 1) {
         mesh.rotation.x = Math.PI * 0.45;
         mesh.rotation.y = Math.random() * Math.PI;
@@ -202,20 +202,20 @@ export class VolumetricExplosionManager {
     const spCount = ultra ? Math.round(14 * Math.min(2.0, scale)) : 8;
     for (let i = 0; i < spCount; i++) {
       const isDebris = i % 4 === 0;
-      const mat = new THREE.MeshBasicMaterial({
+      const mat = new Moon.MeshBasicMaterial({
         color: isDebris ? 0xffbb66 : (i % 2 === 0 ? 0xffffff : colorHex),
         transparent: true,
         opacity: 1.0,
-        blending: THREE.AdditiveBlending
+        blending: Moon.AdditiveBlending
       });
-      const m = new THREE.Mesh(isDebris ? debrisGeo : sparkGeo, mat);
-      const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+      const m = new Moon.Mesh(isDebris ? debrisGeo : sparkGeo, mat);
+      const dir = new Moon.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
       const spd = (isDebris ? 10 + Math.random() * 16 : 22 + Math.random() * 34) * scale;
       m.lookAt(dir);
       m.userData = {
         vel: dir.multiplyScalar(spd),
         isDebris,
-        spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9)
+        spin: new Moon.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9)
       };
       m.scale.setScalar((isDebris ? 0.75 : 0.65) + Math.random() * 0.7 * scale);
       group.add(m);
@@ -244,7 +244,7 @@ export class VolumetricExplosionManager {
   spawnBossCascade(pos, colorHex, ultra = true) {
     this.spawn(pos, colorHex, 2.35, ultra);
     for (let k = 1; k <= 3; k++) {
-      const offset = new THREE.Vector3(
+      const offset = new Moon.Vector3(
         (Math.random() - 0.5) * 9,
         (Math.random() - 0.5) * 6,
         (Math.random() - 0.5) * 6

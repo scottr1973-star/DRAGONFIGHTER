@@ -1,9 +1,35 @@
-const CACHE_NAME = 'dragon-fighter-v20-3-photoreal-bow-arm';
+const CACHE_NAME = 'dragon-fighter-moonstone-02';
 const CORE_ASSETS = [
   './',
   './index.html',
   './openworld.html',
   './manifest.json',
+  './moonstone/index.mjs',
+  './moonstone/loader.mjs',
+  './moonstone/materials.mjs',
+  './moonstone/render.mjs',
+  './moonstone/shadows.mjs',
+  './moonstone/shading.mjs',
+  './moonstone/transforms.mjs',
+  './src/audio/DragonAudio.js',
+  './src/graphics/explosionFx.js',
+  './src/graphics/fireballFx.js',
+  './src/graphics/lensFlare.js',
+  './src/graphics/photoGradePass.js',
+  './src/graphics/realmFoliage.js',
+  './src/graphics/ultraEffects.js',
+  './src/graphics/waterShader.js',
+  './src/main.js',
+  './src/openworld/CombatSystem.js',
+  './src/openworld/DragonActors.js',
+  './src/openworld/DragonCatalog.js',
+  './src/openworld/OpenWorldBuilder.js',
+  './src/openworld/PhotoCanopy.js',
+  './src/openworld/openworldMain.js',
+  './src/skins/realmRegistry.js',
+  './src/world/bioRig.js',
+  './src/world/dragonFactory.js',
+
   './assets/dragon_fighter_splash.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -29,7 +55,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith("dragon-fighter-") && k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
