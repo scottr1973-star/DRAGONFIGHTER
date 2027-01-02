@@ -58,11 +58,25 @@ uniform sampler2D albedoTex,normalTex,metalTex,emissionTex,envTex,aoTex;
 uniform vec2 tiling,offset,normalStrength;
 uniform vec3 emission,sky,ground,sun,key;
 uniform float rough,metal,exposure,cut,envGain,coat;
+uniform float photoWeather,architectureGround,photoRelief;
+float archHash(vec3 p){return fract(sin(dot(p,vec3(131.7,73.1,269.3)))*43758.5453);}
+float archNoise(vec3 p){
+ vec3 q=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(archHash(q),archHash(q+vec3(1,0,0)),f.x),mix(archHash(q+vec3(0,1,0)),archHash(q+vec3(1,1,0)),f.x),f.y),
+ mix(mix(archHash(q+vec3(0,0,1)),archHash(q+vec3(1,0,1)),f.x),mix(archHash(q+vec3(0,1,1)),archHash(q+vec3(1,1,1)),f.x),f.y),f.z);
+}
 uniform bool unlit,hasNormal,hasEnv,particles;
 uniform vec4 bulbs[8];uniform vec3 power[8];uniform int nLights;
 void main(){
  vec2 tc=particles?gl_PointCoord:texCoord*tiling+offset;
  vec4 diffuseColor=texture(albedoTex,tc)*base*tint;
+ if(photoWeather>0.){
+  // Broad damp/no-damp variation and a gentle grounded patina. Fine
+  // structure, color and material identity still come from the photograph.
+  float variation=archNoise(P*.37)*.63+archNoise(P*1.11)*.37;
+  float damp=1.-smoothstep(.1,3.3,P.y-architectureGround);
+  diffuseColor.rgb*=mix(vec3(1.035),vec3(.68,.74,.65),photoWeather*(variation+.6*damp));
+ }
  diffuseColor.a*=1.-smoothstep(.65,1.,length(branchCoord));
  if(diffuseColor.a<cut)discard;
  #include <color_fragment>
@@ -73,16 +87,32 @@ void main(){
  vec3 v=normalize(cameraPosition-P);
  vec3 n=length(N)>.00001?normalize(N):v;
  if(dot(n,v)<0.)n=-n;
- if(hasNormal){
-  vec3 t=dFdx(P)*dFdy(tc).y-dFdy(P)*dFdx(tc).y;
-  t-=n*dot(n,t);
-  if(length(t)>1e-7){
-   t=normalize(t);vec3 bump=texture(normalTex,tc).xyz*2.-1.;
-   n=normalize(mat3(t,cross(n,t),n)*vec3(bump.xy*normalStrength,bump.z));
+ vec3 geometricNormal=n;
+ if(hasNormal||photoRelief>0.){
+  vec3 px=dFdx(P),py=dFdy(P);
+  vec2 tx=dFdx(tc),ty=dFdy(tc);
+  float determinant=tx.x*ty.y-tx.y*ty.x;
+  if(abs(determinant)>1e-10){
+   vec3 t=(px*ty.y-py*tx.y)*sign(determinant);
+   vec3 b=(py*tx.x-px*ty.x)*sign(determinant);
+   t-=n*dot(n,t);
+   if(length(t)>1e-7&&length(b)>1e-7){
+    t=normalize(t);b=normalize(cross(n,t))*sign(dot(cross(n,t),b));
+    vec3 bump=vec3(0.,0.,1.);
+    if(hasNormal)bump=texture(normalTex,tc).xyz*2.-1.;
+    else{
+     vec2 ds=2./vec2(textureSize(albedoTex,0));
+     vec3 l=vec3(.299,.587,.114);
+     float dx=dot(texture(albedoTex,tc+vec2(ds.x,0.)).rgb-texture(albedoTex,tc-vec2(ds.x,0.)).rgb,l);
+     float dy=dot(texture(albedoTex,tc+vec2(0.,ds.y)).rgb-texture(albedoTex,tc-vec2(0.,ds.y)).rgb,l);
+     bump=normalize(vec3(-dx*photoRelief,-dy*photoRelief,1.));
+    }
+    n=normalize(mat3(t,b,n)*vec3(bump.xy*normalStrength,bump.z));
+   }
   }
  }
  float r=clamp(roughnessFactor,.06,1.),m=metal*texture(metalTex,tc).b;
- vec3 directSun=sun*sunlight(n);
+ vec3 directSun=sun*sunlight(geometricNormal);
  vec3 diffuse=mix(ground,sky,n.y*.5+.5)*.32+directSun*max(dot(n,key),0.);
  for(int i=0;i<nLights;i++){
   vec3 d=bulbs[i].xyz-P;

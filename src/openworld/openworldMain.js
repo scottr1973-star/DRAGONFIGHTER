@@ -472,18 +472,20 @@ function transitionToRealm(realmId) {
     realmChips.forEach((chip) => chip.classList.toggle('active', chip.dataset.realm === def.id));
 
     // Respawn player cleanly above the new realm's valley settlement
-    state.dragonPos.set(185, 38, 235);
+    state.dragonPos.set(185, Math.max(42,getTerrainHeight(185,258)+22), 258);
     state.dragonYaw = Math.PI;
     state.dragonPitch = 0;
     state.dragonRoll = 0;
     state.fpLookYaw = 0;
     state.fpLookPitch = 0;
     if (state.mode === 'FOOT') {
-      const gy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(185, 225));
-      state.riderPos.set(185, gy, 225);
-      state.dragonPos.set(192, gy + 1.3, 222);
+      const gy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(185, 253));
+      state.riderPos.set(185, gy, 253);
+      state.dragonPos.set(192, gy + 1.3, 255);
     }
 
+    camera.position.copy(state.mode==='FOOT'?state.riderPos:state.dragonPos);
+    camera.position.y+=state.mode==='FOOT'?1.78:9;
     // Stream realm-pure wild sky dragons & warrior NPCs + bow/arrows
     wildManager.spawnWildDragons(def.id);
     combat.spawnRealmEncounters(def.id, def.landmarks, world.forestGroves);
@@ -1689,7 +1691,9 @@ function animate(now) {
       for (const eb of world.enterableBuildings) {
         const dDoor = Math.hypot(activePos.x - eb.doorX, activePos.z - eb.doorZ);
         const dCenter = Math.hypot(activePos.x - eb.x, activePos.z - eb.z);
-        if (dDoor < 7.5 || dCenter < eb.radius + 3.2) {
+        if (eb.structure?.visible===false) continue;
+        const atUpperDoor=eb.upperEntrance&&dDoor<3.2&&Math.abs(activePos.y-eb.doorY)<2.2;
+        if (atUpperDoor || (!eb.upperEntrance && (dDoor < 7.5 || dCenter < eb.radius + 3.2))) {
           prompt = { type: 'enter_building', bldg: eb, text: `[E] / TAP — ENTER ${eb.label.toUpperCase()}` };
           break;
         }

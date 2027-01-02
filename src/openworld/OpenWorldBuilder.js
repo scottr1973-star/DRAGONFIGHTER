@@ -1,3 +1,4 @@
+import {materialScale,scaleSurface,solid,column,gableRoof,sweepingRoof,photoOpening,archMasonry,courseBand,batchDetails,fabricAwning,landmarkPanels} from './ArchitectureDetail.js';
 import {canopyFactory} from './PhotoCanopy.js';
 // Dragon Fighter v10.0 — Realm-Pure Streaming Open World Builder
 // Strict 1-theme-per-world architecture (ZERO cross-pollination), seamless 360° sky & horizon blending,
@@ -539,6 +540,7 @@ export class OpenWorldBuilder {
     this.portals = [];
     this.destructibles = [];
     this.enterableBuildings = [];
+    this.climbableRoots = [];
     this.debris = [];
     this.firePatches = [];
     this.shockwaves = [];
@@ -1352,6 +1354,7 @@ export class OpenWorldBuilder {
       { x: -40 + Math.sin(290 * 0.012) * 75, z: 290, rotY: 0, span: 96, height: 22 },
       { x: 10, z: -16, rotY: 0.25, span: 118, height: 28 },
     ];
+    const M=this._getArchMaterials();
     for (const b of bridges) {
       const grp = new Moon.Group();
       const deckY = WATER_LEVEL + b.height;
@@ -1359,17 +1362,32 @@ export class OpenWorldBuilder {
       deck.position.y = deckY; deck.castShadow = true; deck.receiveShadow = true;
       grp.add(deck);
       for (const pz of [-5.5, 5.5]) {
-        const parapet = new Moon.Mesh(new Moon.BoxGeometry(b.span, 1.8, 1.0), this.matStone);
+        const parapet = new Moon.Mesh(new Moon.BoxGeometry(b.span, 1.8, 1.0), M.stone);
         parapet.position.set(0, deckY + 1.8, pz); parapet.castShadow = true;
-        grp.add(parapet);
+        grp.add(scaleSurface(parapet));
+        solid(grp,M.stone,b.span,.34,1.32,0,deckY+2.78,pz);
       }
       for (let i = 0; i < 4; i++) {
         const px = -b.span * 0.38 + (i / 3) * (b.span * 0.76);
         const pierH = b.height + 10;
-        const pier = new Moon.Mesh(new Moon.BoxGeometry(5.2, pierH, 13.0), this.matStone);
+        const pier = new Moon.Mesh(new Moon.BoxGeometry(5.2, pierH, 13.0), M.stone);
         pier.position.set(px, deckY - pierH * 0.5, 0);
         pier.castShadow = true; pier.receiveShadow = true;
-        grp.add(pier);
+        grp.add(scaleSurface(pier));
+        solid(grp,M.stone,6.1,.55,13.8,px,deckY-2.0,0);
+      }
+      const spacing=b.span*.76/3,half=spacing/2-2.6;
+      const spring=deckY-1.4-half-1.0;
+      for(let i=0;i<3;i++){
+        const mid=-b.span*.38+(i+.5)*spacing;
+        const bay=new Moon.Group();bay.position.x=mid;
+        for(let j=0;j<36;j++){
+          const x=-half+(j+.5)*2*half/36;
+          const low=spring+Math.sqrt(Math.max(0,half*half-x*x));
+          solid(bay,M.stone,2*half/36+.007,deckY-1.15-low,12,x,(deckY-1.15+low)/2,0);
+        }
+        archMasonry(bay,M.stone,M.stone,half,spring,12);
+        batchDetails(bay);grp.add(bay);
       }
       grp.position.set(b.x, 0, b.z);
       grp.rotation.y = b.rotY;
@@ -1421,19 +1439,49 @@ export class OpenWorldBuilder {
     this.gltfLoader.load(url, (gltf) => {
       if (mySeq !== this.loadSeq) return;
       const m = gltf.scene;
+      const M=this._getArchMaterials();
+      const size=new Moon.Box3().setFromObject(m).getSize(new Moon.Vector3());
+      // Scale to the original landmark site, not an arbitrary multiplier.
+      // The GLB files are already tens of metres wide.
+      const width = colliderR * 2.16;
+      const fittedScale=width/Math.max(size.x,size.z,1);
       m.position.set(x, y - 0.5, z);
-      m.scale.setScalar(scale);
+      m.scale.setScalar(fittedScale);
       m.rotation.y = rotY;
       m.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = true; o.receiveShadow = true;
-          if (o.material) o.material.envMapIntensity = 1.15;
+        if (!o.isMesh) return;
+        o.userData.architectureGround=y;
+        o.castShadow = true; o.receiveShadow = true;
+        const material=o.material;
+        if (!material) return;
+        const name=material.name;
+        if(['WarmHearthWindow','LanternGoldGlow','HearthFire'].includes(name)){
+          landmarkPanels(o,name,M);
+          material.emissiveIntensity=.18;material.color.multiplyScalar(.74);
         }
+        // Bind the higher-resolution existing authored surfaces and normals.
+        const replacements={
+          CastleStone:M.stone,RoyalSlateRoof:M.slate,
+          TerraceStone:M.stone,ImperialLacquer:M.pagoda,JadeRoofTile:M.jadeSlate,
+          FjordStone:M.coldStone,NorseTimber:M.stave,SnowShingles:M.slate,
+          TempleLimestone:M.aztec
+        };
+        if(replacements[name]){
+          // Preserve the glTF authored UVs (V grows downward in those assets).
+          // Convert once to the bottom-origin shared photograph coordinates
+          // while preserving baked repeat density.
+          const source=replacements[name];
+          const mat=source.clone();
+          const uv=o.geometry.attributes.uv;
+          if(uv)for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/(mat.map?.repeat.x||1),(1-uv.getY(i))/(mat.map?.repeat.y||1));
+          if(uv)uv.needsUpdate=true;
+          o.material=mat;
+        }
+        o.material.envMapIntensity=1.0;
       });
       this.realmGroup.add(m);
       if(colliderR>0)this.colliders.push({x,z,walls:this._landmarkWalls(m)});
-      this.climbableRoots = this.climbableRoots || [];
-      this.climbableRoots.push({ obj: m, x, z, r: Math.max(48, (typeof width === 'number' ? width * 1.15 : 55)) });
+      this.climbableRoots.push({obj:m,x,z,r:Math.hypot(size.x,size.z)*fittedScale/2+4});
     }, undefined, () => {});
 
   }
@@ -1912,39 +1960,43 @@ export class OpenWorldBuilder {
     const aztecTex = this._loadTex('./assets/textures/tex_aztec_temple_albedo.jpg', 2, 2, true);
     const winTex = this._loadTex('./assets/textures/arch_medieval_window.jpg', 1, 1, true);
     const doorTex = this._loadTex('./assets/textures/arch_medieval_door.jpg', 1, 1, true);
+    const staveNorm = this._loadTex('./assets/textures/tex_norse_stave_normal.jpg', 2, 2, false);
+    const pagodaNorm = this._loadTex('./assets/textures/tex_chinese_pagoda_normal.jpg', 2, 2, false);
+    const aztecNorm = this._loadTex('./assets/textures/tex_aztec_temple_normal.jpg', 2, 2, false);
 
     this._realArchMats = {
       timber: new Moon.MeshStandardMaterial({ map: timberTex, roughness: 0.86, metalness: 0.04 }),
       slate: new Moon.MeshStandardMaterial({ map: slateTex, roughness: 0.78, metalness: 0.08 }),
-      stone: new Moon.MeshStandardMaterial({ map: stoneTex, normalMap: stoneNorm, normalScale: new Moon.Vector2(0.85, 0.85), roughness: 0.88, metalness: 0.05 }),
-      darkWood: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.84, metalness: 0.05 }),
+      stone: new Moon.MeshStandardMaterial({ map: stoneTex, normalMap: stoneNorm, normalScale: new Moon.Vector2(1.06, 1.06), color:0xd4c9b8, roughness: 0.88, metalness: 0.03 }),
+      darkWood: new Moon.MeshStandardMaterial({ map: staveTex, normalMap:staveNorm, color:0xa49a87, roughness: 0.84, metalness: 0.03 }),
       goldTrim: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('hammered_gold'), roughness: 0.32, metalness: 0.82 }),
       bannerRed: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('banner_damask'), roughness: 0.72, side: Moon.DoubleSide }),
-      pagoda: new Moon.MeshStandardMaterial({ map: pagodaTex, roughness: 0.70, metalness: 0.10 }),
-      pagodaRoof: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('jade_roof_tile'), roughness: 0.42, metalness: 0.24 }),
-      stave: new Moon.MeshStandardMaterial({ map: staveTex, roughness: 0.88, metalness: 0.06 }),
-      aztec: new Moon.MeshStandardMaterial({ map: aztecTex, roughness: 0.86, metalness: 0.06 }),
-      win: new Moon.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new Moon.Color(0xffaa38), emissiveIntensity: 1.45, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      pagoda: new Moon.MeshStandardMaterial({ map: pagodaTex, normalMap:pagodaNorm, roughness: 0.75, metalness: 0.02 }),
+      pagodaRoof: new Moon.MeshStandardMaterial({ map: slateTex, color:0x6ba79b, roughness: 0.55, metalness: 0.10 }),
+      jadeSlate: new Moon.MeshStandardMaterial({ map: slateTex, color:0x9bbdb0, roughness:0.68 }),
+      coldStone: new Moon.MeshStandardMaterial({ map:stoneTex,normalMap:stoneNorm,color:0xb7bec6,roughness:0.89 }),
+      limestone: new Moon.MeshStandardMaterial({ map:stoneTex,normalMap:stoneNorm,color:0xc7b799,roughness:0.89 }),
+      iron: new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('wrought_iron'),color:0x9d9589,roughness:.65,metalness:.34 }),
+      stave: new Moon.MeshStandardMaterial({ map: staveTex, normalMap:staveNorm, roughness: 0.88, metalness: 0.02 }),
+      aztec: new Moon.MeshStandardMaterial({ map: aztecTex, normalMap:aztecNorm, roughness: 0.86, metalness: 0.02 }),
+      win: new Moon.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: new Moon.Color(0xffd2a1), emissiveIntensity: 0.045, roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       door: new Moon.MeshStandardMaterial({ map: doorTex, roughness: 0.82, metalness: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       water: new Moon.MeshStandardMaterial({ color: 0x166d7a, roughness: 0.12, metalness: 0.28 }),
       forgeGlow: new Moon.MeshStandardMaterial({ color: 0xff6214, emissive: new Moon.Color(0xff4e08), emissiveIntensity: 2.2, roughness: 0.4 }),
     };
-    return this._realArchMats;
+    const a=this._realArchMats;
+    for(const key of ['stone','coldStone','limestone'])materialScale(a[key],4.2,4.2);
+    for(const key of ['slate','pagodaRoof','jadeSlate']){materialScale(a[key],3.6,3.6);a[key].userData.photoRelief=1.6;a[key].userData.photoWeather=.16;}
+    materialScale(a.timber,6.5,5.8);a.timber.userData.photoRelief=1.0;materialScale(a.stave,5.5,5.5);
+    materialScale(a.darkWood,5.5,5.5);materialScale(a.pagoda,9,10.8);
+    materialScale(a.aztec,5.1,5.1);
+    return a;
   }
 
   // Helper: pitched 3D triangular prism gable roof
   _makeGableRoof(w, h, d, mat) {
-    const shape = new Moon.Shape();
-    shape.moveTo(-w * 0.5, 0);
-    shape.lineTo(w * 0.5, 0);
-    shape.lineTo(0, h);
-    shape.closePath();
-    const geo = new Moon.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
-    geo.translate(0, 0, -d * 0.5);
-    const mesh = new Moon.Mesh(geo, mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
+    const M=this._getArchMaterials();
+    return gableRoof(w,h,d,mat,mat===M.slate?M.timber:M.stone,M.darkWood);
   }
 
   // v12.0: 100% SOLID 3D ARCHITECTURAL BUILDINGS (Zero X-shaped fake billboards!)
@@ -1956,19 +2008,21 @@ export class OpenWorldBuilder {
     grp.rotation.y = rotY;
     grp.scale.setScalar(scale);
 
-    const addWin = (px, py, pz, ry, w = 2.0, h = 2.6) => {
-      const m = new Moon.Mesh(new Moon.PlaneGeometry(w, h), M.win);
-      m.position.set(px, py, pz);
-      m.rotation.y = ry;
-      grp.add(m);
+    const detail=new Moon.Group();
+    const addWin = (px,py,pz,ry,w=2,h=2.6) =>
+      photoOpening(detail,M.win,M.stone,px,py,pz,ry,w,h);
+    const addDoor = (px,py,pz,ry,w=2.6,h=4) =>
+      photoOpening(detail,M.door,M.darkWood,px,py,pz,ry,w,h,true);
+    const band=(w,d,y,h=.28,mat=M.stone)=>courseBand(detail,mat,w,d,y,h);
+    const masonryCorners=(w,d,bottom,height,mat=M.stone)=>{
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        for(let j=0;j<Math.ceil(height/.88);j++){
+          const hy=Math.min(.82,height-j*.88);
+          if(hy<.04)continue;
+          solid(detail,mat,j%2?.62:1.05,hy,j%2?1.05:.62,sx*w/2,bottom+j*.88+hy/2,sz*d/2);
+        }
+      }
     };
-    const addDoor = (px, py, pz, ry, w = 2.6, h = 4.0) => {
-      const m = new Moon.Mesh(new Moon.PlaneGeometry(w, h), M.door);
-      m.position.set(px, py, pz);
-      m.rotation.y = ry;
-      grp.add(m);
-    };
-
     if (kind === 'tavern') {
       // Stone lower story + overhanging half-timbered upper story + steep slate gable roof + chimney + porch
       const base = new Moon.Mesh(new Moon.BoxGeometry(15.5, 5.2, 11.5), M.stone);
@@ -1989,6 +2043,12 @@ export class OpenWorldBuilder {
         grp.add(post);
       }
       grp.add(base, upper, roof, chimney, awning);
+      band(16.85,12.85,5.28,.42,M.darkWood);
+      band(16.9,12.9,10.42,.38,M.darkWood);
+      masonryCorners(15.5,11.5,0,5.2);
+      solid(detail,M.stone,2.4,.38,2.4,5.2,17,-2.8);
+      for(const z of [-6.40,6.40])for(const xx of [-7.8,-.35,7.8])
+        solid(detail,M.darkWood,.28,5.35,.23,xx,7.9,z);
       addDoor(0, 2.0, 5.94, 0, 2.6, 3.9);
       for (const wx of [-4.6, 4.6]) {
         addWin(wx, 3.0, 5.94, 0, 2.1, 2.5);
@@ -2013,11 +2073,15 @@ export class OpenWorldBuilder {
       leanRoof.position.set(1.5, 4.8, 7.6); leanRoof.rotation.x = 0.22;
       const hearth = new Moon.Mesh(new Moon.BoxGeometry(3.2, 1.8, 2.2), M.stone);
       hearth.position.set(-1.2, 0.9, 6.4);
-      const fire = new Moon.Mesh(new Moon.BoxGeometry(2.2, 0.8, 1.2), M.forgeGlow);
-      fire.position.set(-1.2, 1.9, 6.4);
+      const fire = this._createRealisticFlameCluster(1.8,1.45,true);
+      fire.position.set(-1.2,1.7,6.4);
       const anvil = new Moon.Mesh(new Moon.BoxGeometry(1.4, 1.1, 0.8), M.darkWood);
       anvil.position.set(2.8, 0.55, 7.6);
       grp.add(hall, roof, stack, leanRoof, hearth, fire, anvil);
+      masonryCorners(13.5,10.5,0,6.4);
+      band(13.8,10.8,6.3,.32);band(14,11,0.45,.55);
+      for(const xx of [-2.5,5.2])solid(grp,M.darkWood,.36,4.6,.36,xx,2.3,9.4);
+      solid(detail,M.stone,3.0,.55,3,-4.5,14.1,-2.5);
       addDoor(3.2, 2.0, 5.46, 0, 2.5, 3.8);
       addWin(-3.4, 3.6, 5.46, 0, 2.1, 2.5);
       addWin(6.94, 3.6, 0, Math.PI / 2, 2.1, 2.5);
@@ -2026,9 +2090,15 @@ export class OpenWorldBuilder {
       // Grand 3D stone cathedral nave + twin square bell towers with steep slate spires & gilded crosses
       const nave = new Moon.Mesh(new Moon.BoxGeometry(14.5, 11.5, 22.0), M.stone);
       nave.position.y = 5.75; nave.castShadow = true; nave.receiveShadow = true;
-      const naveRoof = this._makeGableRoof(16.0, 7.2, 23.2, M.slate);
+      const naveRoof = gableRoof(16.0,7.2,23.2,M.slate,M.stone,M.darkWood);
       naveRoof.position.y = 11.45;
       grp.add(nave, naveRoof);
+      band(15.2,22.7,.5,.65);band(15.2,22.7,11.3,.42);
+      for(const side of [-1,1])for(const zz of [-9,-3,3,9]){
+        solid(detail,M.stone,1.35,8.8,1.25,side*7.45,4.4,zz);
+        solid(detail,M.stone,1.6,1.0,1.55,side*7.45,.5,zz);
+        solid(detail,M.stone,1.5,.55,1.4,side*7.45,8.78,zz);
+      }
       for (const tx of [-5.8, 5.8]) {
         const tower = new Moon.Mesh(new Moon.BoxGeometry(5.6, 20.5, 5.6), M.stone);
         tower.position.set(tx, 10.25, 9.2); tower.castShadow = true;
@@ -2039,6 +2109,10 @@ export class OpenWorldBuilder {
         const crossH = new Moon.Mesh(new Moon.BoxGeometry(1.4, 0.24, 0.24), M.goldTrim);
         crossH.position.set(tx, 32.3, 9.2);
         grp.add(tower, spire, crossV, crossH);
+        for(const yy of [.5,11.7,18.6,20.3])
+          solid(detail,M.stone,6.0,.38,6.0,tx,yy,9.2);
+        for(const sx of [-1,1])for(const sz of [-1,1])
+          solid(detail,M.stone,.72,19.8,.72,tx+sx*2.68,10.1,9.2+sz*2.68);
         addWin(tx, 16.0, 12.06, 0, 2.0, 3.2);
         addWin(tx, 9.5, 12.06, 0, 1.9, 2.8);
       }
@@ -2059,6 +2133,9 @@ export class OpenWorldBuilder {
       const chimney = new Moon.Mesh(new Moon.BoxGeometry(1.6, 4.8, 1.6), M.stone);
       chimney.position.set(3.4, 10.2, -1.8);
       grp.add(base, upper, roof, chimney);
+      band(11.9,9.7,3.45,.32,M.darkWood);band(11.9,9.7,7.03,.32,M.darkWood);
+      masonryCorners(11,8.8,0,3.4);
+      solid(detail,M.stone,1.96,.32,1.96,3.4,12.65,-1.8);
       addDoor(0, 1.75, 4.46, 0, 2.2, 3.4);
       addWin(-3.4, 5.2, 4.76, 0, 1.8, 2.2);
       addWin(3.4, 5.2, 4.76, 0, 1.8, 2.2);
@@ -2086,20 +2163,28 @@ export class OpenWorldBuilder {
         hub.add(bladeGrp);
       }
       grp.add(tower, cap, hub);
+      column(detail,M.stone,4.4,4.6,.38,0,17.75,0,24);
+      column(detail,M.stone,5.9,6.1,.5,0,.5,0,24);
+      for(const a of [Math.PI/2,Math.PI,Math.PI*1.5])
+        addWin(Math.sin(a)*4.75,9.5,Math.cos(a)*4.75,a,1.7,2.3);
       addDoor(0, 1.9, 5.55, 0, 2.2, 3.6);
       addWin(0, 9.5, 4.85, 0, 1.7, 2.3);
       if (!this.windmillHubs) this.windmillHubs = [];
       this.windmillHubs.push(hub);
     } else if (kind === 'fountain') {
-      const basin = new Moon.Mesh(new Moon.CylinderGeometry(5.6, 6.2, 1.5, 8), M.stone);
+      const basin = new Moon.Mesh(new Moon.CylinderGeometry(5.6, 6.2, 1.5, 32), M.stone);
       basin.position.y = 0.75; basin.receiveShadow = true;
-      const water = new Moon.Mesh(new Moon.CylinderGeometry(4.9, 4.9, 0.2, 8), M.water);
+      const water = new Moon.Mesh(new Moon.CylinderGeometry(4.9, 4.9, 0.2, 32), M.water);
       water.position.y = 1.45;
-      const ped = new Moon.Mesh(new Moon.CylinderGeometry(1.1, 1.6, 4.6, 8), M.stone);
+      const ped = new Moon.Mesh(new Moon.CylinderGeometry(1.1, 1.6, 4.6, 24), M.stone);
       ped.position.y = 2.8;
-      const bowl = new Moon.Mesh(new Moon.CylinderGeometry(2.8, 1.2, 0.9, 8), M.stone);
+      const bowl = new Moon.Mesh(new Moon.CylinderGeometry(2.8, 1.2, 0.9, 32), M.stone);
       bowl.position.y = 4.9;
       grp.add(basin, water, ped, bowl);
+      const rim=new Moon.Mesh(new Moon.TorusGeometry(5.22,.24,9,40),M.stone);
+      rim.position.y=1.55;rim.rotation.x=Math.PI/2;grp.add(rim);
+      const upperRim=new Moon.Mesh(new Moon.TorusGeometry(2.59,.15,8,32),M.stone);
+      upperRim.position.y=5.28;upperRim.rotation.x=Math.PI/2;grp.add(upperRim);
     } else if (kind === 'gatehouse') {
       for (const tx of [-7.5, 7.5]) {
         const tw = new Moon.Mesh(new Moon.CylinderGeometry(4.0, 4.5, 19.5, 10), M.stone);
@@ -2111,85 +2196,124 @@ export class OpenWorldBuilder {
         const flag = new Moon.Mesh(new Moon.PlaneGeometry(2.8, 1.2), M.bannerRed);
         flag.position.set(tx + 1.4, 28.4, 0);
         grp.add(tw, cap, pole, flag);
+        for(const [yy,rr] of [[.5,4.75],[8.1,4.4],[17.8,4.5],[19.2,4.75]])
+          column(detail,M.stone,rr,rr+.08,.40,tx,yy,0,20);
         addWin(tx, 12.5, 4.25, 0, 2.0, 2.8);
         addWin(tx, 12.5, -4.25, Math.PI, 2.0, 2.8);
       }
       const bridge = new Moon.Mesh(new Moon.BoxGeometry(11.5, 7.0, 6.5), M.stone);
       bridge.position.y = 11.5; bridge.castShadow = true;
       grp.add(bridge);
-      addWin(0, 12.0, 3.32, 0, 2.4, 3.0);
+      solid(detail,M.stone,11.9,.5,7.0,0,14.95,0);
+      for(let mx=-4.7;mx<=4.7;mx+=2.35)
+        solid(detail,M.stone,1.25,1.3,1.0,mx,15.8,3.0);
+      addWin(0,12.0,3.32,0,2.4,3.0);
     } else if (kind === 'pagoda') {
-      const plinth = new Moon.Mesh(new Moon.BoxGeometry(15.2, 1.8, 15.2), M.stone);
-      plinth.position.y = 0.7; plinth.receiveShadow = true; plinth.castShadow = true;
-      grp.add(plinth);
-      for (let t = 0; t < 4; t++) {
-        const r = 8.5 - t * 1.4;
-        const h = 5.4;
-        const y0 = 1.2 + t * 5.2 + h * 0.5;
-        const tier = new Moon.Mesh(new Moon.BoxGeometry(r * 1.5, h, r * 1.5), M.pagoda);
-        tier.position.y = y0; tier.castShadow = true; tier.receiveShadow = true;
-        const eaves = new Moon.Mesh(new Moon.ConeGeometry(r * 1.48, 2.9, 4), M.pagodaRoof);
-        eaves.position.y = y0 + h * 0.5 + 1.0; eaves.rotation.y = Math.PI / 4; eaves.castShadow = true;
-        const rimTrim = new Moon.Mesh(new Moon.BoxGeometry(r * 1.62, 0.32, r * 1.62), M.goldTrim);
-        rimTrim.position.y = y0 + h * 0.5 - 0.15;
-        grp.add(tier, eaves, rimTrim);
-        for (const sx of [-1, 1]) {
-          for (const sz of [-1, 1]) {
-            const col = new Moon.Mesh(new Moon.CylinderGeometry(0.28, 0.32, h, 10), M.darkWood);
-            col.position.set(sx * (r * 0.75 + 0.08), y0, sz * (r * 0.75 + 0.08));
-            grp.add(col);
-          }
+      solid(grp,M.stone,15.2,1.5,15.2,0,.75,0);
+      for(let t=0;t<4;t++){
+        const r=8.5-t*1.4,half=r*.75,h=4.8,y0=1.5+t*5.2;
+        solid(grp,M.pagoda,half*2,h,half*2,0,y0+h/2,0);
+        const eaves=sweepingRoof(r*1.01,r*1.01,2.35,.34,M.pagodaRoof,M.darkWood);
+        eaves.position.y=y0+h-.22;grp.add(eaves);
+        band(half*2+.36,half*2+.36,y0+.22,.4,M.darkWood);
+        band(half*2+.55,half*2+.55,y0+h-.33,.42,M.darkWood);
+        for(const sx of [-1,1])for(const sz of [-1,1]){
+          column(detail,M.darkWood,.28,.34,h,sx*half,y0+h/2,sz*half);
+          column(detail,M.stone,.43,.49,.4,sx*half,y0+.2,sz*half);
+        }
+        for(const x of [-half/2,half/2])for(const z of [-half-.12,half+.12])
+          solid(detail,M.darkWood,.20,h,.20,x,y0+h/2,z);
+        // A deep bracket sets the roof off the photographed wooden wall.
+        for(const side of [-1,1])for(const x of [-half*.75,0,half*.75]){
+          solid(detail,M.darkWood,.30,.55,.95,x,y0+h-.47,side*(half+.22));
         }
       }
-      const spire = new Moon.Mesh(new Moon.CylinderGeometry(0.14, 0.38, 4.2, 12), M.goldTrim);
-      spire.position.y = 25.8;
-      grp.add(spire);
-      addDoor(0, 3.0, 6.42, 0, 2.8, 4.0);
-    } else if (kind === 'stave') {
-      const base = new Moon.Mesh(new Moon.BoxGeometry(13.0, 7.0, 16.0), M.stave);
-      base.position.y = 3.5; base.castShadow = true;
-      const r1 = this._makeGableRoof(15.2, 6.5, 17.5, M.slate); r1.position.y = 6.9;
-      const upper = new Moon.Mesh(new Moon.BoxGeometry(8.0, 5.5, 10.0), M.stave);
-      upper.position.y = 11.5;
-      const r2 = this._makeGableRoof(9.6, 6.2, 11.4, M.slate); r2.position.y = 14.2;
-      grp.add(base, r1, upper, r2);
-      addDoor(0, 2.2, 8.08, 0, 2.8, 4.2);
-      addWin(0, 11.8, 5.08, 0, 2.0, 2.6);
-    } else if (kind === 'pyramid') {
-      for (let s = 0; s < 5; s++) {
-        const w = 22.0 - s * 3.6;
-        const step = new Moon.Mesh(new Moon.BoxGeometry(w, 3.4, w), M.aztec);
-        step.position.y = s * 3.4 + 1.7; step.castShadow = true; step.receiveShadow = true;
-        grp.add(step);
+      column(detail,M.goldTrim,.09,.29,2.3,0,24.3,0,14);
+      // Lacquered door uses the same realm-specific carved facade material.
+      solid(detail,M.pagoda,2.9,3.6,.20,0,3.3,6.47);
+      solid(detail,M.darkWood,.22,3.7,.36,-1.5,3.3,6.55);
+      solid(detail,M.darkWood,.22,3.7,.36,1.5,3.3,6.55);
+      solid(detail,M.darkWood,3.3,.28,.38,0,5.15,6.55);
+      for(let j=0;j<4;j++){
+        const tread=solid(grp,M.stone,4.2,.375*(j+1),.5,0,.1875*(j+1),9.08-j*.5);
+        tread.userData.walkableStep=true;
       }
-      const temple = new Moon.Mesh(new Moon.BoxGeometry(5.2, 4.2, 5.2), M.aztec);
-      temple.position.y = 19.1;
-      const goldCap = new Moon.Mesh(new Moon.BoxGeometry(5.6, 0.7, 5.6), M.goldTrim);
-      goldCap.position.y = 21.5;
-      grp.add(temple, goldCap);
+    } else if (kind === 'stave') {
+      solid(grp,M.coldStone,13.8,1.0,16.8,0,.5,0);
+      solid(grp,M.stave,13.0,6,16,0,4,0);
+      const r1=gableRoof(15.2,6.5,17.5,M.slate,M.stave,M.darkWood);r1.position.y=6.9;
+      solid(grp,M.stave,8,5.5,10,0,11.5,0);
+      const r2=gableRoof(9.6,6.2,11.4,M.slate,M.stave,M.darkWood);r2.position.y=14.2;
+      grp.add(r1,r2);
+      for(const x of [-6.46,6.46])for(const z of [-7.8,-4,0,4,7.8])
+        solid(detail,M.darkWood,.43,6.1,.43,x,4,z);
+      band(13.3,16.3,6.9,.45,M.darkWood);
+      band(8.3,10.3,14.1,.34,M.darkWood);
+      // Carved timber entrance with projecting porch canopy.
+      const porch=gableRoof(4.8,2.8,3.4,M.slate,M.stave,M.darkWood);
+      porch.position.set(0,4.5,8.9);grp.add(porch);
+      for(const x of [-2,2])column(detail,M.darkWood,.24,.29,3.65,x,2.65,10.1);
+      solid(detail,M.stave,2.8,4.2,.25,0,3.1,8.15);
+      for(const x of [-1.6,1.6])solid(detail,M.darkWood,.38,4.4,.48,x,3.1,8.23);
+      solid(detail,M.darkWood,3.6,.38,.5,0,5.3,8.23);
+      solid(grp,M.coldStone,4.6,.5,1.8,0,.5,8.9);
+    } else if (kind === 'pyramid') {
+      for(let step=0;step<5;step++){
+        const w=22-step*3.6;
+        solid(grp,M.limestone,w,3.4,w,0,step*3.4+1.7,0);
+        band(w+.16,w+.16,step*3.4+.34,.54,M.aztec);
+        band(w+.27,w+.27,(step+1)*3.4-.16,.38,M.aztec);
+      }
+      // A continuous central stair, actual treads and flanking carved balustrades.
+      // The front rises in narrow walkable increments rather than sheer tiers.
+      for(let i=0;i<42;i++){
+        const ht=(i+1)*17/42,zz=15.6-i*.266;
+        const tread=solid(grp,M.limestone,3.9,ht,.274,0,ht/2,zz);
+        tread.userData.walkableStep=true;
+        for(const side of [-1,1])solid(detail,M.aztec,.48,ht+.38,.29,side*2.15,(ht+.38)/2,zz);
+      }
+      const landing=solid(grp,M.limestone,3.9,17,1.42,0,8.5,4.07);landing.userData.walkableStep=true;
+      solid(grp,M.aztec,5.2,4.2,5.2,0,19.1,0);
+      band(5.85,5.85,21.45,.62,M.limestone);
+      band(5.25,5.25,22.0,.42,M.aztec);
+      // Recessed-looking inner door and carved portal, not medieval windows.
+      const shade=M.darkWood.clone();shade.color.setHex(0x393021);
+      solid(detail,shade,1.9,2.9,.12,0,18.55,2.68);
+      for(const x of [-1.34,1.34])solid(detail,M.aztec,.48,3.5,.52,x,18.8,2.78);
+      solid(detail,M.aztec,3.3,.55,.55,0,20.55,2.78);
     }
+    // Apply meter-consistent texture mapping to the original architectural
+    // solids. Details are merged per material, keeping draw calls bounded.
+    grp.traverse(o=>{if(o.isMesh)scaleSurface(o);});
+    batchDetails(detail);grp.add(detail);
+    grp.traverse(o=>{if(o.isMesh)o.userData.architectureGround=y;});
 
     // v13.0: Register enterable 3D buildings with a warm glowing doorway lantern!
     const enterableMeta = {
-      tavern:  { label: 'Highland Tavern',    doorZ: 6.2,  style: 'tavern' },
-      forge:   { label: 'Blacksmith Forge',   doorZ: 5.8,  style: 'forge' },
-      chapel:  { label: 'Stone Chapel',       doorZ: 8.6,  style: 'chapel' },
+      tavern:  { label: 'Highland Tavern',    doorZ: 5.94,  style: 'tavern' },
+      forge:   { label: 'Blacksmith Forge',   doorZ: 5.46,  style: 'forge' },
+      chapel:  { label: 'Stone Chapel',       doorZ: 11.2,  style: 'chapel' },
       cottage: { label: 'Village Cottage',    doorZ: 5.0,  style: 'cottage' },
       pagoda:  { label: 'Jade Sanctuary Hall',doorZ: 6.4,  style: 'pagoda' },
-      stave:   { label: 'Nordic Mead Hall',   doorZ: 6.6,  style: 'stave' },
-      pyramid: { label: 'Sun Temple Chamber', doorZ: 7.4,  style: 'pyramid' },
+      stave:   { label: 'Nordic Mead Hall',   doorZ: 10.2,  style: 'stave' },
+      pyramid: { label: 'Sun Temple Chamber', doorZ: 2.85, floor:17.0,  style: 'pyramid' },
     }[kind];
     if (enterableMeta) {
       const ldz = enterableMeta.doorZ;
-      const lantern = new Moon.Mesh(
-        new Moon.SphereGeometry(0.42, 10, 8),
-        new Moon.MeshBasicMaterial({ color: 0xffd27a })
-      );
-      lantern.position.set(0, 4.35, ldz * 0.92);
-      grp.add(lantern);
+      const lantern=new Moon.Group();
+      const lampGlass=new Moon.MeshStandardMaterial({color:0xffcc88,emissive:0xffab57,emissiveIntensity:.25,roughness:.42});
+      column(lantern,M.iron,.26,.22,.12,0,.32,0,8);
+      column(lantern,M.iron,.26,.26,.12,0,-.28,0,8);
+      column(lantern,lampGlass,.19,.19,.48,0,.02,0,8);
+      for(let j=0;j<4;j++){
+        const ang=j*Math.PI/2;
+        solid(lantern,M.iron,.035,.59,.035,Math.sin(ang)*.21,.02,Math.cos(ang)*.21);
+      }
+      lantern.position.set(0,(enterableMeta.floor||0)+4.25,ldz+.18);
+      if(kind!=='pyramid')grp.add(lantern);
       const sinR = Math.sin(rotY);
       const cosR = Math.cos(rotY);
-      const distOut = (ldz + 2.2) * scale;
+      const distOut = (ldz + (enterableMeta.floor?0.68:2.2)) * scale;
       const doorX = x + sinR * distOut;
       const doorZ = z + cosR * distOut;
       this.enterableBuildings.push({
@@ -2200,7 +2324,8 @@ export class OpenWorldBuilder {
         x, z,
         doorX,
         doorZ,
-        doorY: Math.max(WATER_LEVEL + 0.3, getTerrainHeight(doorX, doorZ)),
+        doorY: enterableMeta.floor?grp.position.y+enterableMeta.floor*scale:Math.max(WATER_LEVEL + 0.3, getTerrainHeight(doorX, doorZ)),
+        upperEntrance:!!enterableMeta.floor,
         rotY,
         scale,
         radius: Math.max(10.5, colRadius * scale + 3.2),
@@ -2432,14 +2557,14 @@ export class OpenWorldBuilder {
       metalness: 0.06,
     });
     const stoneWallMat = new Moon.MeshStandardMaterial({
-      map: this._makeInteriorTex('stone_wall'),
+      map: M.stone.map, normalMap:M.stone.normalMap,
       roughness: 0.88,
       metalness: 0.04,
     });
     const wallMat = (bldg.style === 'pagoda')
-      ? new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), color: 0xb85244, roughness: 0.72, metalness: 0.06 })
+      ? M.pagoda.clone()
       : (bldg.style === 'pyramid'
-        ? new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('stone_wall'), color: 0xc2ab82, roughness: 0.85, metalness: 0.04 })
+        ? M.aztec.clone()
         : new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('plaster_timber'), roughness: 0.82, metalness: 0.04 }));
     const beamMat = new Moon.MeshStandardMaterial({ map: this._makeInteriorTex('dark_timber'), roughness: 0.82, metalness: 0.05 });
 
@@ -2465,13 +2590,14 @@ export class OpenWorldBuilder {
     ceil.position.y = H;
     grp.add(ceil);
 
+    materialScale(stoneWallMat,4.2,4.2);
     // 4 Solid Photorealistic Walls (fieldstone wainscot + timber-framed upper plaster)
     const addWall = (w, h, x, y, z, ry, mat) => {
       const m = new Moon.Mesh(new Moon.BoxGeometry(w, h, 0.48), mat);
       m.position.set(x, y, z);
       m.rotation.y = ry;
       m.receiveShadow = true;
-      grp.add(m);
+      grp.add(scaleSurface(m));
     };
     addWall(W, 2.0, 0, 1.0, -D / 2, 0, stoneWallMat);
     addWall(W, H - 2.0, 0, 2.0 + (H - 2.0) / 2, -D / 2, 0, wallMat);
@@ -3006,58 +3132,69 @@ export class OpenWorldBuilder {
     ];
     for (const st of stallSpecs) {
       const c = document.createElement('canvas');
-      c.width = 128; c.height = 128;
+      c.width = 256; c.height = 256;
       const ctx = c.getContext('2d');
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = i % 2 === 0 ? st.c1 : st.c2;
-        ctx.fillRect(i * 16, 0, 16, 128);
+      for (let i=0;i<8;i++) {
+        ctx.fillStyle=i%2===0?st.c1:st.c2;ctx.fillRect(i*32,0,32,256);
       }
-      const tex = new Moon.CanvasTexture(c);
-      tex.colorSpace = Moon.SRGBColorSpace;
-      const canopyMat = new Moon.MeshStandardMaterial({ map: tex, roughness: 0.78, side: Moon.DoubleSide });
-
-      const g = new Moon.Group();
-      const counter = new Moon.Mesh(new Moon.BoxGeometry(5.4, 1.35, 2.2), this.matTimber);
-      counter.position.y = 0.68;
-      g.add(counter);
-      for (const px of [-2.4, 2.4]) {
-        for (const pz of [-0.95, 0.95]) {
-          const post = new Moon.Mesh(new Moon.BoxGeometry(0.18, 3.2, 0.18), this.matTimber);
-          post.position.set(px, 1.6, pz);
-          g.add(post);
+      // Subtle woven thread variation over the original market colors.
+      for(let i=0;i<256;i+=3){
+        ctx.fillStyle='rgba(45,38,30,0.08)';ctx.fillRect(i,0,1,256);
+        ctx.fillStyle='rgba(240,230,218,0.10)';ctx.fillRect(0,i,256,1);
+      }
+      const tex=new Moon.CanvasTexture(c);tex.colorSpace=Moon.SRGBColorSpace;
+      const canopyMat=new Moon.MeshStandardMaterial({map:tex,roughness:.97,side:Moon.DoubleSide});
+      const M=this._getArchMaterials(),g=new Moon.Group(),decor=new Moon.Group();
+      solid(g,M.darkWood,5.4,.20,2.2,0,1.28,0);
+      for(const sx of [-1,1])for(const sz of [-1,1])
+        solid(g,M.darkWood,.19,3.15,.19,sx*2.4,1.57,sz*.95);
+      solid(g,M.darkWood,5.15,.18,.18,0,3.12,-1.15);
+      solid(g,M.darkWood,5.15,.18,.18,0,2.98,1.15);
+      const shade=new Moon.Group();shade.position.set(0,3.24,.1);
+      fabricAwning(shade,canopyMat,5.8,3.0);g.add(shade);
+      // Stained timber produce trays with separate organic items instead of
+      // primary-colored cuboids. Vary size and hue within each produce batch.
+      const tones=[0xab4531,0xbca050,0x5b7737,0x695452];
+      const produceMats=tones.map(c=>[.83,.94,1.04].map(v=>new Moon.MeshStandardMaterial({color:new Moon.Color(c).multiplyScalar(v),roughness:.67})));
+      for(let k=0;k<4;k++){
+        const xx=-1.62+k*1.08;
+        solid(decor,M.darkWood,.94,.10,.84,xx,1.43,0);
+        for(const side of [-1,1]){
+          solid(decor,M.darkWood,.08,.23,.85,xx+side*.44,1.56,0);
+          solid(decor,M.darkWood,.94,.23,.08,xx,1.56,side*.39);
+        }
+        for(let j=0;j<12;j++){
+          const fruit=new Moon.Mesh(new Moon.SphereGeometry(.10+(j%3)*.013,10,7),produceMats[k][j%3]);
+          fruit.position.set(xx+(j%4-1.5)*.20,1.64+((j*3)%4)*.014,(Math.floor(j/4)-1)*.21);
+          fruit.scale.set(1,.83+(j%4)*.08,1.03);fruit.castShadow=fruit.receiveShadow=true;decor.add(fruit);
         }
       }
-      const awning = new Moon.Mesh(new Moon.BoxGeometry(5.8, 0.14, 3.0), canopyMat);
-      awning.position.set(0, 3.25, 0.15);
-      awning.rotation.x = 0.22;
-      g.add(awning);
-
-      // Colorful fruit/spice crates on counter
-      const goodsCols = [0xd63628, 0xe8a824, 0x3a8c3a, 0x8e38a8];
-      for (let k = 0; k < 4; k++) {
-        const crate = new Moon.Mesh(new Moon.BoxGeometry(0.95, 0.42, 0.85), new Moon.MeshStandardMaterial({ color: goodsCols[k], roughness: 0.7 }));
-        crate.position.set(-1.6 + k * 1.08, 1.56, 0);
-        g.add(crate);
-      }
+      batchDetails(decor);g.add(decor);
       const sy = getTerrainHeight(vx + st.dx, vz + st.dz);
       g.position.set(vx + st.dx, sy, vz + st.dz);
       g.rotation.y = st.rot;
       this.realmGroup.add(g);
     }
 
-    // Golden Winged Dragon Statue crowning Emberhearth's central fountain
-    const statG = new Moon.Group();
-    const ped = new Moon.Mesh(new Moon.CylinderGeometry(1.1, 1.4, 2.2, 12), this.matGold);
-    ped.position.y = 3.2;
-    const torso = new Moon.Mesh(new Moon.CapsuleGeometry(0.65, 1.6, 6, 10), this.matGold);
-    torso.position.set(0, 4.9, 0);
-    torso.rotation.x = -0.35;
-    const wingGeo = new Moon.BoxGeometry(3.2, 0.12, 1.35);
-    const wL = new Moon.Mesh(wingGeo, this.matGold); wL.position.set(-1.45, 5.4, -0.2); wL.rotation.set(0.25, 0.2, 0.48);
-    const wR = new Moon.Mesh(wingGeo, this.matGold); wR.position.set(1.45, 5.4, -0.2); wR.rotation.set(0.25, -0.2, -0.48);
-    statG.add(ped, torso, wL, wR);
-    statG.position.set(vx, vy, vz);
-    this.realmGroup.add(statG);
+    // Use the original articulated European dragon model as a real bronze
+    // sculpture instead of box wings and a capsule body.
+    const statG=new Moon.Group();
+    const M=this._getArchMaterials();
+    column(statG,M.stone,.94,1.15,1.2,0,4.85,0,24);
+    statG.position.set(vx,vy,vz);this.realmGroup.add(statG);
+    const seq=this.loadSeq;
+    this.gltfLoader.load('./assets/models/dragon_european.glb',({scene})=>{
+      if(seq!==this.loadSeq)return;
+      const box=new Moon.Box3().setFromObject(scene),size=box.getSize(new Moon.Vector3());
+      const center=box.getCenter(new Moon.Vector3());
+      const k=4.5/Math.max(size.x,size.y,size.z,1);
+      // A warm weathered bronze, not a self-emitting gold toy.
+      const bronze=new Moon.MeshStandardMaterial({color:0x887352,roughness:.46,metalness:.62});
+      scene.scale.setScalar(k);scene.position.set(-center.x*k,5.5-box.min.y*k,-center.z*k);
+      scene.traverse(o=>{if(o.isMesh){o.material=bronze;o.castShadow=o.receiveShadow=true;}});
+      statG.add(scene);
+    },undefined,()=>{});
+
   }
 
   // Glowing Realm Border Gates that trigger the cinematic World Transition Scene to stream the next world!
@@ -3578,7 +3715,7 @@ export class OpenWorldBuilder {
       for (let i = 0; i < roots.length; i++) {
         const cr = roots[i];
         const dx = x - cr.x, dz = z - cr.z;
-        if (dx * dx + dz * dz <= cr.r * cr.r) {
+        if (cr.obj.visible!==false && dx * dx + dz * dz <= cr.r * cr.r) {
           candidates.push(cr.obj);
         }
       }
@@ -3621,8 +3758,9 @@ export class OpenWorldBuilder {
     const head = feet + (radius <= 1 ? 1.8 : 4.4)/scale;
     for (const o of pieces) {
       const g = o.geometry.parameters, h = g.height*o.scale.y;
+      if(o.userData.walkableStep&&radius<=1&&Math.abs(x-o.position.x)<g.width/2-r)continue;
       const bottom = o.position.y-h/2;
-      if (head <= bottom || feet >= bottom+h-.05/scale) continue;
+      if (head <= bottom || feet >= bottom+h-.05/scale || (radius<=1 && bottom+h-feet<=.52/scale)) continue;
       const a = Math.cos(o.rotation.y), b = Math.sin(o.rotation.y);
       const u = (x-o.position.x)*a-(z-o.position.z)*b;
       const v = (x-o.position.x)*b+(z-o.position.z)*a;
@@ -3707,151 +3845,147 @@ export class OpenWorldBuilder {
       aztec:    { stone: 0x9c825a, trim: 0x2d8a68, wood: 0x5c3c22, name: 'Sun-Temple Stone Wall' },
     }[realmId] || { stone: 0x6c6e72, trim: 0x4b4640, wood: 0x5d3d22, name: 'Castle Wall' };
 
-    const wallMat = this.matStone.clone();
-    wallMat.color = new Moon.Color(wallPalette.stone).lerp(new Moon.Color(0xffffff), 0.55);
-    const trimMat = this.matStone.clone();
-    trimMat.color = new Moon.Color(wallPalette.trim).lerp(new Moon.Color(0xcccccc), 0.35);
-    const woodMat = this.matTimber.clone();
-
-    const targets = def.landmarks.slice(0, 3);
-    targets.forEach((lm, lIdx) => {
-      const ringR = lIdx === 0 ? 52 : 40;
-      const segCount = lIdx === 0 ? 8 : 6;
-      for (let i = 0; i < segCount; i++) {
-        if (i === 0) continue;
-        const ang = (i / segCount) * Math.PI * 2;
-        const wx = lm.x + Math.cos(ang) * ringR;
-        const wz = lm.z + Math.sin(ang) * ringR;
-        const gy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(wx, wz));
-
-        const segGrp = new Moon.Group();
-        segGrp.position.set(wx, gy, wz);
-        segGrp.rotation.y = -ang + Math.PI / 2;
-
-        const wallPiece=(x,y,width,height)=>{
-          const piece=new Moon.Mesh(new Moon.BoxGeometry(width,height,3.4),wallMat.clone());
-          piece.position.set(x,y,0);piece.castShadow=true;piece.receiveShadow=true;
-          segGrp.add(piece);
+    const palette=this._getArchMaterials();
+    const targets=def.landmarks.slice(0,3);
+    targets.forEach((lm,lIdx)=>{
+      const ringR=lIdx===0?52:40,segCount=lIdx===0?8:6;
+      for(let i=1;i<segCount;i++){
+        const ang=i/segCount*Math.PI*2,wx=lm.x+Math.cos(ang)*ringR,wz=lm.z+Math.sin(ang)*ringR;
+        const gy=Math.max(WATER_LEVEL+.5,getTerrainHeight(wx,wz));
+        const segGrp=new Moon.Group(),detail=new Moon.Group();
+        segGrp.position.set(wx,gy,wz);segGrp.rotation.y=-ang+Math.PI/2;
+        // Destructible sections own their materials so a scorch event cannot
+        // darken every building that shares the same source photograph.
+        const stone=(realmId==='nordic'?palette.coldStone:realmId==='aztec'?palette.limestone:palette.stone).clone();
+        const timber=palette.darkWood.clone(),relief=palette.aztec.clone();
+        const lacquer=palette.pagoda.clone(),stave=palette.stave.clone(),slate=palette.slate.clone(),jade=palette.pagodaRoof.clone();
+        const wallMat=realmId==='nordic'?stave:realmId==='chinese'?lacquer:stone;
+        const height=realmId==='aztec'?7.8:realmId==='nordic'?8.6:9.5;
+        const gate=i%2===0;
+        const wallPiece=(x,y,width,h,mat=wallMat,z=0,d=3.4)=>{
+          if(mat===wallMat&&(realmId==='chinese'||realmId==='nordic')){
+            const low=y-h/2,high=y+h/2,base=realmId==='chinese'?5.0:1.45;
+            const cut=Math.min(high,base);
+            if(cut>low)solid(segGrp,stone,width,cut-low,d,x,(cut+low)/2,z);
+            const start=Math.max(low,base);
+            if(high>start)solid(segGrp,mat,width,high-start,d,x,(start+high)/2,z);
+          }else solid(segGrp,mat,width,h,d,x,y,z);
         };
-        if (i%2===0) {
-          wallPiece(-5.125,4.75,6.25,9.5);
-          wallPiece(5.125,4.75,6.25,9.5);
-          wallPiece(0,7.25,4,4.5);
-        } else wallPiece(0,4.75,16.5,9.5);
-
-        // v11.6: Real photorealistic carved-stone arched doors & candlelit leaded-glass windows on fortress walls & towers!
-        if (!this._archWinMat) {
-          const wTex = this._loadTex('./assets/textures/arch_medieval_window.jpg', 1, 1, true);
-          this._archWinMat = new Moon.MeshStandardMaterial({ map: wTex, emissiveMap: wTex, emissive: new Moon.Color(0xffa834), emissiveIntensity: 1.35, roughness: 0.50 });
-          const dTex = this._loadTex('./assets/textures/arch_medieval_door.jpg', 1, 1, true);
-          this._archDoorMat = new Moon.MeshStandardMaterial({ map: dTex, roughness: 0.82, metalness: 0.12 });
+        if(gate){
+          wallPiece(-5.125,height*.5,6.25,height);
+          wallPiece(5.125,height*.5,6.25,height);
+          if(realmId==='european'){
+            // Real arch opening: keep the full 4m clear width at ground level.
+            for(let j=0;j<16;j++){
+              const x=-2+(j+.5)*.25,low=5+Math.sqrt(Math.max(0,4-x*x));
+              wallPiece(x,(low+height)/2,.251,height-low);
+            }
+            archMasonry(detail,stone,stone,2,5,3.4);
+          }else wallPiece(0,(5+height)/2,4,height-5);
+          // Foundation plinths stop at the open gate rather than spanning it.
+          for(const sx of [-1,1])solid(detail,stone,6.35,.6,3.76,sx*5.2,.3,0);
+        }else {
+          wallPiece(0,height/2,16.5,height);
+          solid(detail,stone,16.7,.75,3.76,0,.375,0);
         }
-        // Add real glowing leaded-glass windows on both sides of each wall segment
-        for (const wxOff of [-4.6, 4.6]) {
-          for (const side of [-1, 1]) {
-            const win = new Moon.Mesh(new Moon.PlaneGeometry(2.6, 3.2), this._archWinMat);
-            win.position.set(wxOff, 5.4, side * 1.74);
-            if (side < 0) win.rotation.y = Math.PI;
-            segGrp.add(win);
+        // Each realm gets its own architectural language instead of recolored
+        // European merlons, little cone roofs and Gothic windows.
+        if(realmId==='european'){
+          const trim=stone.clone();trim.color.lerp(new Moon.Color(0xa69b87),.22);
+          solid(detail,trim,16.7,.40,3.85,0,8.92,0);
+          solid(detail,stone,16.9,.42,3.92,0,9.52,0);
+          for(let x=-6.3;x<=6.3;x+=3.15){
+            solid(detail,stone,1.8,1.65,3.5,x,10.43,0);
+            solid(detail,trim,2.03,.30,3.75,x,11.37,0);
+          }
+          for(const x of [-7.55,7.55])for(const z of [-1.8,1.8]){
+            solid(detail,stone,.75,8.3,.70,x,4.15,z);
+            solid(detail,trim,.94,.45,.86,x,8.48,z);
+          }
+          for(const x of [-4.7,4.7])for(const side of [-1,1])
+            photoOpening(detail,palette.win.clone(),trim,x,5.3,side*1.75,side<0?Math.PI:0,1.75,2.65);
+          if(!gate){
+            column(segGrp,stone,3.4,3.9,14.5,8.2,7.25,0,24);
+            for(const [y,r] of [[.6,4.04],[8.6,3.72],[13.8,3.75],[14.52,3.95]])
+              column(detail,trim,r,r+.05,.4,8.2,y,0,24);
+            const cap=new Moon.Mesh(new Moon.ConeGeometry(4.4,6.3,24),slate);
+            cap.position.set(8.2,17.67,0);cap.castShadow=cap.receiveShadow=true;segGrp.add(scaleSurface(cap));
+            for(let j=0;j<4;j++){
+              const a=j*Math.PI/2;
+              photoOpening(detail,palette.win.clone(),trim,8.2+Math.sin(a)*3.65,10.6,Math.cos(a)*3.65,a,1.63,2.6);
+            }
+          }
+        }else if(realmId==='chinese'){
+          if(!gate)solid(detail,stone,16.8,.65,3.82,0,1.0,0);
+          solid(detail,stone,16.8,.50,3.82,0,5.04,0);
+          solid(detail,timber,16.8,.42,3.8,0,8.7,0);
+          for(const x of [-7.8,-4.2,4.2,7.8])for(const z of [-1.78,1.78])
+            solid(detail,timber,.44,4.16,.48,x,6.95,z);
+          const roof=sweepingRoof(9.0,3.1,1.9,.32,jade,timber);roof.position.y=9.3;detail.add(roof);
+          if(!gate){
+            wallPiece(8.2,11.0,6.8,8.2,lacquer,0,6.8);
+            const top=sweepingRoof(4.8,4.8,2.7,.28,jade,timber);
+            top.position.set(8.2,15.05,0);detail.add(top);
+            for(const sx of [-1,1])for(const sz of [-1,1])
+              column(detail,timber,.28,.32,6.8,8.2+sx*3.35,11.4,sz*3.35);
+          }
+        }else if(realmId==='nordic'){
+          // Dark carved staves on a frost-stone foundation with tall timber
+          // posts and shingled shelter. No castle-style battlements.
+          for(const x of [-7.7,-4,4,7.7])for(const z of [-1.76,1.76]){
+            solid(detail,timber,.5,8.1,.45,x,4.45,z);
+            solid(detail,stone,.72,.65,.66,x,.52,z);
+          }
+          solid(detail,timber,16.7,.40,3.75,0,8.3,0);
+          const cap=gableRoof(5.2,2.7,17.3,slate,stave,timber);
+          cap.rotation.y=Math.PI/2;cap.position.y=8.5;detail.add(cap);
+          if(!gate){
+            wallPiece(8.2,10.0,6.3,8.2,stave,0,6.5);
+            const roof=gableRoof(7.5,4.5,7.6,slate,stave,timber);
+            roof.position.set(8.2,14.05,0);detail.add(roof);
+          }
+        }else{
+          // Mesoamerican masonry with recessed relief friezes, stepped
+          // silhouettes and carved pilasters; no Euro-style roofs or windows.
+          for(const y of [1.0,6.7,7.7])solid(detail,relief,16.7,.49,3.64,0,y,0);
+          for(const x of [-7.8,-3.2,3.2,7.8])for(const z of [-1.8,1.8])
+            solid(detail,relief,.64,5.6,.46,x,3.7,z);
+          for(const [w,y] of [[15.4,8.16],[12.6,8.81],[9.8,9.45]])
+            solid(detail,stone,w,.67,3.25,0,y,0);
+          if(!gate){
+            wallPiece(8.2,8.2,6.9,5.8,stone,0,6.9);
+            solid(detail,relief,7.1,.44,7.1,8.2,11.14,0);
+            solid(detail,stone,5.4,2.0,5.4,8.2,12.4,0);
+            solid(detail,relief,4.2,.65,4.2,8.2,13.72,0);
           }
         }
-        // Open timber gate leaves sit against the wall outside the clear passage.
-        if (i%2===0) for (const side of [-1,1]) {
-          const door=new Moon.Mesh(new Moon.PlaneGeometry(1.8,4.8),this._archDoorMat);
-          door.position.set(side*2.94,2.4,1.76);
-          segGrp.add(door);
-        }
-
-        for (let m = -6; m <= 6; m += 3) {
-          const merlon = new Moon.Mesh(new Moon.BoxGeometry(1.8, 2.2, 3.6), trimMat);
-          merlon.position.set(m, 10.6, 0);
-          segGrp.add(merlon);
-        }
-
-        if (i % 2 === 1) {
-          const tower = new Moon.Mesh(new Moon.CylinderGeometry(3.4, 3.9, 14.5, 8), wallMat.clone());
-          tower.position.set(8.2, 7.25, 0);
-          const roof = new Moon.Mesh(new Moon.ConeGeometry(4.4, 4.8, 8), trimMat);
-          roof.position.set(8.2, 16.8, 0);
-          for (let wi = 0; wi < 4; wi++) {
-            const wa = (wi / 4) * Math.PI * 2;
-            const tw = new Moon.Mesh(new Moon.PlaneGeometry(2.2, 2.8), this._archWinMat);
-            tw.position.set(8.2 + Math.cos(wa) * 3.68, 10.2, Math.sin(wa) * 3.68);
-            tw.rotation.y = -wa + Math.PI / 2;
-            segGrp.add(tw);
-          }
-          segGrp.add(tower, roof);
-        } else {
-          const beam = new Moon.Mesh(new Moon.BoxGeometry(15.5, 0.7, 1.2), woodMat);
-          beam.position.set(0, 7.2, 2.1);
-          segGrp.add(beam);
-        }
-
+        // Photo-mapped relief is grouped per material; the original doorway
+        // collision is based only on wall solids, never on painted detail.
+        batchDetails(detail);segGrp.add(detail);
+        segGrp.traverse(o=>{if(o.isMesh)o.userData.architectureGround=gy;});
         this.realmGroup.add(segGrp);
-        this.destructibles.push({
-          mesh: segGrp, architecture: true,
-          pos: new Moon.Vector3(wx, gy + 5.0, wz),
-          groundY: gy,
-          radius: 9.2,
-          hp: 75,
-          maxHp: 75,
-          kind: i % 2 === 1 ? 'tower' : 'wall',
-          label: i % 2 === 1 ? 'Castle Watchtower' : wallPalette.name,
-          colorHex: wallPalette.stone,
-          burning: false,
-          burnTimer: 0,
-          destroyed: false,
-        });
+        this.climbableRoots.push({obj:segGrp,x:wx,z:wz,r:17});
+        this.destructibles.push({mesh:segGrp,architecture:true,
+          pos:new Moon.Vector3(wx,gy+5,wz),groundY:gy,radius:12,
+          hp:75,maxHp:75,kind:gate?'wall':'tower',label:gate?wallPalette.name:
+            ({european:'Castle Watchtower',chinese:'Imperial Guard Pavilion',nordic:'Stave Watch Hall',aztec:'Temple Guard Shrine'}[realmId]),
+          colorHex:wallPalette.stone,burning:false,burnTimer:0,destroyed:false});
       }
-
-      for (let h = 0; h < 4; h++) {
-        const hang = (h / 4) * Math.PI * 2 + 0.42;
-        const hx = lm.x + Math.cos(hang) * (ringR + 24);
-        const hz = lm.z + Math.sin(hang) * (ringR + 24);
-        const gy = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(hx, hz));
-
-        const hut = new Moon.Group();
-        hut.position.set(hx, gy, hz);
-        hut.rotation.y = hang;
-        const body = new Moon.Mesh(new Moon.BoxGeometry(7.2, 5.2, 6.0), woodMat.clone());
-        body.position.y = 2.6;
-        const roof = new Moon.Mesh(new Moon.ConeGeometry(5.6, 3.8, 4), trimMat);
-        roof.position.y = 7.1;
-        roof.rotation.y = Math.PI / 4;
-        // Photorealistic oak arched door & glowing candlelit stone windows on every cottage
-        const hDoor = new Moon.Mesh(new Moon.PlaneGeometry(1.9, 2.8), this._archDoorMat);
-        hDoor.position.set(0, 1.45, 3.04);
-        const hWinL = new Moon.Mesh(new Moon.PlaneGeometry(1.45, 1.85), this._archWinMat);
-        hWinL.position.set(-2.15, 3.1, 3.04);
-        const hWinR = new Moon.Mesh(new Moon.PlaneGeometry(1.45, 1.85), this._archWinMat);
-        hWinR.position.set(2.15, 3.1, 3.04);
-        const hWinSide = new Moon.Mesh(new Moon.PlaneGeometry(1.45, 1.85), this._archWinMat);
-        hWinSide.position.set(3.64, 3.1, 0);
-        hWinSide.rotation.y = Math.PI / 2;
-        const hBannerPole = new Moon.Mesh(new Moon.CylinderGeometry(0.08, 0.08, 3.2, 6), trimMat);
-        hBannerPole.position.set(0, 9.6, 0);
-        const hPennant = new Moon.Mesh(
-          new Moon.PlaneGeometry(1.8, 0.85),
-          new Moon.MeshStandardMaterial({ color: realmId === 'chinese' ? 0xd9a74a : 0xa81c22, roughness: 0.65, side: Moon.DoubleSide })
-        );
-        hPennant.position.set(0.9, 10.6, 0);
-        hut.add(body, roof, hDoor, hWinL, hWinR, hWinSide, hBannerPole, hPennant);
-        this.realmGroup.add(hut);
-
-        this.destructibles.push({
-          mesh: hut, architecture: true,
-          pos: new Moon.Vector3(hx, gy + 3.2, hz),
-          groundY: gy,
-          radius: 5.5,
-          hp: 40,
-          maxHp: 40,
-          kind: 'building',
-          label: 'Village Building',
-          colorHex: wallPalette.wood,
-          burning: false,
-          burnTimer: 0,
-          destroyed: false,
-        });
+      // Retain the outlying settlements and their role as destructible /
+      // explorable structures, with a realm-appropriate house at each site.
+      for(let h=0;h<4;h++){
+        const a=h/4*Math.PI*2+.42,hx=lm.x+Math.cos(a)*(ringR+24),hz=lm.z+Math.sin(a)*(ringR+24);
+        const kind=realmId==='european'?'cottage':realmId==='nordic'?'stave':realmId==='chinese'?'pagoda':'pyramid';
+        const scale=realmId==='aztec'?.35:realmId==='chinese'?.40:realmId==='nordic'?.48:.65;
+        const hut=this._buildReal3DBuilding(kind,hx,hz,a,scale,0);
+        hut.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});
+        this.destructibles.push({mesh:hut,architecture:true,
+          pos:new Moon.Vector3(hx,hut.position.y+3.2,hz),groundY:hut.position.y,
+          radius:6,hp:40,maxHp:40,kind:'building',label:
+          ({european:'Village Cottage',chinese:'Jade Gate Pavilion',nordic:'Frost Stave House',aztec:'Sun Shrine'}[realmId]),
+          colorHex:wallPalette.wood,burning:false,burnTimer:0,destroyed:false});
+        const entrance=this.enterableBuildings.at(-1);
+        if(entrance?.x===hx&&entrance?.z===hz)entrance.structure=hut;
       }
     });
   }

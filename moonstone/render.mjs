@@ -39,6 +39,8 @@ export class MoonstoneRenderer {
   this.domElement=canvas;this.shadowMap={enabled:false};this.ratio=1;this.toneMappingExposure=1;
   const gl=this.gl=canvas.getContext('webgl2',{alpha:false,antialias});
   if(!gl)throw Error('WebGL2 required');
+  this.anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
+  this.maxAnisotropy=this.anisotropy?gl.getParameter(this.anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT):1;
   this.programs=new Map();this.bindings=new WeakMap();this.geometry=new Map();this.textures=new Map();
   this.target=gl.createFramebuffer();this.depth=gl.createRenderbuffer();this.frame=gl.createTexture();
   this.info={render:{calls:0,triangles:0}};
@@ -74,6 +76,10 @@ export class MoonstoneRenderer {
   }else g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,t?.sampler?.wrapS??(t?.wrapS===M.ClampToEdgeWrapping?g.CLAMP_TO_EDGE:g.REPEAT));
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,t?.sampler?.wrapT??(t?.wrapT===M.ClampToEdgeWrapping?g.CLAMP_TO_EDGE:g.REPEAT));
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,t?.sampler?.minFilter??g.LINEAR_MIPMAP_LINEAR);
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,t?.sampler?.magFilter??g.LINEAR);
+  if(this.anisotropy&&Number.isFinite(this.maxAnisotropy))
+    g.texParameterf(g.TEXTURE_2D,this.anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(this.maxAnisotropy,t?.anisotropy??4));
   g.generateMipmap(g.TEXTURE_2D);return id;
  }
  bind(mat,flags,uniforms){
@@ -216,6 +222,8 @@ export class MoonstoneRenderer {
     rough:m.roughness??1,metal:m.metalness??0,cut:m.alphaTest??0,coat:m.clearcoat??0,
     albedoTex:m.map,normalTex:m.normalMap,metalTex:m.roughnessMap,emissionTex:m.emissiveMap,aoTex:m.aoMap,
     hasNormal:!!m.normalMap,normalStrength:m.normalScale??[1,1],unlit:!!m.unlit,particles:!!o.points,
+    photoWeather:m.userData?.photoWeather??0,architectureGround:o.userData?.architectureGround??model.elements[13],
+    photoRelief:m.userData?.photoRelief??0,
     tiling:m.map?.repeat??[1,1],offset:m.map?.offset??[0,0],envGain:m.envMapIntensity??1,pointSize:(m.size??1)*c.height*.5});
    if(m.depthTest===false)gl.disable(gl.DEPTH_TEST);else gl.enable(gl.DEPTH_TEST);
    gl.depthMask(m.depthWrite!==false);

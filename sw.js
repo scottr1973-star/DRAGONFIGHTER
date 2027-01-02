@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dragon-fighter-moonstone-02';
+const CACHE_NAME = 'dragon-fighter-moonstone-03';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -25,6 +25,7 @@ const CORE_ASSETS = [
   './src/openworld/DragonCatalog.js',
   './src/openworld/OpenWorldBuilder.js',
   './src/openworld/PhotoCanopy.js',
+  './src/openworld/ArchitectureDetail.js',
   './src/openworld/openworldMain.js',
   './src/skins/realmRegistry.js',
   './src/world/bioRig.js',
